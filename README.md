@@ -176,3 +176,64 @@ proportions/colors as in-game). Godot role remains APK packaging in final step.
   fall-through-world respawn safety.
 - Deploy bundle in `dist/`: index.html loads Babylon.js from CDN with local
   `vendor/babylon.js` fallback, plus `assets/sounds/`. Serve the folder statically.
+
+## Rockycraft v1.0 — final
+Original voxel survival game. English UI, no emoji. Engines by role:
+Babylon.js = game runtime, PlayCanvas = mob model preview
+(tools/playcanvas-mob-preview.html), Godot = animation-test/packaging
+research (godot/). Android APK = WebView shell (android/) bundling the
+game offline; build with android/build-apk.sh (manual aapt2/javac/d8/
+zipalign/apksigner, Gradle cannot run in this VM).
+Keystore: keystore/rockycraft.keystore, password in
+keystore/KEYSTORE-INFO.txt (chmod 600). BACK UP THE KEYSTORE — losing it
+means the APK can never be updated with the same signature.
+
+### Controls
+Mobile: left joystick move, drag look, jump/sneak/sprint/break/place
+buttons, 8 hotbar boxes + three-dots inventory, chat/emote/menu top-centre.
+Desktop: WASD, mouse look, left break, right place, E inventory, 1-8 hotbar.
+
+### How to play (first day)
+Punch a tree -> planks -> workbench -> sticks + wooden pickaxe ->
+cobblestone -> stone tools -> food -> coal + torches -> shelter with a
+door or a bed before night -> survive the night. In-game objectives guide
+you. Farm: hoe, till near water, plant seeds, harvest wheat.
+
+### Ore depths (best Y)
+Diamond -59, Redstone -59, Gold -16, Lapis 0, Iron 16, Copper 48,
+Coal 96, Emerald high mountains only. Bedrock -64, sea level 63.
+
+## Overnight update (14 Dec 2026) — 22-point verification
+
+Verified headless (Playwright, software GPU): syntax OK, emoji grep = 0,
+331 blocks registered, 208 recipes, 9 biomes, 9 skins, 8 emotes, 5 shader packs.
+Screenshots: shots/update-blocks.png, update-biomes.png, update-character.png,
+update-water-clouds.png, update-clouds.png, update-shader.png, update-friends.png,
+update-landscape.png.
+
+Done: 331 placeable blocks (stone/dirt/wood x9 types, 16-color terracotta/concrete/
+wool/stained glass/carpet/beds, slabs/stairs/fences/walls x10 materials, redstone
+basics, TNT explodes, piston pushes, lever/button/pressure plate, rails, ladder,
+editable sign, painting, cake, nether/end/ocean blocks) with detailed original
+16x16 procedural textures; 208 shaped recipes + smelting; 9 biomes (plains, forest,
+desert, snow, ice spikes, jungle, ocean, mountain, mushroom swamp) with story toast,
+seeded structures (huts, pyramid ruin, igloo, witch hut) and biome mobs (Sun Walker,
+Frost Walker, Parrot, Reef Fish, Mountain Goat, Swamp Frog/Witch); original character
+Rocky (teal shirt, purple pants) third-person F5, 9 Dressing Room outfits, 8 animated
+emotes (Wave says Hi, Dance, Sit, Clap, Point, Sleep, Mine, Build); flowing water/lava
+(level spread + current push), 3D blocky clouds with toggle, chunk limit slider
+(25-361, default 121) in Settings > Video; isometric 3D cube icons in hotbar/inventory;
+landscape-only with English rotate screen in portrait; shader packs (Vanilla, Vibrant,
+Golden Sunset, Night Vision, Retro + import custom Rockycraft JSON shader pack);
+Play with Friends room codes via PeerJS WebRTC (position/skin/emote/chat/block edits);
+Google sign-in button (Google Identity Services when owner pastes a Client ID —
+honest setup note otherwise, no fake login); all data local on phone (localStorage).
+
+Honest partials: not literally every Bedrock/Java block (major palette covered);
+stairs are a stepped box, shaped-block collision is full-block; redstone is basic
+signal (no full circuit simulation); minecart is rails only; biome sky/water tint is
+partial; fish/parrot use ground physics; fluid levels are not saved; friends mode
+shares seed as a note (joining does not auto-load host world yet); Minecraft shader
+packs do not run as-is — Rockycraft JSON shader format only; Google sign-in needs the
+owner's Client ID + authorized origin; real-phone FPS still to confirm. APK remains
+temporarily closed on owner order.
