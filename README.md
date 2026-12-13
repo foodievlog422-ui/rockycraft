@@ -1,0 +1,178 @@
+# Rockycraft v0.1 — Part 1 + playable foundation
+
+Deadline: 1 Jan 2027 (parts me ban raha hai, spec: `~/workspace/goals/rockycraft-voxel-survival-game/files/VIDEO-SPEC-NOTES.md`).
+Sab assets original hain — textures code se procedural 16x16 pixel, sounds WebAudio se generated, naam/logo apna.
+
+## Engine division (owner order: teeno tools, har ek apni jagah)
+- **Babylon.js** — main game runtime. Custom voxel engine usi par hai: chunk meshes
+  `BABYLON.Mesh` + `VertexData`, texture atlas NEAREST sampling, fog, hemispheric +
+  directional light. Code-first hai isliye phone browser me turant test ho jata hai.
+- **PlayCanvas** — visual prototyping: mob/character/block models, material/lighting
+  aur panorama preview (khaas taur par Part 5), wahan se glTF export karke Babylon me aayega.
+- **Godot** — Part 8 me native Android APK packaging/offline build path + animation tests.
+- Ek hi game hai, teen baar nahi ban raha. Godot-only route isliye nahi liya kyunki
+  GDScript voxel meshing + APK-only iteration 1 Jan tak bahut slow padta; PlayCanvas
+  cloud-editor code-first automation/versioning ke liye kamzor hai.
+
+## Chalao kaise
+Koi build step nahi. Folder ko kisi static server se serve karo (module import ke liye file:// nahi chalega):
+
+```
+cd ~/workspace/rockycraft && python3 -m http.server 8765
+```
+
+Phone browser me kholo. Babylon.js `vendor/babylon.js` local hai — internet nahi chahiye.
+
+## Is version me kya hai
+- Splash (ROCKY STUDIO) → loading → main menu, peeche ghumta hua ice-spikes panorama (asli 3D voxel scene), peeli splash text
+- Play / Settings / Online Worlds (honest placeholder) / Skin Gallery, Profile naam, Dressing Room skin/shirt colors
+- Settings ke saare 12 categories; har control asli kaam karta hai aur localStorage me save hota hai
+  (FOV, brightness, render distance, GUI scale, camera shake, block outline, auto jump, sneak/sprint toggle,
+  touch sensitivity, button size/opacity, joystick, 3 control modes, volumes, EN/Hindi labels,
+  key rebinding, storage size + delete, reset defaults)
+- Graphics presets Low/Medium/High/Ultra + Auto: pehli baar phone ki RAM/cores/GPU + menu FPS probe
+  dekh kar recommend popup; preset se render distance, pixel ratio, AO, particles, clouds, fancy leaves badalte hain
+- Worlds list (thumbnail, search, rename, delete), Create New World (Survival/Creative, difficulty,
+  hardcore, seed, flat, biome incl. Ice Spikes, cheats toggles, multiplayer choices save, experiments)
+- World loading screen tips ke saath, pehli baar control-mode chooser (3 options)
+- Gameplay: chunked voxel world (16x16, height 48), merged mesh per chunk, face culling, vertex AO,
+  seeded terrain (pahad, paani, beach, ped, ice spikes), blocky clouds, fog, din-raat cycle,
+  AABB physics (gravity/jump/sprint/sneak/swim/creative fly), DDA raycast highlight,
+  hold-to-break crack progress + particles, block place, 9-slot hotbar, hearts/hunger/XP HUD,
+  first-person haath swing, mobile joystick + buttons, desktop WASD + pointer lock,
+  pause menu, chat commands (/time day, /gamemode, /seed), emote wheel (toast),
+  world edits + player + hotbar localStorage me save, dobara khulne par wahi duniya
+
+## Controls
+- Phone: left joystick, screen drag = dekho, ⬆ jump (creative me double-tap = fly), ⬇ sneak,
+  ⚡ sprint, ⛏ hold = todo, 🧱 = lagao, hotbar tap = block chuno
+- Desktop: WASD, mouse (click karke pointer lock), left click hold = todo, right click = lagao,
+  1-9 / scroll = hotbar, Space jump, Shift sneak, Ctrl sprint, F fly (creative), Esc pause
+
+## Agle parts (spec ke hisaab se)
+Part 2 mile-jule biomes/caves/ores gehrai par · Part 3 paper doll, poora HUD polish ·
+Part 4 inventory/crafting/tools/furnace · Part 5 mobs/combat/difficulty asar ·
+Part 6 save polish · Part 7 sounds/music/baarish/torch roshni/asli chat ·
+Part 8 optimization + APK. Multiplayer online 1 Jan ke baad ka phase hai.
+
+## Step 2 — World generation equations (sab kuch equation se)
+Coordinates Minecraft-familiar hain: bedrock Y=-64 ke paas, sea level Y=63,
+surface aam taur par Y=64-90, pahad usse upar. Internal storage y=0..191,
+world Y = y-64. Chunk column 16x192x16, streaming player ke aas-paas,
+door ke chunk unload (edits alag save rehte hain).
+
+- Terrain height: `h(x,z) = 129 + 9*cont(x,z) + 2.6*hills(x,z) + 42*max(0,mount(x,z)-0.12)^2`
+  jahan cont/hills/mount seeded Perlin-style value noise ke octave sums hain:
+  `fbm(x,z) = sum(a_i * noise(f_i*x, f_i*z)) / sum(a_i)`, a_i aadha, f_i dugna har octave.
+  Desert me dune term `sin(0.09x+0.05z)` judta hai. Same seed = same world, hamesha.
+- Biome: `temp(x,z)` aur `moist(x,z)` do alag noise functions (scale ~260 block).
+  temp < -0.34 -> snow (moist > 0.02 -> ice spikes); temp > 0.34 aur moist < 0.08 -> desert;
+  moist > 0.24 -> forest; warna plains. Create World ka biome choice sirf
+  starting preference hai (temp/moist me halka bias + spawn us biome me dhundha jata hai),
+  duniya phir bhi mixed rehti hai.
+- Trees: jittered grid spacing — har cell (plains 8, forest 5, snow 6 block) me
+  ek hi candidate point `hash(cell,seed)` se chuna jata hai, isliye do trunk
+  paas-paas nahi aate. Cactus desert me, flowers/tall grass plains/forest me,
+  dead bush desert me — sab seeded hash probability se.
+- Caves: 3D value noise threshold `|fbm3(0.030x, 0.052y, 0.030z)| < 0.075` = tunnel,
+  dusra 3D noise `> 0.46` (Y<8) = badi cavern. Entrance kabhi-kabhi surface tak.
+  Gehri cave ke floor par lava pools (Y lagbhag -60..-50).
+- Ores: probability world Y ki Gaussian function hai
+  `P(Y) = A * exp(-(Y-mu)^2 / (2*sigma^2))`, vein center Y usi distribution se
+  seeded RNG (Box-Muller) se sample hota hai, phir ellipsoid equation
+  `(dx/a)^2 + (dy/b)^2 + (dz/c)^2 <= 1` se vein bharta hai (sirf stone me).
+  Deterministic: same seed + same chunk = same veins. Vein chunk border par kat sakta hai.
+
+| Ore | Peak Y (mu) | Sigma | Vein size | Note |
+|---|---|---|---|---|
+| Coal | 96 (dusra -20) | 26 / 34 | 8-17 | pahadon me bhi |
+| Copper | 48 | 20 | 4-10 | |
+| Iron | 16 (dusra 96) | 22 / 18 | 4-9 | |
+| Lapis | 0 | 16 | 3-7 | |
+| Gold | -16 | 18 | 4-9 | |
+| Redstone | -59 | 13 | 4-8 | bedrock ke paas |
+| Diamond | -59 | 11 | 3-8 | bedrock ke paas |
+| Emerald | 90 | 26 | 1-3 | sirf unche pahad (surface Y>84) |
+
+## Hotbar (owner order)
+8 item boxes + 9th box inventory button (three dots). Tap karne par inventory
+panel khulta hai (Step 2 me shell: hotbar list; poori inventory/crafting Step 3).
+Keys 1-8, scroll 8 boxes me ghumta hai. Hearts/hunger/XP 8-box width se aligned.
+
+## Block registry
+Grass, dirt, stone, cobble, sand, gravel, log, planks, leaves, glass, brick,
+workbench, furnace, chest, torch, glow block, snow, ice, packed ice, bedrock,
+coal/iron/gold/diamond/redstone/lapis/copper/emerald ore, cactus, flower,
+tall grass, dead bush, sandstone, water, lava — sab original procedural textures.
+
+## Step 3 (14 Dec)
+Inventory (three-dots button / E), armor slots + defense, 2x2 and workbench 3x3 shaped crafting with recipe book auto-fill, tools (5 tiers, durability, mining speed, correct-tool drop rules), furnace smelting with fuel + offline progress, chest storage, item drops with magnet pickup, food eating, Creative item list with search. Survival starts with an empty hotbar. Owner-supplied per-block sounds in assets/sounds/ (27 variants, hit/break/place mapping in SOUNDS.md), pitch variation, volume settings respected, generated-beep fallback.
+
+## Step 4 (14 Dec) — Mobs + combat + survival
+Original blocky mobs (box parts, leg swing, head look): Pig, Cow, Chicken, Sheep
+(passive, daylight grass); Night Walker, Bone Archer (keeps distance, shoots
+arrows), Cave Spider (fast, climbs), Boom Bug (fuse hiss, flash, explosion
+damages blocks + player) hostile at night / in dark caves. Spawning caps by
+graphics preset (Low 6 / Medium 10 / High 14 / Ultra 18), difficulty scales
+hostile count + damage, Peaceful = no hostiles, mob-spawning cheat toggle
+respected, far despawn. AI: wander, avoid water/lava, AABB voxel collision,
+1-block step-up/jump, chase, attack cooldown + knockback.
+Combat: attack button / left click hits mobs before block breaking, damage by
+sword tier (fist 1), red flash, death poof + drops (raw meat, leather,
+feather, wool, rotten meat, bone, arrow, string, gunpowder) + XP orbs.
+Bow + arrow items craftable and usable. Wool and Bed blocks added; bed recipe
+3 wool + 3 planks, sleep skips night and sets spawn.
+Survival: hunger drains with sprint/movement/mining, regen at high hunger,
+starve damage, fall damage, lava + fire, drowning air bubbles HUD, armor
+defense reduction, death screen with score (Respawn / Title Screen), hardcore
+= Spectate / Delete World / Title Screen, keep-inventory cheat respected.
+Mob sounds are generated WebAudio placeholders (grunt/moo/cluck/groan/rattle/
+hiss/explosion) until owner supplies real sounds.
+PlayCanvas model preview: tools/playcanvas-mob-preview.html (PlayCanvas engine
+CDN with local vendor/playcanvas.min.js fallback, drag to turn, same mob
+proportions/colors as in-game). Godot role remains APK packaging in final step.
+
+## Step 5 — Lighting, weather, sound/polish
+- Per-voxel sky light + block light (0-15) with BFS propagation; smooth per-vertex
+  lighting (Medium+), flat on Low. Night ground is truly dark; torch (14), glow
+  block/lava (15) and lit furnace (13) cast warm light pools. Caves are dark.
+- Square sun/moon, stars at night, sunset/sunrise sky tint, clouds drift and
+  darken at night/rain.
+- Weather cycle: rain streaks + splashes + generated rain sound, snow in cold
+  biomes, thunder flash + delayed thunder sound. Chat: /weather clear|rain|snow|thunder.
+- Animated water texture, underwater blue fog, splash particles/sound.
+- Fire particles at torch/lava, XP orb glow pulse, explosion shockwave ring.
+- Footsteps per material (owner sound variants, low gain), landing thud, eat,
+  hurt, level-up chime, UI click — all generated or owner-supplied, no copied audio.
+- Mob pixel-pattern canvas textures (original): pig snout, cow patches, sheep
+  wool, walker torn shirt, archer ribs, spider red eyes, boom bug pattern.
+  Mobs tint by local light. Hand sleeve follows dressing-room shirt colour.
+- Presets gate: Low = flat light, few rain streaks; Medium = smooth light;
+  High/Ultra = blob shadows under player/mobs, more rain/particles.
+- Beginner objective chain (top-left box, English, hide in Settings > Accessibility):
+  punch tree -> planks -> workbench -> sticks + wooden pickaxe -> cobblestone ->
+  stone tools -> food -> coal + torches -> shelter/bed -> survive the night.
+  Real events tracked, progress saved per world.
+- Wooden door: 6 planks craft 3 doors, 2 blocks high, tap to open/close with
+  swing animation + sound; closed door blocks player and mobs.
+- Farming: hoe tiers, till dirt/grass near water into farmland, plant seeds,
+  wheat grows in 3 stages (faster near water), harvest wheat + seeds,
+  bone meal (from bone) speeds growth.
+
+## Step 6 — Save robustness + optimization
+- Versioned save (v2): block edits stored as diff per chunk (`chunkEdits`) plus flat
+  `edits` for compatibility; player, inventory, armor, chests, furnaces, doors, crops,
+  objectives, time, weather and spawn all save. Autosave every 30s, on pause,
+  Save & Exit, tab hide and page close. Small "Saving.../Saved" indicator on HUD.
+- Corrupted save fallback: previous valid save kept in `rocky_worlds_backup`;
+  if the main save is damaged it is restored from backup with a toast.
+- Export world as `.rockycraft.json` (world list + Storage settings) and
+  Import World from file on the Play screen. Storage shows per-world size and date.
+- Optimization: chunk gen/mesh/light timing profile (`RockyStep6.perfReport()`),
+  greedy merge of water/lava top faces, dirty-chunk remesh queue, time-sliced chunk
+  queue (4-10ms budget by preset), light propagation across chunk borders,
+  frustum culling via bounding spheres, geometry dispose on unload, single texture
+  atlas material, low-FPS suggestion button (tap to drop one graphics preset),
+  fall-through-world respawn safety.
+- Deploy bundle in `dist/`: index.html loads Babylon.js from CDN with local
+  `vendor/babylon.js` fallback, plus `assets/sounds/`. Serve the folder statically.
