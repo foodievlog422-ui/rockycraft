@@ -6808,5 +6808,780 @@ window.RockyEnd={
   potions:POTION_DEFS.length})};
 
 
+/* ===== WORLDGEN/PHYSICS/MOB-SKIN SPEC (generator 2.0.0) =====
+   Deterministic salted subsystems, climate biomes, region structures,
+   weighted mob spawning, falling blocks/fire/redstone signal physics.
+   Original Rockycraft code/assets only. */
+const GEN_VERSION='2.0.0',FEATURE_SET=2,DIM_SETTINGS=1;
+const SALTS={terrain:101,biome:211,caves:307,ores:401,trees:503,structures:601,
+ vegetation:701,loot:809,mobpop:907,weather:1009,decor:1103};
+function rcHash(seed,dim,cx,cz,salt){let h=(seed>>>0)^Math.imul(dim+1,0x9e3779b1)^
+ Math.imul(cx|0,374761393)^Math.imul(cz|0,668265263)^Math.imul(salt|0,2246822519);
+ h=Math.imul(h^h>>>13,1103515245);h^=h>>>16;return h>>>0}
+const DIM_ID={overworld:0,nether:1,end:2};
+function rngFor(seed,dim,cx,cz,salt){return mulberry(rcHash(seed,DIM_ID[dim]||0,cx,cz,salt))}
+function colHash(seed,x,z,salt){return rcHash(seed,0,x,z,salt)/4294967296}
+const isNewGen=w=>!w||!w.generatorVersion||String(w.generatorVersion)[0]!=='1';
+const _normalizeWG=normalizeWorld;
+normalizeWorld=function(w){w=_normalizeWG(w);if(!w||typeof w!=='object')return w;
+ if(!w.generatorVersion){const fresh=!w.player&&!(w.edits&&Object.keys(w.edits).length);
+  w.generatorVersion=fresh?GEN_VERSION:'1.0.0'}
+ if(!w.featureSetVersion)w.featureSetVersion=isNewGen(w)?FEATURE_SET:1;
+ if(!w.dimensionSettingsVersion)w.dimensionSettingsVersion=DIM_SETTINGS;
+ if(!w.villageResidents)w.villageResidents={};
+ if(!w.redstoneState)w.redstoneState={};
+ return w};
+/* new blocks (existing atlas tiles, original art) */
+if(!B.COMPARATOR){defNew('COMPARATOR','Redstone Comparator','repeater',1.2);
+ defNew('REDSTONE_LAMP','Redstone Lamp','glowstone2',1.2);
+ defNew('REDSTONE_LAMP_ON','Redstone Lamp (Lit)','seaLantern',1.2,{glow:true});
+ defNew('MOSS_BLOCK','Moss Block','azaleaLeaves',.6);
+ defNew('MOSS_CARPET','Moss Carpet','azaleaLeaves',.2,{transparent:true,box:[0,0,0,1,.12,1]});
+ defNew('SCULK_SHRIEKER','Sculk Shrieker','sculkSensor',1.2,{glow:true});
+ defNew('SCULK_CATALYST','Sculk Catalyst','sculk',1.2,{glow:true});
+ defNew('SNOW_LAYER','Snow Layer','snow',.2,{transparent:true,box:[0,0,0,1,.18,1]});
+ recipe('comparator','Redstone Comparator',[' T ','TQT','SSS'],
+  {T:B.TORCH,Q:B.QUARTZ_BLOCK,S:B.STONE},B.COMPARATOR,1);
+ recipe('redstone_lamp','Redstone Lamp',[' R ','RGR',' R '],
+  {R:IT.REDSTONE,G:B.GLOWSTONE},B.REDSTONE_LAMP,1)}
+/* ---------- climate fields with domain warp ---------- */
+const _climateOld=World.prototype.climate;
+World.prototype.climate=function(x,z){
+ if(this._cl2&&this._cl2[0]===x&&this._cl2[1]===z)return this._cl2[2];
+ const base=_climateOld.call(this,x,z),n=this.noise,n2=this.noise2;
+ const wx=x+26*n2.fbm(x*.004+900,z*.004-900,2),wz=z+26*n2.fbm(x*.004-900,z*.004+900,2);
+ const out={temp:base.temp,moist:base.moist,humid:base.moist,
+  cont:n.fbm(x*.0055,z*.0055,4),
+  erosion:n2.fbm(wx*.0035+1400,wz*.0035-1400,3),
+  weird:n.fbm(wx*.0045+100,wz*.0045+100,3),
+  river:Math.abs(n2.fbm(wx*.0028+2200,wz*.0028+2200,3))};
+ this._cl2=[x,z,out];return out};
+/* biome profiles: [id,temp,humid,cont,erosion,weird] weighted climate distance */
+const BIOME_PROFILES=[
+ ['plains',.05,.05,.15,.35,-.1],['sunflower_plains',.28,.12,.15,.4,-.35],
+ ['meadow',-.05,.25,.2,.15,.25],['cherry_grove',.12,.3,.25,-.1,.55],
+ ['forest',.05,.42,.15,.05,-.2],['flower_forest',.18,.45,.15,.1,.45],
+ ['birch_forest',-.08,.35,.15,.05,.15],['dark_forest',.02,.62,.2,-.15,-.5],
+ ['taiga',-.42,.3,.15,.05,-.15],['snow',-.62,.35,.15,.1,.1],
+ ['snowy_plains',-.68,-.05,.1,.45,-.2],['ice',-.8,.3,.1,.2,.6],
+ ['grove',-.5,.25,.3,-.35,.3],['savanna',.55,-.3,.15,.3,-.25],
+ ['desert',.72,-.55,.1,.25,.1],['badlands',.62,-.62,.25,-.3,.6],
+ ['jungle',.55,.68,.15,-.1,-.3],['bamboo_jungle',.48,.78,.15,-.2,.35],
+ ['swamp',.25,.82,.02,.45,-.45],['mangrove_swamp',.42,.88,.02,.4,.3],
+ ['windswept_hills',-.1,.05,.3,-.55,-.4],['mountain',-.2,.1,.35,-.6,.2],
+ ['stony_peaks',-.3,-.15,.4,-.75,.55],['jagged_peaks',-.55,.05,.4,-.8,-.55],
+ ['frozen_peaks',-.85,.1,.4,-.75,.2],['snowy_slopes',-.65,.2,.35,-.5,-.3]];
+Object.assign(BIOME_INFO,{
+ deep_ocean:{name:'Deep Ocean',story:'Dark water, ruins and guardians below.',sky:[.2,.45,.9],water:'#123a8a',mob:'guardian'},
+ cold_ocean:{name:'Cold Ocean',story:'Chilly waves over gravel floors.',sky:[.3,.55,.95],water:'#1e5a9e',mob:'cod'},
+ frozen_ocean:{name:'Frozen Ocean',story:'Ice sheets over a silent sea.',sky:[.5,.7,1],water:'#5da8d8',mob:'cod'},
+ lukewarm_ocean:{name:'Lukewarm Ocean',story:'Gentle water and sandy shallows.',sky:[.25,.58,.95],water:'#1e7ac8',mob:'dolphin'},
+ warm_ocean:{name:'Warm Ocean',story:'Coral gardens in bright water.',sky:[.2,.6,.95],water:'#14a8b8',mob:'tropical_fish'},
+ beach:{name:'Beach',story:'Sand, shells and turtles at dawn.',sky:[.4,.68,1],water:'#2e8ad8',mob:'turtle'},
+ snowy_beach:{name:'Snowy Beach',story:'Snow meeting cold surf.',sky:[.55,.72,1],water:'#6db3e8',mob:'fox'},
+ stony_shore:{name:'Stony Shore',story:'Grey stone cliffs over the waves.',sky:[.35,.6,.95],water:'#2a6ba8',mob:'goat'},
+ sunflower_plains:{name:'Sunflower Plains',story:'Sunflowers turning with the day.',sky:[.35,.62,1],water:'#2e6fd8',mob:'bee'},
+ snowy_plains:{name:'Snowy Plains',story:'Flat snow, rabbits and foxes.',sky:[.55,.72,1],water:'#8ad0f2',mob:'rabbit'},
+ savanna:{name:'Savanna',story:'Acacia shade over dry gold grass.',sky:[.5,.7,1],water:'#3a9ad8',mob:'llama'},
+ meadow:{name:'Meadow',story:'Flowers, bees and gentle hills.',sky:[.32,.6,1],water:'#2e7ad8',mob:'bee'},
+ cherry_grove:{name:'Cherry Grove',story:'Pink petals drifting in soft air.',sky:[.45,.62,1],water:'#4a9ad8',mob:'pig'},
+ flower_forest:{name:'Flower Forest',story:'Every colour of flower in one wood.',sky:[.3,.6,.95],water:'#2a7ac9',mob:'bee'},
+ birch_forest:{name:'Birch Forest',story:'White trunks and bright leaves.',sky:[.3,.6,.95],water:'#2a7ac9',mob:'wolf'},
+ dark_forest:{name:'Dark Forest',story:'Thick canopy, mushrooms, deep shade.',sky:[.18,.42,.75],water:'#1e5a7a',mob:'pillager'},
+ taiga:{name:'Taiga',story:'Pines, wolves and sweet berries.',sky:[.35,.6,.95],water:'#2a6ba8',mob:'wolf'},
+ grove:{name:'Grove',story:'Snowy spruce on mountain shoulders.',sky:[.45,.68,1],water:'#5da8d8',mob:'goat'},
+ badlands:{name:'Badlands',story:'Striped terracotta mesas and gold.',sky:[.55,.68,1],water:'#3a9ad8',mob:'sunwalker'},
+ bamboo_jungle:{name:'Bamboo Jungle',story:'Bamboo towers and panda shade.',sky:[.22,.62,.9],water:'#1e9a7a',mob:'panda'},
+ mangrove_swamp:{name:'Mangrove Swamp',story:'Roots in mud, frogs in the mist.',sky:[.28,.55,.8],water:'#2e7a5d',mob:'frog'},
+ windswept_hills:{name:'Windswept Hills',story:'Wind-combed grass over stone.',sky:[.35,.62,1],water:'#4a9ad8',mob:'llama'},
+ stony_peaks:{name:'Stony Peaks',story:'Bare rock teeth against the sky.',sky:[.4,.65,1],water:'#5da8e8',mob:'goat'},
+ jagged_peaks:{name:'Jagged Peaks',story:'Sharp snowy ridges, careful steps.',sky:[.45,.68,1],water:'#6db3e8',mob:'goat'},
+ frozen_peaks:{name:'Frozen Peaks',story:'Ice and snow above the clouds.',sky:[.5,.72,1],water:'#8ad0f2',mob:'stray'},
+ snowy_slopes:{name:'Snowy Slopes',story:'Powder snow slopes, goats below.',sky:[.5,.7,1],water:'#7ac8f2',mob:'goat'},
+ lush_caves:{name:'Lush Caves',story:'Moss, glow berries and clay pools.',sky:[.1,.3,.25],water:'#1e9a7a',mob:'frog'},
+ dripstone_caves:{name:'Dripstone Caves',story:'Stone teeth above and below.',sky:[.2,.18,.15],water:'#2a6ba8',mob:'bat'},
+ deep_dark:{name:'Deep Dark',story:'Sculk silence. Something listens.',sky:[.02,.05,.08],water:'#12333a',mob:'deep_warden'}});
+const _biomeAtWG=World.prototype.biomeAt;
+World.prototype.biomeAt=function(x,z){
+ if(this.cfg.menu||this.cfg.flat||this.cfg.dimension&&this.cfg.dimension!=='overworld')
+  return _biomeAtWG.call(this,x,z);
+ if(!isNewGen(this.cfg))return _biomeAtWG.call(this,x,z);
+ if(!this._biomeCache2)this._biomeCache2=new Map();
+ const k=x+','+z;if(this._biomeCache2.has(k))return this._biomeCache2.get(k);
+ const c=this.climate(x,z);let res;
+ if(c.cont<-.30){const deep=c.cont<-.48;
+  res=c.temp<-.55?'frozen_ocean':c.temp<-.25?'cold_ocean':
+   c.temp>.45?'warm_ocean':c.temp>.18?'lukewarm_ocean':deep?'deep_ocean':'ocean'}
+ else if(c.cont<-.22)res=c.temp<-.45?'snowy_beach':c.erosion<-.35?'stony_shore':'beach';
+ else{let best=1e9;res='plains';
+  for(const p of BIOME_PROFILES){
+   const bias={plains:.10,meadow:.04,forest:.03,birch_forest:.03,windswept_hills:.02,
+     jungle:-.07,swamp:-.12,mangrove_swamp:-.12,dark_forest:-.07,desert:-.06,
+     badlands:-.04,bamboo_jungle:-.07,ice:-.04}[p[0]]||0;
+   const d=2.2*(c.temp-p[1])**2+2.0*(c.humid-p[2])**2+1.1*(c.cont-p[3])**2+
+    1.3*(c.erosion-p[4])**2+.9*(c.weird-p[5])**2+bias;
+   if(d<best){best=d;res=p[0]}}}
+ if(this._biomeCache2.size<80000)this._biomeCache2.set(k,res);
+ return res};
+World.prototype.undergroundBiomeAt=function(x,y,z){
+ const n=this.noise2.fbm(x*.006+3100,z*.006-3100,2);
+ if(y<38&&n>.18)return'deep_dark';
+ if(y<95&&this.climate(x,z).humid>.28&&n<-.05)return'lush_caves';
+ if(y<100&&n>.32)return'dripstone_caves';
+ return null};
+/* ---------- structures: region candidates, spacing/separation ---------- */
+const STRUCT_DEFS=[
+ {type:'village',spacing:18,sep:7,salt:11,size:34,biomes:['plains','sunflower_plains','meadow','desert','savanna','taiga','snowy_plains'],major:true},
+ {type:'mansion',spacing:42,sep:16,salt:23,size:30,biomes:['dark_forest'],major:true},
+ {type:'outpost',spacing:26,sep:9,salt:37,size:16,biomes:['plains','desert','savanna','taiga','snowy_plains'],major:true},
+ {type:'pyramid',spacing:24,sep:8,salt:41,size:22,biomes:['desert','badlands'],major:true},
+ {type:'jungle_temple',spacing:24,sep:8,salt:53,size:18,biomes:['jungle','bamboo_jungle'],major:true},
+ {type:'swamp_hut',spacing:20,sep:7,salt:67,size:12,biomes:['swamp','mangrove_swamp']},
+ {type:'igloo',spacing:20,sep:7,salt:71,size:10,biomes:['snowy_plains','snow','grove','snowy_slopes']},
+ {type:'shipwreck',spacing:16,sep:5,salt:83,size:18,biomes:['ocean','deep_ocean','cold_ocean','lukewarm_ocean','warm_ocean','beach']},
+ {type:'ocean_ruins',spacing:14,sep:5,salt:89,size:16,biomes:['ocean','deep_ocean','cold_ocean','warm_ocean','lukewarm_ocean','frozen_ocean']},
+ {type:'mineshaft',spacing:14,sep:5,salt:97,size:30,biomes:null,under:true},
+ {type:'dungeon',spacing:10,sep:4,salt:103,size:10,biomes:null,under:true},
+ {type:'geode',spacing:12,sep:5,salt:109,size:11,biomes:null,under:true},
+ {type:'fossil',spacing:16,sep:6,salt:113,size:14,biomes:['desert','badlands','swamp','mangrove_swamp'],under:true}];
+function structCandidate(world,def,rx,rz){
+ const r=rngFor(world.seed,'overworld',rx,rz,SALTS.structures+def.salt);
+ const range=Math.max(1,def.spacing-def.sep);
+ const ccx=rx*def.spacing+Math.floor(r()*range),ccz=rz*def.spacing+Math.floor(r()*range);
+ const x=ccx*16+8,z=ccz*16+8,biome=world.biomeAt(x,z),h=world.heightAt(x,z);
+ if(def.biomes&&!def.biomes.includes(biome))return null;
+ if(!def.under&&def.type!=='shipwreck'&&def.type!=='ocean_ruins'&&(h<=SEA+1||h>H-24))return null;
+ return{type:def.type,x,z,h,biome,rx,rz,key:def.type+':'+rx+','+rz,size:def.size,major:!!def.major}}
+function structuresNear(world,cx,cz){
+ const out=[];
+ for(const def of STRUCT_DEFS){
+  const r0x=Math.floor((cx*16-def.size)/16/def.spacing)-1,r1x=Math.floor((cx*16+16+def.size)/16/def.spacing)+1;
+  const r0z=Math.floor((cz*16-def.size)/16/def.spacing)-1,r1z=Math.floor((cz*16+16+def.size)/16/def.spacing)+1;
+  for(let rx=r0x;rx<=r1x;rx++)for(let rz=r0z;rz<=r1z;rz++){
+   const c=structCandidate(world,def,rx,rz);if(!c)continue;
+   if(c.x+def.size<cx*16||c.x-def.size>cx*16+15||c.z+def.size<cz*16||c.z-def.size>cz*16+15)continue;
+   /* major overlap rejection: earlier def wins */
+   if(c.major&&out.some(o=>o.major&&Math.abs(o.x-c.x)<o.size+c.size&&Math.abs(o.z-c.z)<o.size+c.size))continue;
+   out.push(c)}}
+ return out}
+const LOOT_TABLES={
+ village:[[IT.BREAD,2,5],[IT.APPLE,1,3],[IT.IRON_INGOT,1,3],[B.BOOKSHELF,1,1],[IT.EMERALD,1,2]],
+ pyramid:[[IT.GOLD_INGOT,2,5],[IT.DIAMOND,0,2],[B.BONE_BLOCK,1,3],[IT.ROTTEN,2,4]],
+ jungle_temple:[[IT.EMERALD,1,3],[IT.GOLD_INGOT,1,4],[IT.ARROW,4,10]],
+ swamp_hut:[[IT.REDSTONE,2,5],[IT.GUNPOWDER,1,3],[B.FLOWER_POT,1,1]],
+ igloo:[[IT.APPLE,1,2],[IT.COAL,2,5],[B.SNOW,2,4]],
+ shipwreck:[[IT.IRON_INGOT,2,6],[IT.GOLD_INGOT,1,4],[B.PAPER||IT.STICK,2,5],[IT.EMERALD,0,2]],
+ ocean_ruins:[[IT.GOLD_INGOT,1,3],[B.PRISMARINE,2,5],[IT.LAPIS,2,6]],
+ mineshaft:[[IT.COAL,3,8],[IT.IRON_INGOT,1,4],[B.RAILS,2,6],[IT.BREAD,1,3]],
+ dungeon:[[IT.BONE,2,5],[IT.STRING,2,5],[IT.GUNPOWDER,1,3],[IT.GOLD_INGOT,0,2]],
+ mansion:[[IT.EMERALD,2,6],[IT.DIAMOND,0,2],[B.BOOKSHELF,1,3],[IT.GOLD_INGOT,2,5]],
+ outpost:[[IT.ARROW,4,12],[IT.IRON_INGOT,1,3],[IT.BREAD,1,3]],
+ fossil:[[B.BONE_BLOCK,2,5],[IT.COAL,2,5]],geode:[[B.AMETHYST_CLUSTER,1,3],[IT.EMERALD,0,1]]};
+function lootFor(seed,type,x,y,z){
+ const r=rngFor(seed,'overworld',x*31+z,y,SALTS.loot+strSeed(type)%997);
+ const table=LOOT_TABLES[type]||LOOT_TABLES.dungeon,out=[];
+ for(const[id,lo,hi]of table){const n=lo+Math.floor(r()*(hi-lo+1));
+  if(n>0&&id)out.push({id,count:n,slot:Math.floor(r()*27)})}
+ return out}
+function fillLootChest(world,type,x,y,z){
+ if(!currentWorld||world.cfg.seed!==currentWorld.seed||world.cfg.menu)return;
+ const k=x+','+y+','+z;
+ if(currentWorld.containers&&currentWorld.containers[k])return;
+ const slots=normArr(null,27);
+ for(const e of lootFor(world.seed,type,x,y,z))slots[e.slot]={id:e.id,count:e.count};
+ if(!currentWorld.containers)currentWorld.containers={};
+ currentWorld.containers[k]={type:'chest',slots}}
+/* structure painters: put() clips to the chunk being generated */
+function paintStructure(world,c,put){
+ const{x,z,h}=c,B_=B;
+ const box=(x0,y0,z0,x1,y1,z1,id,hollow)=>{for(let X=x0;X<=x1;X++)for(let Y=y0;Y<=y1;Y++)
+  for(let Z=z0;Z<=z1;Z++){if(hollow&&X>x0&&X<x1&&Y>y0&&Y<y1&&Z>z0&&Z<z1)continue;put(X,Y,Z,id)}};
+ const house=(hx,hz,w,d,wall,roof,floor)=>{const gy=world.heightAt(hx,hz);
+  box(hx-w,gy-2,hz-d,hx+w,gy-1,hz+d,B.COBBLE);
+  box(hx-w,gy,hz-d,hx+w,gy,hz+d,floor);
+  for(let dy=1;dy<=3;dy++)box(hx-w,gy+dy,hz-d,hx+w,gy+dy,hz+d,wall,true);
+  box(hx-w-1,gy+4,hz-d-1,hx+w+1,gy+4,hz+d+1,roof);
+  box(hx-w,gy+5,hz-d,hx+w,gy+5,hz+d,roof,true);
+  put(hx,gy+1,hz+d,0);put(hx,gy+2,hz+d,0);
+  put(hx,gy+1,hz+d,B.DOOR);put(hx,gy+2,hz+d,B.DOOR);
+  put(hx-w+1,gy+2,hz,B.GLASS);put(hx+w-1,gy+2,hz,B.GLASS);
+  put(hx-w+1,gy+1,hz-d+1,B.BED);put(hx+w-1,gy+1,hz-d+1,B.WORK);
+  put(hx,gy+1,hz-d+1,B.CHEST);fillLootChest(world,c.type,hx,gy+1,hz-d+1);
+  put(hx,gy+3,hz,B.LANTERN);return gy};
+ if(c.type==='village'){
+  const style={desert:[B.SANDSTONE,B.TERRACOTTA,B.SANDSTONE],savanna:[B.ACACIA_PLANKS,B.ACACIA_LOG,B.COBBLE],
+   taiga:[B.SPRUCE_PLANKS,B.SPRUCE_LOG,B.COBBLE],snowy_plains:[B.SPRUCE_PLANKS,B.SNOW,B.COBBLE]}[c.biome]||
+   [B.PLANKS,B.BIRCH_PLANKS,B.COBBLE];
+  for(let i=-26;i<=26;i++){const gy=world.heightAt(x+i,z);put(x+i,gy,z,B.GRASS_PATH);put(x+i,gy,z+1,B.GRASS_PATH);
+   const gz=world.heightAt(x,z+i);put(x,gz,z+i,B.GRASS_PATH);put(x+1,gz,z+i,B.GRASS_PATH)}
+  /* well + meeting point */
+  box(x-2,h-1,z-2,x+2,h+2,z+2,B.COBBLE,true);box(x-1,h,z-1,x+1,h,z+1,B.WATER);
+  box(x-2,h+4,z-2,x+2,h+4,z+2,style[1]);
+  [[-2,-2],[2,-2],[-2,2],[2,2]].forEach(([dx,dz])=>{put(x+dx,h+3,z+dz,B.LOG)});
+  put(x,h+3,z,B.LANTERN);
+  [[-14,-10,3,2],[13,-12,3,2],[-13,12,2,2],[14,11,3,3],[0,-22,3,2],[-22,2,2,2]].forEach(([dx,dz,w,d])=>
+   house(x+dx,z+dz,w,d,style[0],style[1],style[2]));
+  /* farm */
+  for(let dx=6;dx<=12;dx++)for(let dz=16;dz<=21;dz++){const gy=world.heightAt(x+dx,z+dz);
+   put(x+dx,gy,z+dz,dz===18?B.WATER:B.FARMLAND);
+   if(dz!==18)put(x+dx,gy+1,z+dz,(dx+dz)%3?B.WHEAT3:B.WHEAT2)}
+  [[-6,-6],[7,6],[-6,7],[7,-7]].forEach(([dx,dz])=>{const gy=world.heightAt(x+dx,z+dz);
+   put(x+dx,gy+1,z+dz,B.LOG);put(x+dx,gy+2,z+dz,B.LOG);put(x+dx,gy+3,z+dz,B.LANTERN)})}
+ else if(c.type==='pyramid'){for(let lvl=0;lvl<6;lvl++)
+   box(x-8+lvl,h+lvl,z-8+lvl,x+8-lvl,h+lvl,z+8-lvl,B.SANDSTONE,true);
+  box(x-2,h+6,z-2,x+2,h+6,z+2,B.SANDSTONE);put(x,h+7,z,B.GOLD_BLOCK);
+  box(x-3,h-4,z-3,x+3,h-1,z+3,B.SANDSTONE,true);
+  put(x,h-3,z,B.CHEST);fillLootChest(world,c.type,x,h-3,z);
+  put(x-2,h-3,z-2,B.TNT);put(x+2,h-3,z+2,B.TNT);
+  put(x,h+1,z+8,0);put(x,h+2,z+8,0)}
+ else if(c.type==='jungle_temple'){box(x-5,h,z-5,x+5,h+5,z+5,B.MOSSY_COBBLE,true);
+  box(x-6,h+6,z-6,x+6,h+6,z+6,B.MOSSY_STONE_BRICKS);
+  put(x,h+1,z+5,0);put(x,h+2,z+5,0);
+  put(x-3,h+1,z-3,B.CHEST);fillLootChest(world,c.type,x-3,h+1,z-3);
+  put(x+3,h+1,z-3,B.LEVER);put(x,h+1,z,B.DISPENSER);
+  for(let i=0;i<5;i++)put(x-5+i,h+7,z-5,B.VINE)}
+ else if(c.type==='swamp_hut'){box(x-3,h+2,z-3,x+3,h+2,z+3,B.SPRUCE_PLANKS);
+  [[-3,-3],[3,-3],[-3,3],[3,3]].forEach(([dx,dz])=>box(x+dx,h-2,z+dz,x+dx,h+1,z+dz,B.SPRUCE_LOG));
+  box(x-3,h+3,z-3,x+3,h+5,z+3,B.SPRUCE_PLANKS,true);
+  box(x-4,h+6,z-4,x+4,h+6,z+4,B.MUSHROOM_BROWN);
+  put(x,h+3,z+3,0);put(x,h+4,z+3,0);put(x-2,h+3,z-2,B.CHEST);
+  fillLootChest(world,c.type,x-2,h+3,z-2);put(x+2,h+3,z-2,B.CAULDRON)}
+ else if(c.type==='igloo'){box(x-3,h,z-3,x+3,h+2,z+3,B.SNOW,true);
+  box(x-2,h+3,z-2,x+2,h+3,z+2,B.SNOW);put(x,h+4,z,B.SNOW);
+  put(x,h+1,z+3,0);put(x,h+2,z+3,0);put(x-2,h+1,z-2,B.BED);
+  put(x+2,h+1,z-2,B.CHEST);fillLootChest(world,c.type,x+2,h+1,z-2);
+  put(x,h+1,z,B.CAMPFIRE)}
+ else if(c.type==='shipwreck'){const y=Math.min(h+1,SEA-2);
+  for(let i=-7;i<=7;i++){const w=Math.max(1,3-Math.floor(Math.abs(i)/3));
+   box(x+i,y,z-w,x+i,y+1,z+w,B.SPRUCE_PLANKS,true);
+   put(x+i,y+2,z-w,B.SPRUCE_PLANKS);put(x+i,y+2,z+w,B.SPRUCE_PLANKS)}
+  box(x,y+3,z,x,y+8,z,B.LOG);put(x,y+8,z+1,B.WOOL);put(x,y+7,z+1,B.WOOL);
+  put(x-5,y+1,z,B.CHEST);fillLootChest(world,c.type,x-5,y+1,z);
+  put(x+5,y+1,z,B.CHEST);fillLootChest(world,c.type,x+5,y+1,z)}
+ else if(c.type==='ocean_ruins'){const y=h+1;
+  [[0,0,3],[-6,3,2],[6,-3,2]].forEach(([dx,dz,s])=>{
+   box(x+dx-s,y,z+dz-s,x+dx+s,y+2,z+dz+s,B.PRISMARINE,true);
+   box(x+dx-s,y+3,z+dz-s,x+dx+s,y+3,z+dz+s,B.DARK_PRISMARINE,true);
+   put(x+dx,y+1,z+dz,B.SEA_LANTERN)});
+  put(x,y+1,z+2,B.CHEST);fillLootChest(world,c.type,x,y+1,z+2)}
+ else if(c.type==='mineshaft'){const y=78;
+  for(let i=-14;i<=14;i++){box(x+i,y,z-1,x+i,y+2,z+1,0);
+   if(i%4===0){put(x+i,y,z-1,B.LOG);put(x+i,y+1,z-1,B.LOG);put(x+i,y,z+1,B.LOG);
+    put(x+i,y+1,z+1,B.LOG);put(x+i,y+2,z,B.PLANKS);put(x+i,y+2,z-1,B.PLANKS);put(x+i,y+2,z+1,B.PLANKS)}
+   put(x+i,y-1,z,B.RAILS)}
+  for(let i=-10;i<=10;i++){box(x-1,y,z+i,x+1,y+2,z+i,0);put(x,y-1,z+i,B.RAILS)}
+  put(x+6,y,z+1,B.CHEST);fillLootChest(world,c.type,x+6,y,z+1);
+  put(x-6,y+2,z,B.TORCH);put(x+6,y+2,z,B.TORCH)}
+ else if(c.type==='dungeon'){const y=58;
+  box(x-4,y-1,z-4,x+4,y+3,z+4,B.MOSSY_COBBLE,true);
+  box(x-3,y,z-3,x+3,y+2,z+3,0);
+  put(x,y,z,B.SILVER_SPAWNER||B.COBBLE);
+  put(x-3,y,z-3,B.CHEST);fillLootChest(world,c.type,x-3,y,z-3);
+  put(x+3,y,z+3,B.CHEST);fillLootChest(world,c.type,x+3,y,z+3)}
+ else if(c.type==='geode'){const y=44;
+  for(let dx=-5;dx<=5;dx++)for(let dy=-5;dy<=5;dy++)for(let dz=-5;dz<=5;dz++){
+   const d=Math.sqrt(dx*dx+dy*dy+dz*dz);
+   if(d<2.6)put(x+dx,y+dy,z+dz,0);
+   else if(d<3.6)put(x+dx,y+dy,z+dz,(dx+dy+dz)%3?B.AMETHYST_BLOCK:B.BUDDING_AMETHYST);
+   else if(d<4.6)put(x+dx,y+dy,z+dz,B.CALCITE);
+   else if(d<5.4)put(x+dx,y+dy,z+dz,B.SMOOTH_STONE)}
+  [[2,0,0],[-2,1,0],[0,2,1],[1,-2,-1]].forEach(([dx,dy,dz])=>put(x+dx,y+dy,z+dz,B.AMETHYST_CLUSTER))}
+ else if(c.type==='fossil'){const y=52;
+  for(let i=0;i<9;i++){put(x-6+i,y+Math.floor(Math.sin(i/8*3.14)*3),z,B.BONE_BLOCK);
+   if(i%2===0){put(x-6+i,y+1,z-2,B.BONE_BLOCK);put(x-6+i,y+1,z+2,B.BONE_BLOCK)}}
+  put(x+4,y,z,B.CHEST);fillLootChest(world,c.type,x+4,y,z)}
+ else if(c.type==='mansion'){
+  box(x-12,h-1,z-9,x+12,h-1,z+9,B.COBBLE);
+  for(let lvl=0;lvl<3;lvl++){const y0=h+lvl*4;
+   box(x-12,y0,z-9,x+12,y0+3,z+9,lvl%2?B.DARKOAK_PLANKS:B.PLANKS,true);
+   box(x-13,y0+4,z-10,x+13,y0+4,z+10,B.DARKOAK_LOG,true)}
+  box(x-8,h+12,z-6,x+8,h+13,z+6,B.DARKOAK_LOG,true);
+  put(x,h+1,z+9,0);put(x,h+2,z+9,0);
+  [[-8,-5],[8,-5],[-8,5],[8,5],[0,0]].forEach(([dx,dz],i)=>{
+   put(x+dx,h+1+i*4,z+dz,B.CHEST);fillLootChest(world,c.type,x+dx,h+1+i*4,z+dz)});
+  put(x,h+1,z,B.BOOKSHELF);put(x-4,h+5,z,B.ENCHANT_TABLE)}
+ else if(c.type==='outpost'){
+  box(x-3,h-1,z-3,x+3,h-1,z+3,B.COBBLE);
+  for(let dy=0;dy<9;dy++)box(x-2,h+dy,z-2,x+2,h+dy,z+2,dy%3?B.DARKOAK_PLANKS:B.LOG,true);
+  box(x-3,h+9,z-3,x+3,h+9,z+3,B.DARKOAK_PLANKS);
+  box(x-3,h+10,z-3,x+3,h+10,z+3,B.LOG,true);
+  put(x,h+1,z+2,0);put(x,h+2,z+2,0);
+  put(x,h+10,z,B.CHEST);fillLootChest(world,c.type,x,h+10,z);
+  put(x+5,h+1,z,B.TARGET);put(x-5,h+1,z,B.HAY_BLOCK)}}
+/* ---------- surface/underground decoration + structures in genChunk ---------- */
+const _genChunkWG=World.prototype.genChunk;
+World.prototype.genChunk=function(cx,cz){
+ const had=this.chunks.has(this.key(cx,cz));
+ const data=_genChunkWG.call(this,cx,cz);
+ if(had||this.cfg.flat||this.cfg.menu)return data;
+ if(this.cfg.dimension&&this.cfg.dimension!=='overworld')return data;
+ if(!isNewGen(this.cfg))return data;
+ const idx=(x,y,z)=>x+CH*(z+CH*y);
+ const putW=(wx,y,wz,id)=>{const lx=wx-cx*CH,lz=wz-cz*CH;
+  if(lx>=0&&lx<16&&lz>=0&&lz<16&&y>0&&y<H)data[idx(lx,y,lz)]=id};
+ const tree=(wx,h,wz,log,leaf,tall)=>{for(let dy=1;dy<=tall;dy++)putW(wx,h+dy,wz,log);
+  for(let dy=tall-1;dy<=tall+1;dy++){const r=dy>tall?1:2;
+   for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){
+    if(Math.abs(dx)===r&&Math.abs(dz)===r&&colHash(this.seed,wx+dx,wz+dz,SALTS.trees+dy)<.6)continue;
+    const lx=wx+dx-cx*CH,lz=wz+dz-cz*CH;
+    if(lx>=0&&lx<16&&lz>=0&&lz<16&&data[idx(lx,h+dy,lz)]===0)putW(wx+dx,h+dy,wz+dz,leaf)}}};
+ for(let x=0;x<16;x++)for(let z=0;z<16;z++){
+  const wx=cx*CH+x,wz=cz*CH+z,h=this.heightAt(wx,wz),biome=this.biomeAt(wx,wz);
+  const r=colHash(this.seed,wx,wz,SALTS.vegetation);
+  const cl=this.climate(wx,wz);
+  /* rivers: connected low paths carved to sea level */
+  if(cl.river<.030&&h>SEA&&h<SEA+9&&!['desert','badlands','ocean','deep_ocean'].includes(biome)){
+   for(let y=SEA+1;y<=h+2;y++)data[idx(x,y,z)]=0;
+   data[idx(x,SEA,z)]=B.WATER;data[idx(x,SEA-1,z)]=r<.5?B.SAND:B.GRAVEL;continue}
+  if(h<=SEA||h>=H-16)continue;
+  const surf=data[idx(x,h,z)];if(!surf||surf===B.WATER)continue;
+  const top=id=>{data[idx(x,h,z)]=id};
+  const plant=id=>{if(data[idx(x,h+1,z)]===0)data[idx(x,h+1,z)]=id};
+  switch(biome){
+   case 'savanna':top(B.GRASS);if(this.treeSpot(wx,wz,9,.5))tree(wx,h,wz,B.ACACIA_LOG,B.ACACIA_LEAVES,5);
+    else if(r<.05)plant(B.TALLGRASS);break;
+   case 'cherry_grove':top(B.GRASS);if(this.treeSpot(wx,wz,7,.65))tree(wx,h,wz,B.CHERRY_LOG,B.CHERRY_LEAVES,5);
+    else if(r<.09)plant(B.ROSE);break;
+   case 'birch_forest':top(B.GRASS);if(this.treeSpot(wx,wz,6,.7))tree(wx,h,wz,B.BIRCH_LOG,B.BIRCH_LEAVES,6);break;
+   case 'dark_forest':top(r<.3?B.PODZOL:B.GRASS);
+    if(this.treeSpot(wx,wz,5,.85))tree(wx,h,wz,B.DARKOAK_LOG,B.DARKOAK_LEAVES,6);
+    else if(r<.03)plant(B.MUSHROOM_BROWN);break;
+   case 'flower_forest':top(B.GRASS);if(this.treeSpot(wx,wz,8,.5))tree(wx,h,wz,B.BIRCH_LOG,B.BIRCH_LEAVES,5);
+    else if(r<.16)plant([B.ROSE,B.TULIP,B.DANDELION,B.ORCHID,B.SUNFLOWER][Math.floor(r*30)%5]);break;
+   case 'meadow':top(B.GRASS);if(r<.14)plant([B.ROSE,B.DANDELION,B.TULIP][Math.floor(r*20)%3]);
+    else if(this.treeSpot(wx,wz,11,.35))tree(wx,h,wz,B.BIRCH_LOG,B.BIRCH_LEAVES,5);break;
+   case 'sunflower_plains':top(B.GRASS);if(r<.12)plant(B.SUNFLOWER);break;
+   case 'taiga':top(r<.25?B.PODZOL:B.GRASS);
+    if(this.treeSpot(wx,wz,6,.65))tree(wx,h,wz,B.SPRUCE_LOG,B.SPRUCE_LEAVES,7);break;
+   case 'grove':case 'snowy_slopes':top(B.SNOW);
+    if(this.treeSpot(wx,wz,7,.5))tree(wx,h,wz,B.SPRUCE_LOG,B.SPRUCE_LEAVES,7);
+    else if(r<.06)plant(B.POWDER_SNOW);break;
+   case 'snowy_plains':top(B.SNOW);if(r<.02)plant(B.DEADBUSH);break;
+   case 'badlands':{const band=[B.TERRACOTTA,B.TERRACOTTA_ORANGE,B.TERRACOTTA_YELLOW,
+     B.TERRACOTTA_RED,B.TERRACOTTA_BROWN,B.TERRACOTTA_WHITE][Math.abs(h)%6];
+    top(band);for(let dy=1;dy<4&&h-dy>0;dy++)data[idx(x,h-dy,z)]=
+     [B.TERRACOTTA,B.TERRACOTTA_ORANGE,B.TERRACOTTA_LIGHTGRAY][(h-dy)%3];
+    if(r<.008)plant(B.DEADBUSH);break}
+   case 'bamboo_jungle':top(B.GRASS);
+    if(r<.16){const t=3+Math.floor(r*40)%7;for(let dy=1;dy<=t;dy++)putW(wx,h+dy,wz,B.BAMBOO_STALK)}
+    else if(this.treeSpot(wx,wz,8,.5))tree(wx,h,wz,B.JUNGLE_LOG,B.JUNGLE_LEAVES,8);break;
+   case 'mangrove_swamp':top(B.MUD);
+    if(this.treeSpot(wx,wz,7,.6)){tree(wx,h+2,wz,B.MANGROVE_LOG,B.MANGROVE_LEAVES,5);
+     putW(wx,h+1,wz,B.MANGROVE_ROOTS);putW(wx+1,h+1,wz,B.MANGROVE_ROOTS)}
+    else if(r<.06)plant(B.DRIPLEAF);break;
+   case 'windswept_hills':top(r<.4?B.STONE:B.GRASS);if(r<.03)plant(B.TALLGRASS);break;
+   case 'stony_peaks':top(B.STONE);if(r<.05)plant(B.POINTED_DRIPSTONE);break;
+   case 'jagged_peaks':case 'frozen_peaks':top(B.SNOW);
+    if(r<.04)plant(B.PACKED);break;
+   case 'beach':top(B.SAND);if(r<.015)plant(B.SUGAR_CANE);break;
+   case 'snowy_beach':top(B.SNOW);break;
+   case 'stony_shore':top(r<.5?B.STONE:B.GRAVEL);break;
+   case 'mountain':if(h>150)top(B.SNOW);break;
+  }
+  /* underground biomes: decorate cave walls/floors sparsely */
+  for(let y=8;y<h-4;y+=2){
+   if(data[idx(x,y,z)]!==0)continue;
+   const ub=this.undergroundBiomeAt(wx,y,wz);if(!ub)continue;
+   const rr=colHash(this.seed,wx*3+y,wz*3-y,SALTS.caves);
+   const below=data[idx(x,y-1,z)],above=data[idx(x,y+1,z)];
+   if(ub==='lush_caves'){
+    if(below===B.STONE&&rr<.16)data[idx(x,y-1,z)]=B.MOSS_BLOCK;
+    else if(below===B.MOSS_BLOCK&&rr<.25)data[idx(x,y,z)]=B.AZALEA_LEAVES;
+    else if(above===B.STONE&&rr<.10)data[idx(x,y,z)]=B.CAVE_VINES;
+    else if(below===B.STONE&&rr>.93)data[idx(x,y-1,z)]=B.CLAY}
+   else if(ub==='dripstone_caves'){
+    if(below===B.STONE&&rr<.07)data[idx(x,y,z)]=B.POINTED_DRIPSTONE;
+    else if(above===B.STONE&&rr<.07)data[idx(x,y,z)]=B.POINTED_DRIPSTONE;
+    else if(below===B.STONE&&rr<.14)data[idx(x,y-1,z)]=B.DRIPSTONE}
+   else if(ub==='deep_dark'){
+    if(below===B.STONE||below===B.DEEPSLATE){
+     if(rr<.20)data[idx(x,y-1,z)]=B.SCULK;
+     else if(rr<.215)data[idx(x,y,z)]=B.SCULK_SENSOR;
+     else if(rr<.225)data[idx(x,y,z)]=B.SCULK_SHRIEKER;
+     else if(rr<.235)data[idx(x,y,z)]=B.SCULK_CATALYST}}}}
+ for(const c of structuresNear(this,cx,cz))paintStructure(this,c,putW);
+ /* player edits always win */
+ const ce=this.chunkEdits[this.key(cx,cz)];
+ if(ce)for(const lk in ce){const[x,y,z]=lk.split(',').map(Number);
+  if(y>=0&&y<H)data[idx(x,y,z)]=ce[lk]}
+ let top=0;for(let y=H-1;y>=0;y--){let any=false;
+  for(let i=0;i<CH*CH;i++)if(data[i+CH*CH*y]){any=true;break}
+  if(any){top=y;break}}
+ this.chunkTop.set(this.key(cx,cz),top);
+ return data};
+/* ---------- expanded mob roster (original models) ---------- */
+function quadParts(body,head,accent,scale){const s=scale||1;return[
+ [.85*s,.68*s,1.15*s,0,.82*s,0,body,'body'],[.52*s,.5*s,.55*s,0,1.02*s,-.8*s,head,'head'],
+ [.34*s,.24*s,.2*s,0,.9*s,-1.12*s,accent,'snout'],
+ [.1,.1,.06,-.15*s,1.12*s,-1.09*s,0x222222],[.1,.1,.06,.15*s,1.12*s,-1.09*s,0x222222],
+ [.14,.42,.14,-.3*s,1.36*s,-.8*s,accent],[.14,.42,.14,.3*s,1.36*s,-.8*s,accent],
+ [.12,.4,.12,.3*s,.55*s,.66*s,body,'tail']]}
+function humanParts(body,head,accent){return[
+ [.62,.8,.34,0,1.1,0,body,'body'],[.52,.52,.52,0,1.78,0,head,'head'],
+ [.1,.12,.06,-.13,1.84,-.28,0x1a1a1a],[.1,.12,.06,.13,1.84,-.28,0x1a1a1a],
+ [.16,.2,.12,0,1.66,-.3,accent,'nose'],
+ [.2,.72,.2,-.42,1.14,-.1,body,'armL'],[.2,.72,.2,.42,1.14,-.1,body,'armR']]}
+function flyParts(body,head,accent){return[
+ [.55,.6,.8,0,.7,0,body,'body'],[.44,.44,.44,0,1.05,-.5,head,'head'],
+ [.09,.09,.05,-.12,1.12,-.73,0x222222],[.09,.09,.05,.12,1.12,-.73,0x222222],
+ [.09,.08,.5,-.5,.85,.1,accent,'wingL'],[.09,.08,.5,.5,.85,.1,accent,'wingR'],
+ [.3,.08,.4,0,.55,.55,accent,'tail']]}
+function fishParts(body,accent){return[
+ [.34,.4,.75,0,.4,0,body,'body'],[.08,.42,.34,0,.4,.5,accent,'tail'],
+ [.07,.07,.05,-.18,.48,-.3,0x222222],[.07,.07,.05,.18,.48,-.3,0x222222],
+ [.3,.12,.3,0,.68,-.05,accent]]}
+const NEW_MOBS={
+ horse:['Horse',0x8a5a34,0x9a6a3e,0x3a2a1a,'quad',24,2.9,.5,1.55,[[IT.LEATHER,1,2]]],
+ donkey:['Donkey',0x8a8378,0x9a9488,0xd8d2c4,'quad',22,2.5,.48,1.45,[[IT.LEATHER,1,2]]],
+ mule:['Mule',0x6b4a30,0x7a5638,0x2e2018,'quad',24,2.7,.5,1.5,[[IT.LEATHER,1,2]]],
+ camel:['Camel',0xd8b878,0xe2c488,0xb8945a,'quad',26,2.6,.55,1.9,[[IT.LEATHER,1,2]]],
+ wolf:['Wolf',0xb8b8b8,0xc8c8c8,0x8a8a8a,'quad',10,2.8,.42,1.0,[[IT.BONE,0,1]]],
+ cat:['Cat',0xe8871e,0xf09a3a,0xffffff,'quad',8,2.9,.36,.8,[[IT.STRING,0,2]]],
+ fox:['Fox',0xe86a1e,0xf07d2e,0xffffff,'quad',10,3.0,.4,.85,[[IT.FEATHER,0,1]]],
+ ocelot:['Ocelot',0xe8c84a,0xf2d86a,0x6b4a1e,'quad',10,3.0,.4,.85,[[IT.STRING,0,1]]],
+ turtle:['Turtle',0x3a7a3a,0x4a9a4a,0x2e6b2e,'quad',14,1.1,.5,.65,[[IT.RAW_MEAT,1,1]]],
+ panda:['Panda',0xf2f2f2,0xffffff,0x222222,'quad',22,1.6,.6,1.25,[[B.BAMBOO_STALK,1,2]]],
+ llama:['Llama',0xe8ddc8,0xf0ead8,0xc9b896,'quad',20,2.4,.48,1.7,[[IT.LEATHER,1,2]]],
+ mooshroom:['Mooshroom',0xb82a2a,0xc83a3a,0xf0ead8,'quad',12,1.5,.46,1.3,[[IT.RAW_MEAT,1,2]]],
+ armadillo:['Armadillo',0xb88a6a,0xc89a7a,0x8a6a4a,'quad',12,1.8,.42,.75,[[IT.LEATHER,0,1]]],
+ sniffer:['Sniffer',0x7a3a3a,0x8a4a4a,0x3a7a3a,'quad',30,1.5,.65,1.5,[[IT.SEEDS,1,3]]],
+ villager:['Villager',0x6b4a2a,0xd8a878,0xb87a5a,'human',20,1.9,.35,1.9,[[IT.EMERALD,0,1]]],
+ trader:['Wandering Trader',0x2a4a8a,0xd8a878,0xb87a5a,'human',20,1.9,.35,1.9,[[IT.EMERALD,0,2]]],
+ golem:['Iron Golem',0xd8d8d8,0xe4e4e4,0x8a8a8a,'human',80,1.8,.55,2.4,[[IT.IRON_INGOT,2,4]]],
+ bee:['Bee',0xf2c83a,0xf7d84a,0x333333,'fly',8,2.8,.32,.7,[[IT.STRING,0,1]]],
+ bat:['Bat',0x4a3a42,0x5d4a52,0x2c2228,'fly',6,3.0,.3,.6,[]],
+ phantom:['Phantom',0x2a3a6b,0x35477d,0x7ac8f2,'fly',16,3.4,.45,.8,[[IT.FEATHER,1,2]]],
+ vex:['Vex',0xc8d8e8,0xdcecf5,0x8ab8d8,'fly',14,3.0,.32,.9,[[IT.IRON_INGOT,0,1]]],
+ allay:['Allay',0x7ac8e8,0x9ad8f2,0xffffff,'fly',12,2.4,.3,.8,[[IT.GLOW_BERRIES||IT.APPLE,0,1]]],
+ breeze:['Breeze',0x9ad8d8,0xb8ecec,0x5da8a8,'fly',24,3.0,.4,1.1,[[IT.STRING,1,2]]],
+ dolphin:['Dolphin',0x6b8aa8,0x7d9cba,0xd8e4ee,'fish',12,3.6,.45,.8,[[IT.RAW_MEAT,1,1]]],
+ squid:['Squid',0x3a4a7a,0x46588a,0x2a3860,'fish',12,1.8,.5,1.0,[[IT.STRING,0,1]]],
+ glow_squid:['Glow Squid',0x2ab8a8,0x3ad8c8,0xb8fff2,'fish',12,1.8,.5,1.0,[[IT.STRING,0,1]]],
+ salmon:['Salmon',0xc85a4a,0xd86a5a,0x8a3a2e,'fish',6,2.6,.32,.5,[[IT.RAW_MEAT,1,1]]],
+ cod:['Cod',0xb89a6a,0xc9aa7a,0x8a6f42,'fish',6,2.4,.32,.5,[[IT.RAW_MEAT,1,1]]],
+ pufferfish:['Pufferfish',0xf2c83a,0xf7d84a,0x3a7a2a,'fish',6,1.6,.36,.55,[[IT.RAW_MEAT,1,1]]],
+ tropical_fish:['Tropical Fish',0xf26a9a,0xf28ab8,0xf2d83a,'fish',6,2.8,.3,.48,[[IT.RAW_MEAT,1,1]]],
+ guardian:['Guardian',0x5da8a8,0x6db8b8,0xe87a2a,'fish',30,2.2,.55,1.0,[[B.PRISMARINE,1,2]]],
+ elder_guardian:['Elder Guardian',0x8a9a8a,0x9aa89a,0xe87a2a,'fish',80,1.9,.8,1.5,[[B.PRISMARINE,2,4]]],
+ drowned:['Drowned Walker',0x2e6b6b,0x3a7d7d,0x1e4a4a,'human',20,2.1,.35,1.9,[[IT.ROTTEN,1,2]]],
+ stray:['Stray Archer',0xc8d8e8,0xdcecf5,0x8ab8d8,'human',18,2.3,.35,1.9,[[IT.BONE,1,2],[IT.ARROW,1,3]]],
+ bogged:['Bogged Archer',0x6b7a5d,0x7d8a6b,0x4a5d3a,'human',18,2.3,.35,1.9,[[IT.BONE,1,2],[IT.ARROW,1,2]]],
+ pillager:['Pillager',0x5d5d6b,0xc8a888,0x3a3a42,'human',24,2.4,.35,1.9,[[IT.ARROW,2,5]]],
+ vindicator:['Vindicator',0x3a3a4a,0xc8a888,0x22222e,'human',28,2.6,.35,1.9,[[IT.EMERALD,0,2]]],
+ evoker:['Evoker',0x2a2a3a,0xc8a888,0xf2d83a,'human',32,2.1,.35,1.9,[[IT.EMERALD,1,2]]],
+ witch2:null,
+ slime:['Slime',0x6bd86b,0x7de87d,0x3a9a3a,'cube',16,1.9,.5,.9,[[B.SLIME_BLOCK,0,1]]],
+ ravager:['Ravager',0x5d5d6b,0x6b6b7d,0x3a3a42,'quad',70,2.3,.7,1.9,[[IT.LEATHER,1,3]]],
+ deep_warden:['Deep Warden',0x12333a,0x1a3a42,0x2ee6c8,'human',120,2.2,.6,2.6,[[B.SCULK,1,3]]]};
+delete NEW_MOBS.witch2;
+const HOSTILE_NEW=new Set(['phantom','vex','breeze','drowned','stray','bogged','pillager',
+ 'vindicator','evoker','slime','ravager','deep_warden','guardian','elder_guardian']);
+for(const[type,d]of Object.entries(NEW_MOBS)){
+ if(MOB_DEFS[type])continue;
+ const[name,body,head,accent,kind,hp,speed,r,h,drops]=d;
+ const parts=kind==='quad'?quadParts(body,head,accent,h>1.4?1.25:1):
+  kind==='human'?humanParts(body,head,accent):
+  kind==='fly'?flyParts(body,head,accent):
+  kind==='fish'?fishParts(body,accent):
+  [[.9,.8,.9,0,.45,0,body,'body'],[.5,.45,.5,0,.5,0,head,'core'],
+   [.1,.12,.06,-.16,.58,-.47,0x1e3a1e],[.1,.12,.06,.16,.58,-.47,0x1e3a1e]];
+ MOB_DEFS[type]={name,hostile:HOSTILE_NEW.has(type),hp,speed,r,h,
+  xp:HOSTILE_NEW.has(type)?8:3,damage:HOSTILE_NEW.has(type)?4:0,
+  voice:[300,220],drops,parts,
+  aquatic:kind==='fish',fly:kind==='fly'&&['bee','bat','phantom','vex','allay','breeze'].includes(type)};
+ LEG_LAYOUT[type]=kind==='quad'?[[-.28,.42],[.28,.42],[-.28,-.42],[.28,-.42]]:
+  kind==='human'?[[-.17,0],[.17,0]]:[];
+ LEG_STYLE[type]=[.2,.5,accent]}
+/* detailed mob textures for every mob from its own palette */
+const _mobTextureWG=mobTexture;
+mobTexture=function(type){
+ if(mobTexCache[type])return mobTexCache[type];
+ const def=MOB_DEFS[type];
+ if(!def||['pig','cow','chicken','sheep','walker','archer','spider','boombug'].includes(type))
+  return _mobTextureWG(type);
+ const cv=document.createElement('canvas');cv.width=cv.height=64;
+ const g=cv.getContext('2d');
+ const cols=[...new Set(def.parts.map(p=>'#'+p[6].toString(16).padStart(6,'0')))];
+ const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+ R(0,0,64,64,cols[0]);
+ const r=mulberry(strSeed(type));
+ for(let i=0;i<150;i++)R(Math.floor(r()*64),Math.floor(r()*64),3,3,
+  cols[Math.floor(r()*cols.length)]);
+ /* face zone + markings so every mob reads at a glance */
+ R(8,8,48,34,cols[1]||cols[0]);
+ R(14,18,9,11,'#181818');R(41,18,9,11,'#181818');
+ R(16,20,3,3,'#ffffff');R(43,20,3,3,'#ffffff');
+ R(24,34,16,6,cols[2]||cols[0]);
+ for(let i=0;i<5;i++)R(6+i*12,48,7,10,cols[(i+1)%cols.length]);
+ const tex=new RC.CanvasTexture(cv);mobTexCache[type]=tex;return tex};
+/* ---------- mob spawning mathematics ---------- */
+const SPAWN_CAPS={passive:10,hostile:10,aquatic:6,ambient:6};
+function mobCategory(type){const d=MOB_DEFS[type];if(!d)return'passive';
+ if(d.aquatic)return'aquatic';if(d.fly)return'ambient';
+ return d.hostile?'hostile':'passive'}
+function spawnTable(biome,night,underground){
+ if(underground)return[['walker',18],['archer',14],['spider',14],['boombug',8],
+  ['slime',8],['bat',10],['silverfish',4],['deep_warden',1]];
+ if(night)return[['walker',20],['archer',14],['spider',12],['boombug',10],
+  ['phantom',6],['drowned',5],['stray',5],['bogged',5],['pillager',4],['slime',6],
+  biome==='desert'||biome==='badlands'?['sunwalker',12]:
+  biome==='snow'||biome==='ice'||biome==='frozen_peaks'?['frostwalker',12]:
+  biome==='swamp'||biome==='mangrove_swamp'?['witch',8]:['walker',6]];
+ const byBiome={
+  plains:[['pig',14],['cow',12],['sheep',12],['chicken',10],['horse',7],['rabbit',6],['bee',5],['villager',3]],
+  sunflower_plains:[['bee',16],['pig',10],['sheep',10],['horse',8]],
+  meadow:[['bee',16],['sheep',12],['rabbit',8],['donkey',5]],
+  forest:[['pig',12],['wolf',8],['fox',7],['chicken',9],['bee',5]],
+  birch_forest:[['wolf',9],['fox',7],['pig',9],['bee',6]],
+  dark_forest:[['pillager',6],['wolf',6],['pig',7],['mooshroom',4]],
+  flower_forest:[['bee',16],['rabbit',9],['fox',6],['sheep',8]],
+  cherry_grove:[['pig',12],['bee',10],['sheep',9],['cat',5]],
+  taiga:[['wolf',12],['fox',9],['rabbit',7],['pig',7]],
+  snow:[['wolf',9],['fox',9],['rabbit',8],['goat',6]],
+  snowy_plains:[['rabbit',14],['fox',10],['wolf',6]],
+  ice:[['frostwalker',4],['rabbit',8],['fox',8]],
+  savanna:[['llama',13],['horse',11],['cow',9],['armadillo',6]],
+  desert:[['rabbit',10],['camel',9],['husk',0],['armadillo',5]],
+  badlands:[['armadillo',9],['rabbit',8],['camel',5]],
+  jungle:[['parrot',14],['ocelot',8],['pig',8],['chicken',8]],
+  bamboo_jungle:[['panda',14],['parrot',10],['ocelot',6]],
+  swamp:[['frog',16],['pig',7],['slime',5],['witch',3]],
+  mangrove_swamp:[['frog',16],['pig',6],['bee',5]],
+  mountain:[['goat',16],['llama',8],['sheep',7]],
+  windswept_hills:[['llama',13],['goat',10],['sheep',8]],
+  stony_peaks:[['goat',16]],jagged_peaks:[['goat',14]],
+  frozen_peaks:[['goat',12]],snowy_slopes:[['goat',14],['rabbit',6]],
+  grove:[['goat',10],['wolf',8],['fox',7]],
+  beach:[['turtle',14],['chicken',5]],
+  ocean:[['cod',16],['salmon',12],['dolphin',8],['squid',8],['turtle',5]],
+  deep_ocean:[['cod',12],['glow_squid',10],['guardian',5],['squid',8]],
+  warm_ocean:[['tropical_fish',18],['pufferfish',8],['dolphin',8],['turtle',6]],
+  lukewarm_ocean:[['cod',12],['dolphin',10],['tropical_fish',8]],
+  cold_ocean:[['salmon',16],['cod',12],['squid',7]],
+  frozen_ocean:[['salmon',12],['cod',10]]};
+ return (byBiome[biome]||byBiome.plains).filter(e=>e[1]>0&&MOB_DEFS[e[0]])}
+function weightedPick(table,rng){let total=0;for(const e of table)total+=e[1];
+ let r=(rng?rng():Math.random())*total;
+ for(const e of table){r-=e[1];if(r<=0)return e[0]}
+ return table[table.length-1][0]}
+const _trySpawnWG=trySpawnMobs;
+let wgSpawnT=0;
+trySpawnMobs=function(dt){
+ if(!inGame||!world||playerDead||currentDimension!=='overworld')
+  return _trySpawnWG(dt);
+ if(currentWorld.mobSpawning===false)return;
+ wgSpawnT-=dt;if(wgSpawnT>0)return;wgSpawnT=2.4;
+ const caps={low:.55,medium:.8,high:1,ultra:1.3}[activePreset]||.8;
+ const counts={passive:0,hostile:0,aquatic:0,ambient:0};
+ for(const m of mobs)counts[mobCategory(m.type)]++;
+ const night=isNight();
+ const underground=player.pos.y<world.heightAt(Math.floor(player.pos.x),
+  Math.floor(player.pos.z))-8;
+ for(let tries=0;tries<10;tries++){
+  const ang=Math.random()*6.28,dist=14+Math.random()*18;
+  const x=Math.floor(player.pos.x+Math.cos(ang)*dist)+.5;
+  const z=Math.floor(player.pos.z+Math.sin(ang)*dist)+.5;
+  if(!world.chunks.has(world.key(Math.floor(x/CH),Math.floor(z/CH))))continue;
+  const biome=world.biomeAt(Math.floor(x),Math.floor(z));
+  const type=weightedPick(spawnTable(biome,night,underground));
+  const cat=mobCategory(type),def=MOB_DEFS[type];
+  if(counts[cat]>=Math.ceil(SPAWN_CAPS[cat]*caps))continue;
+  if(def.hostile&&currentWorld.difficulty==='peaceful')continue;
+  let y;
+  if(def.aquatic){y=SEA-2;
+   if(world.get(Math.floor(x),y,Math.floor(z))!==B.WATER)continue}
+  else if(underground){y=Math.floor(player.pos.y)+(Math.random()<.5?-2:2);
+   if(world.get(Math.floor(x),y,Math.floor(z))!==0)continue;
+   if(!isSolid(world.get(Math.floor(x),y-1,Math.floor(z))))continue;
+   try{if(lightAt(Math.floor(x),y,Math.floor(z))>7&&def.hostile)continue}catch(e){}}
+  else{y=surfaceY(x,z);
+   const ground=world.get(Math.floor(x),Math.floor(y)-1,Math.floor(z));
+   if(ground===B.WATER||ground===B.LAVA||ground===0)continue;
+   if(def.fly)y+=3}
+  if(mobCollides({x,y,z},def.r,def.h))continue;
+  /* group spawning for herd animals */
+  const group=cat==='passive'?1+Math.floor(Math.random()*3):1;
+  for(let i=0;i<group;i++)
+   spawnMob(type,x+(Math.random()-.5)*3,y,z+(Math.random()-.5)*3);
+  return}
+ /* village residents: villagers + golem near a village candidate */
+ if(!night){const pcx=Math.floor(player.pos.x/16),pcz=Math.floor(player.pos.z/16);
+  for(const c of structuresNear(world,pcx,pcz)){
+   if(c.type!=='village')continue;
+   if(Math.hypot(player.pos.x-c.x,player.pos.z-c.z)>56)continue;
+   const have=mobs.filter(m=>m.type==='villager').length;
+   if(have<5){const y=surfaceY(c.x+3,c.z+3);
+    spawnMob(have===0?'golem':'villager',c.x+3.5,y,c.z+3.5)}
+   break}}};
+/* ---------- physics: falling blocks, fire, friction, ladder, redstone ---------- */
+const FALLING=new Set([B.SAND,B.GRAVEL,B.RED_SAND,B.ANVIL,B.CONCRETE_WHITE]);
+let physT=0,redstoneT=0;const signalMap=new Map(),lampState=new Map();
+function physicsTick(dt){
+ if(!inGame||!world||currentDimension==='end')return;
+ physT-=dt;if(physT>0)return;physT=.22;
+ const px=Math.floor(player.pos.x),py=Math.floor(player.pos.y),pz=Math.floor(player.pos.z);
+ let moved=0;
+ for(let dx=-12;dx<=12&&moved<40;dx++)for(let dz=-12;dz<=12&&moved<40;dz++)
+  for(let dy=-6;dy<=10;dy++){const x=px+dx,y=py+dy,z=pz+dz,id=world.get(x,y,z);
+   if(FALLING.has(id)){const below=world.get(x,y-1,z);
+    if(below===0||below===B.WATER||below===B.LAVA){
+     world.set(x,y,z,0);world.set(x,y-1,z,id);moved++;
+     if(id===B.ANVIL&&Math.abs(player.pos.x-x-.5)<.7&&
+        Math.abs(player.pos.z-z-.5)<.7&&Math.abs(player.pos.y-(y-1))<1.2)
+      damage(4,'An anvil fell on you!')}}
+   else if(id===B.FIRE||id===B.SOUL_FIRE){
+    if(Math.random()<.25){world.set(x,y,z,0);moved++;continue}
+    for(const[ox,oy,oz]of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){
+     const nid=world.get(x+ox,y+oy,z+oz);
+     const flammable=nid&&BLOCKS[nid]&&/plank|log|leaves|wool|wood|bookshelf|hay|vine/i
+      .test(BLOCKS[nid].name);
+     if(flammable&&Math.random()<.10){
+      world.set(x+ox,y+oy,z+oz,0);
+      if(world.get(x+ox,y+oy+1,z+oz)===0)world.set(x+ox,y+oy+1,z+oz,B.FIRE);
+      moved++;break}}}}
+ /* redstone signal BFS, strength 0..15, deterministic tick */
+ redstoneT-=physT;if(redstoneT>0)return;redstoneT=.3;
+ const sources=[];
+ const state=currentWorld.redstoneState||(currentWorld.redstoneState={});
+ for(let dx=-14;dx<=14;dx++)for(let dz=-14;dz<=14;dz++)
+  for(let dy=-5;dy<=6;dy++){const x=px+dx,y=py+dy,z=pz+dz,id=world.get(x,y,z);
+   const k=x+','+y+','+z;
+   if(id===B.REDSTONE_BLOCK)sources.push([x,y,z,15]);
+   else if(id===B.LEVER&&state[k])sources.push([x,y,z,15]);
+   else if(id===B.BUTTON&&state[k]&&Date.now()-state[k]<1200)sources.push([x,y,z,15]);
+   else if(id===B.PRESSURE_PLATE&&
+     Math.abs(player.pos.x-x-.5)<.6&&Math.abs(player.pos.z-z-.5)<.6&&
+     Math.abs(player.pos.y-y)<1.4)sources.push([x,y,z,15]);
+   else if(id===B.TORCH)sources.push([x,y,z,7])}
+ signalMap.clear();
+ const queue=[...sources];
+ for(const[x,y,z,s]of sources)signalMap.set(x+','+y+','+z,s);
+ let guard=0;
+ while(queue.length&&guard++<600){const[x,y,z,s]=queue.shift();
+  if(s<=1)continue;
+  for(const[ox,oy,oz]of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){
+   const nx=x+ox,ny=y+oy,nz=z+oz,nid=world.get(nx,ny,nz),nk=nx+','+ny+','+nz;
+   let ns=0;
+   if(nid===B.REDSTONE_DUST)ns=s-1;
+   else if(nid===B.REPEATER)ns=15;
+   else if(nid===B.COMPARATOR)ns=Math.max(0,s-1);
+   else if(nid===B.OBSERVER)ns=15;
+   if(ns>0&&(signalMap.get(nk)||0)<ns){signalMap.set(nk,ns);queue.push([nx,ny,nz,ns])}}}
+ /* outputs: lamps + pistons (edge triggered) */
+ for(let dx=-14;dx<=14;dx++)for(let dz=-14;dz<=14;dz++)
+  for(let dy=-5;dy<=6;dy++){const x=px+dx,y=py+dy,z=pz+dz,id=world.get(x,y,z);
+   if(id!==B.REDSTONE_LAMP&&id!==B.REDSTONE_LAMP_ON&&
+      id!==B.PISTON&&id!==B.STICKY_PISTON)continue;
+   let powered=false;
+   for(const[ox,oy,oz]of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],
+    [0,0,0]])
+    if((signalMap.get((x+ox)+','+(y+oy)+','+(z+oz))||0)>0)powered=true;
+   const k=x+','+y+','+z;
+   if(id===B.REDSTONE_LAMP&&powered)world.set(x,y,z,B.REDSTONE_LAMP_ON);
+   else if(id===B.REDSTONE_LAMP_ON&&!powered)world.set(x,y,z,B.REDSTONE_LAMP);
+   else if((id===B.PISTON||id===B.STICKY_PISTON)&&powered&&!lampState.get(k))
+    pushPiston(x,y,z);
+   lampState.set(k,powered)}}
+document.addEventListener('pointerdown',e=>{
+ if(!inGame||invMode||!world)return;
+ const hit=typeof raycastBlock==='function'?raycastBlock():null;if(!hit)return;
+ const k=hit.x+','+hit.y+','+hit.z;
+ if(!currentWorld.redstoneState)currentWorld.redstoneState={};
+ if(hit.id===B.LEVER)currentWorld.redstoneState[k]=!currentWorld.redstoneState[k];
+ if(hit.id===B.BUTTON)currentWorld.redstoneState[k]=Date.now()});
+/* friction + ladder + anti-tunnel substeps */
+const _moveAxisWG=moveAxis;
+moveAxis=function(axis,amt){if(!amt)return;
+ const steps=Math.max(1,Math.ceil(Math.abs(amt)/.18));
+ for(let i=0;i<steps;i++)_moveAxisWG(axis,amt/steps)};
+const _updatePlayerWG=updatePlayer;
+updatePlayer=function(dt){_updatePlayerWG(dt);
+ if(!world||!inGame)return;
+ const gx=Math.floor(player.pos.x),gy=Math.floor(player.pos.y)-1,gz=Math.floor(player.pos.z);
+ const ground=world.get(gx,gy,gz);
+ if(player.onGround&&(ground===B.ICE||ground===B.PACKED||ground===B.BLUE_ICE)){
+  player.vel.x*=1.012;player.vel.z*=1.012} /* slippery: keeps momentum */
+ if(player.onGround&&ground===B.SOUL_SAND){player.vel.x*=.55;player.vel.z*=.55}
+ if(player.onGround&&ground===B.HONEY_BLOCK){player.vel.x*=.7;player.vel.z*=.7}
+ const feet=world.get(gx,Math.floor(player.pos.y+.4),gz);
+ const head=world.get(gx,Math.floor(player.pos.y+1.4),gz);
+ if(feet===B.LADDER||head===B.LADDER||feet===B.VINE||feet===B.SCAFFOLDING){
+  if(btnState.jump||keysDown[S.keys.jump])player.vel.y=3.4;
+  else if(btnState.sneak||keysDown[S.keys.sneak])player.vel.y=-2.2;
+  else player.vel.y=Math.max(player.vel.y,-.6)}};
+const _updateStep5WG=updateStep5;
+updateStep5=function(dt){_updateStep5WG(dt);try{physicsTick(dt)}catch(e){}};
+/* ---------- test hooks + screenshots ---------- */
+function chunkHash(data){let h=2166136261;
+ for(let i=0;i<data.length;i+=7){h^=data[i]+i;h=Math.imul(h,16777619)}
+ return (h>>>0).toString(16)}
+window.RockyWorldgen={GEN_VERSION,SALTS,rcHash,rngFor,BIOME_PROFILES,STRUCT_DEFS,
+ spawnTable,weightedPick,lootFor,structuresNear,structCandidate,chunkHash,
+ signalMap,
+ counts:()=>({blocks:Object.keys(BLOCKS).length,mobs:Object.keys(MOB_DEFS).length,
+  biomes:Object.keys(BIOME_INFO).length,recipes:RECIPES.length}),
+ biomeAt:(seed,x,z)=>new World({seed,dimension:'overworld',edits:{}}).biomeAt(x,z),
+ determinism:(seed)=>{const mk=()=>new World({seed,dimension:'overworld',
+   edits:{},generatorVersion:GEN_VERSION});
+  const a=mk(),b=mk(),coords=[[0,0],[1,0],[0,1],[-2,3],[5,-4]];
+  const ha=coords.map(([cx,cz])=>chunkHash(a.genChunk(cx,cz)));
+  const hb=[...coords].reverse().map(([cx,cz])=>chunkHash(b.genChunk(cx,cz))).reverse();
+  return{orderA:ha,orderB:hb,equal:ha.join()===hb.join()}},
+ findStructure:(seed,type,maxR)=>{const w=new World({seed,dimension:'overworld',
+   edits:{},generatorVersion:GEN_VERSION});
+  const def=STRUCT_DEFS.find(d=>d.type===type);
+  for(let r=0;r<maxR;r++)for(let rx=-r;rx<=r;rx++)for(let rz=-r;rz<=r;rz++){
+   const c=structCandidate(w,def,rx,rz);if(c)return c}
+  return null}};
+const _runShotWG=runShot;
+runShot=async function(kind){
+ if(!kind.startsWith('worldgen'))return _runShotWG(kind);
+ store.set('rocky_controls_chosen',true);S.showTips=false;
+ const seed=new URLSearchParams(location.search).get('seed')||'rockycraft-worldgen';
+ const w={id:'shotwg',name:'Shot World',mode:'creative',difficulty:'peaceful',
+  hardcore:false,seed,flat:false,biome:'plains',cheats:true,keepInventory:true,
+  mobSpawning:false,weatherCycle:false,daylightCycle:false,tileDrops:true,
+  edits:{},containers:{},doors:{},crops:{},generatorVersion:GEN_VERSION,
+  created:Date.now(),lastPlayed:Date.now(),player:null,hotbar:null,sel:0,
+  health:20,hunger:20,xp:0,level:0,dayTime:.32};
+ await openWorld(w,true);dayTime=.34;
+ $('tipbox').style.display='none';$('toast').style.display='none';
+ if(kind==='worldgen-village'){
+  const c=window.RockyWorldgen.findStructure(seed,'village',14)||
+   {x:8,z:8,h:world.heightAt(8,8),type:'village',biome:'plains'};
+  if(!window.RockyWorldgen.findStructure(seed,'village',14))
+   paintStructure(world,c,(wx,y,wz,id)=>world.set(wx,y,wz,id));
+  ensureChunks(true);
+  player.pos.set(c.x+.5,c.h+16,c.z+30.5);player.yaw=0;player.pitch=-.42;
+  player.fly=true;
+  ['villager','villager','golem','pig','cow'].forEach((t,i)=>
+   spawnMob(t,c.x-4+i*2,surfaceY(c.x-4+i*2,c.z+4),c.z+4));
+  window.__shotInfo=c}
+ else if(kind==='worldgen-mobs'){
+  ensureChunks(true);
+  const bx=Math.floor(player.pos.x),bz=Math.floor(player.pos.z)+8;
+  const gy=Math.max(surfaceY(bx,bz),SEA+2);
+  world.batch=true;
+  for(let dx=-12;dx<=12;dx++)for(let dz=-3;dz<=3;dz++){
+   world.set(bx+dx,gy-1,bz+dz,B.GRASS);
+   for(let dy=0;dy<5;dy++)world.set(bx+dx,gy+dy,bz+dz,0)}
+  world.batch=false;remeshAll();
+  player.pos.set(bx+.5,gy+2.4,bz-9.5);player.yaw=Math.PI;player.pitch=-.14;player.fly=true;
+  ['horse','wolf','cat','fox','panda','bee','villager','golem','llama','turtle']
+   .forEach((t,i)=>{spawnMob(t,bx-9+i*2+.5,gy+(t==='bee'?2:.01),bz+.5)});
+  window.__shotInfo={mobs:Object.keys(MOB_DEFS).length}}
+ else{ /* worldgen-biomes: cherry/savanna/meadow search */
+  let best=null;
+  outer:for(let r=0;r<3000;r+=16)for(let a=0;a<24;a++){
+   const x=Math.round(Math.cos(a/24*6.283)*r),z=Math.round(Math.sin(a/24*6.283)*r);
+   const b=world.biomeAt(x,z);
+   if(['cherry_grove','savanna','badlands','bamboo_jungle'].includes(b)&&
+      world.heightAt(x,z)>SEA+1){best={x,z,biome:b};break outer}}
+  if(best){player.pos.set(best.x+.5,world.heightAt(best.x,best.z)+13,best.z+24.5);
+   player.yaw=0;player.pitch=-.4;player.fly=true;ensureChunks(true)}
+  window.__shotInfo=best}
+ player.vel.set(0,0,0);buildHotbar();updateHUD();
+ window.__shotReady=true};
+
 boot();
 </script></body></html>

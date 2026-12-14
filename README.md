@@ -410,3 +410,12 @@ are one shared storage, not per-box; brewing UI is button-based, not a
 drag grid; dragon breath is a damage cloud, not lingering puddles;
 End City/Ship placement is seeded-chance, not guaranteed near the
 gateway; elytra durability not tracked; real-phone FPS unconfirmed.
+
+## Worldgen/Physics/Mob-Skin (generator 2.0.0)
+
+- Deterministic salted subsystems: stable hash H(seed, dimension, chunk, salt) with independent salts for terrain, biome, caves, ores, trees, structures, vegetation, loot, mob population, weather and decor. Same seed + generator version produces the same chunks regardless of visit order (verified by chunk-hash test). Generator/feature/dimension-settings versions are stored in the save; pre-2.0 worlds keep generator 1.0.0 behaviour.
+- Climate biomes: temperature, humidity, continentalness, erosion and weirdness fields with domain warp and weighted climate-distance scoring. 35 surface biome kinds observed across 20 seeds (ocean variants, beaches, savanna, cherry grove, birch/dark/flower forest, taiga, badlands, bamboo jungle, mangrove swamp, windswept hills, stony/jagged/frozen peaks, snowy slopes) plus lush caves, dripstone caves and deep dark underground. Rivers carve connected paths to sea level.
+- Structures use region candidate placement (spacing/separation), biome validation and major-structure overlap rejection: village (houses, paths, well, farm, beds, workstations, villagers + golem), desert pyramid, jungle temple, swamp hut, igloo, shipwreck, ocean ruins, mineshaft, dungeon, geode, fossil, woodland mansion (simplified), pillager outpost (simplified). Chest loot is deterministic per chest position.
+- Mob spawning mathematics: weighted biome/night/underground tables, per-category caps (passive/hostile/aquatic/ambient), herd group sizes, light/ground/water rules. Roster is 71 mobs with original models and detailed textures; entity texture/UV/emissive/metadata assets for every mob live in assets/entities/ (rc_entity_<id>_*, manifest.json).
+- Physics: falling sand/gravel/red sand/anvil (anvil hurts), fire spread and burnout, bounded fluid updates, anti-tunnel movement substeps, ice/soul-sand/honey friction, ladder/vine/scaffolding climbing, and redstone signal 0-15 through dust with repeater/comparator/observer boosting, lever/button/pressure-plate sources, lamp and piston outputs on deterministic ticks.
+- Test report: WORLDGEN-TEST-REPORT.md. Screenshots: shots/worldgen-village.png, shots/worldgen-biomes.png, shots/worldgen-mobs.png.

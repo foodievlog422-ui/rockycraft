@@ -1,0 +1,6538 @@
+{
+ "version": "1.0.0",
+ "generator": "rockycraft-original",
+ "entities": [
+  {
+   "id": "pig",
+   "model": "rc_entity_pig_model",
+   "texture": "rc_entity_pig_texture.png",
+   "uv_guide": "rc_entity_pig_uv_guide.png",
+   "emissive": "rc_entity_pig_emissive.png",
+   "animation": "rc_entity_pig_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#f2a0b5",
+    "#e87f9c",
+    "#c95f80"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "cow",
+   "model": "rc_entity_cow_model",
+   "texture": "rc_entity_cow_texture.png",
+   "uv_guide": "rc_entity_cow_uv_guide.png",
+   "emissive": "rc_entity_cow_emissive.png",
+   "animation": "rc_entity_cow_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#7a5230",
+    "#f0ead8",
+    "#d8a8a0"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "chicken",
+   "model": "rc_entity_chicken_model",
+   "texture": "rc_entity_chicken_texture.png",
+   "uv_guide": "rc_entity_chicken_uv_guide.png",
+   "emissive": "rc_entity_chicken_emissive.png",
+   "animation": "rc_entity_chicken_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#f6f6f6",
+    "#e2e2e2",
+    "#f2a81e"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "sheep",
+   "model": "rc_entity_sheep_model",
+   "texture": "rc_entity_sheep_texture.png",
+   "uv_guide": "rc_entity_sheep_uv_guide.png",
+   "emissive": "rc_entity_sheep_emissive.png",
+   "animation": "rc_entity_sheep_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#f2f0e8",
+    "#ffffff",
+    "#8a7a68"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "walker",
+   "model": "rc_entity_walker_model",
+   "texture": "rc_entity_walker_texture.png",
+   "uv_guide": "rc_entity_walker_uv_guide.png",
+   "emissive": "rc_entity_walker_emissive.png",
+   "animation": "rc_entity_walker_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#3f6b5a",
+    "#6f9a7a",
+    "#2c4638"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "archer",
+   "model": "rc_entity_archer_model",
+   "texture": "rc_entity_archer_texture.png",
+   "uv_guide": "rc_entity_archer_uv_guide.png",
+   "emissive": "rc_entity_archer_emissive.png",
+   "animation": "rc_entity_archer_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#e8e4d4",
+    "#f2eee0",
+    "#9a9482"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "spider",
+   "model": "rc_entity_spider_model",
+   "texture": "rc_entity_spider_texture.png",
+   "uv_guide": "rc_entity_spider_uv_guide.png",
+   "emissive": "rc_entity_spider_emissive.png",
+   "animation": "rc_entity_spider_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#35303c",
+    "#453f4e",
+    "#e83a3a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "boombug",
+   "model": "rc_entity_boombug_model",
+   "texture": "rc_entity_boombug_texture.png",
+   "uv_guide": "rc_entity_boombug_uv_guide.png",
+   "emissive": "rc_entity_boombug_emissive.png",
+   "animation": "rc_entity_boombug_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#4f9a3a",
+    "#63b34c",
+    "#e8a33d"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "sunwalker",
+   "model": "rc_entity_sunwalker_model",
+   "texture": "rc_entity_sunwalker_texture.png",
+   "uv_guide": "rc_entity_sunwalker_uv_guide.png",
+   "emissive": "rc_entity_sunwalker_emissive.png",
+   "animation": "rc_entity_sunwalker_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#e1ae57",
+    "#5f08b6",
+    "#ed2f9e"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "frostwalker",
+   "model": "rc_entity_frostwalker_model",
+   "texture": "rc_entity_frostwalker_texture.png",
+   "uv_guide": "rc_entity_frostwalker_uv_guide.png",
+   "emissive": "rc_entity_frostwalker_emissive.png",
+   "animation": "rc_entity_frostwalker_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#4eb1d2",
+    "#5a2113",
+    "#765cdd"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "parrot",
+   "model": "rc_entity_parrot_model",
+   "texture": "rc_entity_parrot_texture.png",
+   "uv_guide": "rc_entity_parrot_uv_guide.png",
+   "emissive": "rc_entity_parrot_emissive.png",
+   "animation": "rc_entity_parrot_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#68238c",
+    "#0c3d29",
+    "#c1234f"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "fish",
+   "model": "rc_entity_fish_model",
+   "texture": "rc_entity_fish_texture.png",
+   "uv_guide": "rc_entity_fish_uv_guide.png",
+   "emissive": "rc_entity_fish_emissive.png",
+   "animation": "rc_entity_fish_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#83e4a9",
+    "#ce84f4",
+    "#29f1c8"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "goat",
+   "model": "rc_entity_goat_model",
+   "texture": "rc_entity_goat_texture.png",
+   "uv_guide": "rc_entity_goat_uv_guide.png",
+   "emissive": "rc_entity_goat_emissive.png",
+   "animation": "rc_entity_goat_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#a94aa0",
+    "#d44eb5",
+    "#101f53"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "frog",
+   "model": "rc_entity_frog_model",
+   "texture": "rc_entity_frog_texture.png",
+   "uv_guide": "rc_entity_frog_uv_guide.png",
+   "emissive": "rc_entity_frog_emissive.png",
+   "animation": "rc_entity_frog_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#938c2c",
+    "#3c1989",
+    "#f5736f"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "witch",
+   "model": "rc_entity_witch_model",
+   "texture": "rc_entity_witch_texture.png",
+   "uv_guide": "rc_entity_witch_uv_guide.png",
+   "emissive": "rc_entity_witch_emissive.png",
+   "animation": "rc_entity_witch_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#4bf534",
+    "#46f8c1",
+    "#52c8d7"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "blaze",
+   "model": "rc_entity_blaze_model",
+   "texture": "rc_entity_blaze_texture.png",
+   "uv_guide": "rc_entity_blaze_uv_guide.png",
+   "emissive": "rc_entity_blaze_emissive.png",
+   "animation": "rc_entity_blaze_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#908499",
+    "#26e484",
+    "#ce10f8"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "ghast",
+   "model": "rc_entity_ghast_model",
+   "texture": "rc_entity_ghast_texture.png",
+   "uv_guide": "rc_entity_ghast_uv_guide.png",
+   "emissive": "rc_entity_ghast_emissive.png",
+   "animation": "rc_entity_ghast_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#7cb0cf",
+    "#9c19fe",
+    "#cc4fb6"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "magmacube",
+   "model": "rc_entity_magmacube_model",
+   "texture": "rc_entity_magmacube_texture.png",
+   "uv_guide": "rc_entity_magmacube_uv_guide.png",
+   "emissive": "rc_entity_magmacube_emissive.png",
+   "animation": "rc_entity_magmacube_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#c593f0",
+    "#9a4fe5",
+    "#7fd863"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "ashskeleton",
+   "model": "rc_entity_ashskeleton_model",
+   "texture": "rc_entity_ashskeleton_texture.png",
+   "uv_guide": "rc_entity_ashskeleton_uv_guide.png",
+   "emissive": "rc_entity_ashskeleton_emissive.png",
+   "animation": "rc_entity_ashskeleton_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#9fa56c",
+    "#90ca49",
+    "#92bbaf"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "piglin",
+   "model": "rc_entity_piglin_model",
+   "texture": "rc_entity_piglin_texture.png",
+   "uv_guide": "rc_entity_piglin_uv_guide.png",
+   "emissive": "rc_entity_piglin_emissive.png",
+   "animation": "rc_entity_piglin_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#5befbc",
+    "#b6d279",
+    "#2281bf"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "goldwalker",
+   "model": "rc_entity_goldwalker_model",
+   "texture": "rc_entity_goldwalker_texture.png",
+   "uv_guide": "rc_entity_goldwalker_uv_guide.png",
+   "emissive": "rc_entity_goldwalker_emissive.png",
+   "animation": "rc_entity_goldwalker_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#b12781",
+    "#0b58dc",
+    "#7656c0"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "piglinbrute",
+   "model": "rc_entity_piglinbrute_model",
+   "texture": "rc_entity_piglinbrute_texture.png",
+   "uv_guide": "rc_entity_piglinbrute_uv_guide.png",
+   "emissive": "rc_entity_piglinbrute_emissive.png",
+   "animation": "rc_entity_piglinbrute_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#a53c53",
+    "#b7ea9a",
+    "#db656a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "tuskhog",
+   "model": "rc_entity_tuskhog_model",
+   "texture": "rc_entity_tuskhog_texture.png",
+   "uv_guide": "rc_entity_tuskhog_uv_guide.png",
+   "emissive": "rc_entity_tuskhog_emissive.png",
+   "animation": "rc_entity_tuskhog_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#8d6e34",
+    "#1147c1",
+    "#a5edd7"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "strider",
+   "model": "rc_entity_strider_model",
+   "texture": "rc_entity_strider_texture.png",
+   "uv_guide": "rc_entity_strider_uv_guide.png",
+   "emissive": "rc_entity_strider_emissive.png",
+   "animation": "rc_entity_strider_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#a27e29",
+    "#a4b774",
+    "#b7bd48"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "voidwalker",
+   "model": "rc_entity_voidwalker_model",
+   "texture": "rc_entity_voidwalker_texture.png",
+   "uv_guide": "rc_entity_voidwalker_uv_guide.png",
+   "emissive": "rc_entity_voidwalker_emissive.png",
+   "animation": "rc_entity_voidwalker_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#bdc814",
+    "#63bce1",
+    "#1a7e37"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "rabbit",
+   "model": "rc_entity_rabbit_model",
+   "texture": "rc_entity_rabbit_texture.png",
+   "uv_guide": "rc_entity_rabbit_uv_guide.png",
+   "emissive": "rc_entity_rabbit_emissive.png",
+   "animation": "rc_entity_rabbit_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#a51e47",
+    "#b71846",
+    "#d9dece"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "voidmite",
+   "model": "rc_entity_voidmite_model",
+   "texture": "rc_entity_voidmite_texture.png",
+   "uv_guide": "rc_entity_voidmite_uv_guide.png",
+   "emissive": "rc_entity_voidmite_emissive.png",
+   "animation": "rc_entity_voidmite_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#3faa7f",
+    "#f0edce",
+    "#b2fda6"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "shulker",
+   "model": "rc_entity_shulker_model",
+   "texture": "rc_entity_shulker_texture.png",
+   "uv_guide": "rc_entity_shulker_uv_guide.png",
+   "emissive": "rc_entity_shulker_emissive.png",
+   "animation": "rc_entity_shulker_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#2955cf",
+    "#549cfe",
+    "#90b0b6"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "silverfish",
+   "model": "rc_entity_silverfish_model",
+   "texture": "rc_entity_silverfish_texture.png",
+   "uv_guide": "rc_entity_silverfish_uv_guide.png",
+   "emissive": "rc_entity_silverfish_emissive.png",
+   "animation": "rc_entity_silverfish_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#e85bdc",
+    "#8dc759",
+    "#43ff5f"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "voiddragon",
+   "model": "rc_entity_voiddragon_model",
+   "texture": "rc_entity_voiddragon_texture.png",
+   "uv_guide": "rc_entity_voiddragon_uv_guide.png",
+   "emissive": "rc_entity_voiddragon_emissive.png",
+   "animation": "rc_entity_voiddragon_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#47658a",
+    "#270b1b",
+    "#177d35"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "horse",
+   "model": "rc_entity_horse_model",
+   "texture": "rc_entity_horse_texture.png",
+   "uv_guide": "rc_entity_horse_uv_guide.png",
+   "emissive": "rc_entity_horse_emissive.png",
+   "animation": "rc_entity_horse_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#8a5a34",
+    "#9a6a3e",
+    "#3a2a1a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "donkey",
+   "model": "rc_entity_donkey_model",
+   "texture": "rc_entity_donkey_texture.png",
+   "uv_guide": "rc_entity_donkey_uv_guide.png",
+   "emissive": "rc_entity_donkey_emissive.png",
+   "animation": "rc_entity_donkey_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#8a8378",
+    "#9a9488",
+    "#d8d2c4"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "mule",
+   "model": "rc_entity_mule_model",
+   "texture": "rc_entity_mule_texture.png",
+   "uv_guide": "rc_entity_mule_uv_guide.png",
+   "emissive": "rc_entity_mule_emissive.png",
+   "animation": "rc_entity_mule_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#6b4a30",
+    "#7a5638",
+    "#2e2018"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "camel",
+   "model": "rc_entity_camel_model",
+   "texture": "rc_entity_camel_texture.png",
+   "uv_guide": "rc_entity_camel_uv_guide.png",
+   "emissive": "rc_entity_camel_emissive.png",
+   "animation": "rc_entity_camel_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#d8b878",
+    "#e2c488",
+    "#b8945a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "wolf",
+   "model": "rc_entity_wolf_model",
+   "texture": "rc_entity_wolf_texture.png",
+   "uv_guide": "rc_entity_wolf_uv_guide.png",
+   "emissive": "rc_entity_wolf_emissive.png",
+   "animation": "rc_entity_wolf_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#b8b8b8",
+    "#c8c8c8",
+    "#8a8a8a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "cat",
+   "model": "rc_entity_cat_model",
+   "texture": "rc_entity_cat_texture.png",
+   "uv_guide": "rc_entity_cat_uv_guide.png",
+   "emissive": "rc_entity_cat_emissive.png",
+   "animation": "rc_entity_cat_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#e8871e",
+    "#f09a3a",
+    "#ffffff"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "fox",
+   "model": "rc_entity_fox_model",
+   "texture": "rc_entity_fox_texture.png",
+   "uv_guide": "rc_entity_fox_uv_guide.png",
+   "emissive": "rc_entity_fox_emissive.png",
+   "animation": "rc_entity_fox_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#e86a1e",
+    "#f07d2e",
+    "#ffffff"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "ocelot",
+   "model": "rc_entity_ocelot_model",
+   "texture": "rc_entity_ocelot_texture.png",
+   "uv_guide": "rc_entity_ocelot_uv_guide.png",
+   "emissive": "rc_entity_ocelot_emissive.png",
+   "animation": "rc_entity_ocelot_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#e8c84a",
+    "#f2d86a",
+    "#6b4a1e"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "turtle",
+   "model": "rc_entity_turtle_model",
+   "texture": "rc_entity_turtle_texture.png",
+   "uv_guide": "rc_entity_turtle_uv_guide.png",
+   "emissive": "rc_entity_turtle_emissive.png",
+   "animation": "rc_entity_turtle_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#3a7a3a",
+    "#4a9a4a",
+    "#2e6b2e"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "panda",
+   "model": "rc_entity_panda_model",
+   "texture": "rc_entity_panda_texture.png",
+   "uv_guide": "rc_entity_panda_uv_guide.png",
+   "emissive": "rc_entity_panda_emissive.png",
+   "animation": "rc_entity_panda_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#f2f2f2",
+    "#ffffff",
+    "#222222"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "llama",
+   "model": "rc_entity_llama_model",
+   "texture": "rc_entity_llama_texture.png",
+   "uv_guide": "rc_entity_llama_uv_guide.png",
+   "emissive": "rc_entity_llama_emissive.png",
+   "animation": "rc_entity_llama_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#e8ddc8",
+    "#f0ead8",
+    "#c9b896"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "mooshroom",
+   "model": "rc_entity_mooshroom_model",
+   "texture": "rc_entity_mooshroom_texture.png",
+   "uv_guide": "rc_entity_mooshroom_uv_guide.png",
+   "emissive": "rc_entity_mooshroom_emissive.png",
+   "animation": "rc_entity_mooshroom_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#b82a2a",
+    "#c83a3a",
+    "#f0ead8"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "armadillo",
+   "model": "rc_entity_armadillo_model",
+   "texture": "rc_entity_armadillo_texture.png",
+   "uv_guide": "rc_entity_armadillo_uv_guide.png",
+   "emissive": "rc_entity_armadillo_emissive.png",
+   "animation": "rc_entity_armadillo_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#b88a6a",
+    "#c89a7a",
+    "#8a6a4a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "sniffer",
+   "model": "rc_entity_sniffer_model",
+   "texture": "rc_entity_sniffer_texture.png",
+   "uv_guide": "rc_entity_sniffer_uv_guide.png",
+   "emissive": "rc_entity_sniffer_emissive.png",
+   "animation": "rc_entity_sniffer_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#7a3a3a",
+    "#8a4a4a",
+    "#3a7a3a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "villager",
+   "model": "rc_entity_villager_model",
+   "texture": "rc_entity_villager_texture.png",
+   "uv_guide": "rc_entity_villager_uv_guide.png",
+   "emissive": "rc_entity_villager_emissive.png",
+   "animation": "rc_entity_villager_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#6b4a2a",
+    "#d8a878",
+    "#b87a5a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "trader",
+   "model": "rc_entity_trader_model",
+   "texture": "rc_entity_trader_texture.png",
+   "uv_guide": "rc_entity_trader_uv_guide.png",
+   "emissive": "rc_entity_trader_emissive.png",
+   "animation": "rc_entity_trader_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#2a4a8a",
+    "#d8a878",
+    "#b87a5a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "golem",
+   "model": "rc_entity_golem_model",
+   "texture": "rc_entity_golem_texture.png",
+   "uv_guide": "rc_entity_golem_uv_guide.png",
+   "emissive": "rc_entity_golem_emissive.png",
+   "animation": "rc_entity_golem_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#d8d8d8",
+    "#e4e4e4",
+    "#8a8a8a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "bee",
+   "model": "rc_entity_bee_model",
+   "texture": "rc_entity_bee_texture.png",
+   "uv_guide": "rc_entity_bee_uv_guide.png",
+   "emissive": "rc_entity_bee_emissive.png",
+   "animation": "rc_entity_bee_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#f2c83a",
+    "#f7d84a",
+    "#333333"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "bat",
+   "model": "rc_entity_bat_model",
+   "texture": "rc_entity_bat_texture.png",
+   "uv_guide": "rc_entity_bat_uv_guide.png",
+   "emissive": "rc_entity_bat_emissive.png",
+   "animation": "rc_entity_bat_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#4a3a42",
+    "#5d4a52",
+    "#2c2228"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "phantom",
+   "model": "rc_entity_phantom_model",
+   "texture": "rc_entity_phantom_texture.png",
+   "uv_guide": "rc_entity_phantom_uv_guide.png",
+   "emissive": "rc_entity_phantom_emissive.png",
+   "animation": "rc_entity_phantom_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#2a3a6b",
+    "#35477d",
+    "#7ac8f2"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "vex",
+   "model": "rc_entity_vex_model",
+   "texture": "rc_entity_vex_texture.png",
+   "uv_guide": "rc_entity_vex_uv_guide.png",
+   "emissive": "rc_entity_vex_emissive.png",
+   "animation": "rc_entity_vex_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#c8d8e8",
+    "#dcecf5",
+    "#8ab8d8"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "allay",
+   "model": "rc_entity_allay_model",
+   "texture": "rc_entity_allay_texture.png",
+   "uv_guide": "rc_entity_allay_uv_guide.png",
+   "emissive": "rc_entity_allay_emissive.png",
+   "animation": "rc_entity_allay_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#7ac8e8",
+    "#9ad8f2",
+    "#ffffff"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "breeze",
+   "model": "rc_entity_breeze_model",
+   "texture": "rc_entity_breeze_texture.png",
+   "uv_guide": "rc_entity_breeze_uv_guide.png",
+   "emissive": "rc_entity_breeze_emissive.png",
+   "animation": "rc_entity_breeze_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#9ad8d8",
+    "#b8ecec",
+    "#5da8a8"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "dolphin",
+   "model": "rc_entity_dolphin_model",
+   "texture": "rc_entity_dolphin_texture.png",
+   "uv_guide": "rc_entity_dolphin_uv_guide.png",
+   "emissive": "rc_entity_dolphin_emissive.png",
+   "animation": "rc_entity_dolphin_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#6b8aa8",
+    "#7d9cba",
+    "#d8e4ee"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "squid",
+   "model": "rc_entity_squid_model",
+   "texture": "rc_entity_squid_texture.png",
+   "uv_guide": "rc_entity_squid_uv_guide.png",
+   "emissive": "rc_entity_squid_emissive.png",
+   "animation": "rc_entity_squid_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#3a4a7a",
+    "#46588a",
+    "#2a3860"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "glow_squid",
+   "model": "rc_entity_glow_squid_model",
+   "texture": "rc_entity_glow_squid_texture.png",
+   "uv_guide": "rc_entity_glow_squid_uv_guide.png",
+   "emissive": "rc_entity_glow_squid_emissive.png",
+   "animation": "rc_entity_glow_squid_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#2ab8a8",
+    "#3ad8c8",
+    "#b8fff2"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "salmon",
+   "model": "rc_entity_salmon_model",
+   "texture": "rc_entity_salmon_texture.png",
+   "uv_guide": "rc_entity_salmon_uv_guide.png",
+   "emissive": "rc_entity_salmon_emissive.png",
+   "animation": "rc_entity_salmon_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#c85a4a",
+    "#d86a5a",
+    "#8a3a2e"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "cod",
+   "model": "rc_entity_cod_model",
+   "texture": "rc_entity_cod_texture.png",
+   "uv_guide": "rc_entity_cod_uv_guide.png",
+   "emissive": "rc_entity_cod_emissive.png",
+   "animation": "rc_entity_cod_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#b89a6a",
+    "#c9aa7a",
+    "#8a6f42"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "pufferfish",
+   "model": "rc_entity_pufferfish_model",
+   "texture": "rc_entity_pufferfish_texture.png",
+   "uv_guide": "rc_entity_pufferfish_uv_guide.png",
+   "emissive": "rc_entity_pufferfish_emissive.png",
+   "animation": "rc_entity_pufferfish_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#f2c83a",
+    "#f7d84a",
+    "#3a7a2a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "tropical_fish",
+   "model": "rc_entity_tropical_fish_model",
+   "texture": "rc_entity_tropical_fish_texture.png",
+   "uv_guide": "rc_entity_tropical_fish_uv_guide.png",
+   "emissive": "rc_entity_tropical_fish_emissive.png",
+   "animation": "rc_entity_tropical_fish_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#f26a9a",
+    "#f28ab8",
+    "#f2d83a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "guardian",
+   "model": "rc_entity_guardian_model",
+   "texture": "rc_entity_guardian_texture.png",
+   "uv_guide": "rc_entity_guardian_uv_guide.png",
+   "emissive": "rc_entity_guardian_emissive.png",
+   "animation": "rc_entity_guardian_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#5da8a8",
+    "#6db8b8",
+    "#e87a2a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "elder_guardian",
+   "model": "rc_entity_elder_guardian_model",
+   "texture": "rc_entity_elder_guardian_texture.png",
+   "uv_guide": "rc_entity_elder_guardian_uv_guide.png",
+   "emissive": "rc_entity_elder_guardian_emissive.png",
+   "animation": "rc_entity_elder_guardian_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#8a9a8a",
+    "#9aa89a",
+    "#e87a2a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "drowned",
+   "model": "rc_entity_drowned_model",
+   "texture": "rc_entity_drowned_texture.png",
+   "uv_guide": "rc_entity_drowned_uv_guide.png",
+   "emissive": "rc_entity_drowned_emissive.png",
+   "animation": "rc_entity_drowned_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#2e6b6b",
+    "#3a7d7d",
+    "#1e4a4a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "stray",
+   "model": "rc_entity_stray_model",
+   "texture": "rc_entity_stray_texture.png",
+   "uv_guide": "rc_entity_stray_uv_guide.png",
+   "emissive": "rc_entity_stray_emissive.png",
+   "animation": "rc_entity_stray_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#c8d8e8",
+    "#dcecf5",
+    "#8ab8d8"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "bogged",
+   "model": "rc_entity_bogged_model",
+   "texture": "rc_entity_bogged_texture.png",
+   "uv_guide": "rc_entity_bogged_uv_guide.png",
+   "emissive": "rc_entity_bogged_emissive.png",
+   "animation": "rc_entity_bogged_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#6b7a5d",
+    "#7d8a6b",
+    "#4a5d3a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "pillager",
+   "model": "rc_entity_pillager_model",
+   "texture": "rc_entity_pillager_texture.png",
+   "uv_guide": "rc_entity_pillager_uv_guide.png",
+   "emissive": "rc_entity_pillager_emissive.png",
+   "animation": "rc_entity_pillager_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#5d5d6b",
+    "#c8a888",
+    "#3a3a42"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "vindicator",
+   "model": "rc_entity_vindicator_model",
+   "texture": "rc_entity_vindicator_texture.png",
+   "uv_guide": "rc_entity_vindicator_uv_guide.png",
+   "emissive": "rc_entity_vindicator_emissive.png",
+   "animation": "rc_entity_vindicator_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#3a3a4a",
+    "#c8a888",
+    "#22222e"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "evoker",
+   "model": "rc_entity_evoker_model",
+   "texture": "rc_entity_evoker_texture.png",
+   "uv_guide": "rc_entity_evoker_uv_guide.png",
+   "emissive": "rc_entity_evoker_emissive.png",
+   "animation": "rc_entity_evoker_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#2a2a3a",
+    "#c8a888",
+    "#f2d83a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "slime",
+   "model": "rc_entity_slime_model",
+   "texture": "rc_entity_slime_texture.png",
+   "uv_guide": "rc_entity_slime_uv_guide.png",
+   "emissive": "rc_entity_slime_emissive.png",
+   "animation": "rc_entity_slime_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#6bd86b",
+    "#7de87d",
+    "#3a9a3a"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "ravager",
+   "model": "rc_entity_ravager_model",
+   "texture": "rc_entity_ravager_texture.png",
+   "uv_guide": "rc_entity_ravager_uv_guide.png",
+   "emissive": "rc_entity_ravager_emissive.png",
+   "animation": "rc_entity_ravager_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#5d5d6b",
+    "#6b6b7d",
+    "#3a3a42"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  },
+  {
+   "id": "deep_warden",
+   "model": "rc_entity_deep_warden_model",
+   "texture": "rc_entity_deep_warden_texture.png",
+   "uv_guide": "rc_entity_deep_warden_uv_guide.png",
+   "emissive": "rc_entity_deep_warden_emissive.png",
+   "animation": "rc_entity_deep_warden_animation",
+   "atlas": [
+    64,
+    64
+   ],
+   "palette": [
+    "#12333a",
+    "#1a3a42",
+    "#2ee6c8"
+   ],
+   "regions": {
+    "head_base": [
+     0,
+     0,
+     32,
+     16
+    ],
+    "head_overlay": [
+     32,
+     0,
+     64,
+     16
+    ],
+    "torso": [
+     16,
+     16,
+     40,
+     32
+    ],
+    "right_arm": [
+     40,
+     16,
+     56,
+     32
+    ],
+    "right_leg": [
+     4,
+     16,
+     20,
+     32
+    ],
+    "torso_overlay": [
+     16,
+     32,
+     40,
+     48
+    ],
+    "right_sleeve": [
+     40,
+     32,
+     56,
+     48
+    ],
+    "right_pants": [
+     4,
+     32,
+     20,
+     48
+    ],
+    "left_leg": [
+     16,
+     48,
+     32,
+     64
+    ],
+    "left_arm": [
+     32,
+     48,
+     48,
+     64
+    ],
+    "left_pants": [
+     0,
+     48,
+     16,
+     64
+    ],
+    "left_sleeve": [
+     48,
+     48,
+     64,
+     64
+    ]
+   },
+   "original": true
+  }
+ ]
+}

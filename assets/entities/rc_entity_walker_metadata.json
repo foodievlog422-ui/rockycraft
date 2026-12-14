@@ -1,0 +1,92 @@
+{
+ "id": "walker",
+ "model": "rc_entity_walker_model",
+ "texture": "rc_entity_walker_texture.png",
+ "uv_guide": "rc_entity_walker_uv_guide.png",
+ "emissive": "rc_entity_walker_emissive.png",
+ "animation": "rc_entity_walker_animation",
+ "atlas": [
+  64,
+  64
+ ],
+ "palette": [
+  "#3f6b5a",
+  "#6f9a7a",
+  "#2c4638"
+ ],
+ "regions": {
+  "head_base": [
+   0,
+   0,
+   32,
+   16
+  ],
+  "head_overlay": [
+   32,
+   0,
+   64,
+   16
+  ],
+  "torso": [
+   16,
+   16,
+   40,
+   32
+  ],
+  "right_arm": [
+   40,
+   16,
+   56,
+   32
+  ],
+  "right_leg": [
+   4,
+   16,
+   20,
+   32
+  ],
+  "torso_overlay": [
+   16,
+   32,
+   40,
+   48
+  ],
+  "right_sleeve": [
+   40,
+   32,
+   56,
+   48
+  ],
+  "right_pants": [
+   4,
+   32,
+   20,
+   48
+  ],
+  "left_leg": [
+   16,
+   48,
+   32,
+   64
+  ],
+  "left_arm": [
+   32,
+   48,
+   48,
+   64
+  ],
+  "left_pants": [
+   0,
+   48,
+   16,
+   64
+  ],
+  "left_sleeve": [
+   48,
+   48,
+   64,
+   64
+  ]
+ },
+ "original": true
+}
