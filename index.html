@@ -1793,7 +1793,9 @@ const maxStack=id=>ITEMS[id]&&ITEMS[id].stack?ITEMS[id].stack:64;
 const emptySlot=()=>({id:0,count:0});
 const normSlot=s=>{if(!s||!s.id||!s.count)return emptySlot();if(OLD_ITEM_MAP[s.id]&&!BLOCKS[s.id])s={...s,id:OLD_ITEM_MAP[s.id]};
  const o={id:s.id,count:clamp(s.count,1,maxStack(s.id))};
- if(ITEMS[s.id]&&ITEMS[s.id].tool)o.dur=s.dur??ITEMS[s.id].maxDur;return o};
+ if(ITEMS[s.id]&&ITEMS[s.id].tool)o.dur=s.dur??ITEMS[s.id].maxDur;
+ if(s.ench)o.ench=s.ench;if(s.name)o.name=s.name;if(s.trim)o.trim=s.trim;
+ if(s.dur!==undefined&&o.dur===undefined)o.dur=s.dur;return o};
 const normArr=(a,n)=>Array.from({length:n},(_,i)=>normSlot(a&&a[i]));
 player.inventory=normArr(null,27);player.armor=normArr(null,4);
 let cursorStack=emptySlot(),invMode=null,invPos=null,craftSize=2,craftGrid=normArr(null,9),invTab='survival',invSearch='',showRecipes=false;
@@ -7581,6 +7583,1103 @@ runShot=async function(kind){
    player.yaw=0;player.pitch=-.4;player.fly=true;ensureChunks(true)}
   window.__shotInfo=best}
  player.vel.set(0,0,0);buildHotbar();updateHUD();
+ window.__shotReady=true};
+
+
+/* ===== MISSING FEATURES BLUEPRINT PASS (original Rockycraft systems) =====
+   Audit: AUDIT.md. Integrates with existing registries/hooks; no rewrites. */
+const FEAT={version:1};
+function featState(){if(!currentWorld)return null;
+ if(!currentWorld.features)currentWorld.features={containers:{},powered:{},crops2:{},
+  animals:{},trades:{},raid:null,heroUntil:0,notePitch:{},jukebox:{},trial:{},
+  archaeology:{},conduitUntil:0,stats:{}};
+ return currentWorld.features}
+const _normalizeFeat=normalizeWorld;
+normalizeWorld=function(w){w=_normalizeFeat(w);
+ if(w&&typeof w==='object'&&!w.features)w.features={containers:{},powered:{},
+  crops2:{},animals:{},trades:{},raid:null,heroUntil:0,notePitch:{},jukebox:{},
+  trial:{},archaeology:{},conduitUntil:0,stats:{}};
+ return w};
+/* ---------- 1. block families ---------- */
+const WOOD_ALL=[['oak','Oak','planks','logSide','logTop',B.PLANKS,B.LOG],
+ ...WOODS.map(w=>[w[0],w[0][0].toUpperCase()+w[0].slice(1),w[0]+'Planks',
+  w[0]+'Log',w[0]+'LogTop',B[w[0].toUpperCase()+'_PLANKS'],B[w[0].toUpperCase()+'_LOG']])];
+for(const[wk,wn,plankTile,logTile,logTop,plankId,logId]of WOOD_ALL){
+ const K=wk.toUpperCase();
+ if(!B[K+'_STRIPPED_LOG'])defNew(K+'_STRIPPED_LOG','Stripped '+wn+' Log',plankTile,1.2,{top:logTop});
+ if(!B[K+'_WOOD'])defNew(K+'_WOOD',wn+' Wood',logTile,1.2,{top:logTile});
+ if(!B[K+'_STRIPPED_WOOD'])defNew(K+'_STRIPPED_WOOD','Stripped '+wn+' Wood',plankTile,1.2);
+ if(!B[K+'_FENCE_GATE'])defNew(K+'_FENCE_GATE',wn+' Fence Gate',plankTile,1.2,
+  {transparent:true,box:[0,0,.38,1,1,.62],gate:true});
+ if(!B[K+'_TRAPDOOR'])defNew(K+'_TRAPDOOR',wn+' Trapdoor',plankTile,1.2,
+  {transparent:true,box:[0,.82,0,1,1,1],trapdoor:true});
+ if(!B[K+'_BUTTON'])defNew(K+'_BUTTON',wn+' Button',plankTile,.5,
+  {transparent:true,box:[.3,.35,.42,.7,.65,.58],nonsolid:true,woodButton:true});
+ if(!B[K+'_PRESSURE_PLATE'])defNew(K+'_PRESSURE_PLATE',wn+' Pressure Plate',plankTile,.5,
+  {transparent:true,box:[.06,0,.06,.94,.09,.94],nonsolid:true,woodPlate:true});
+ if(wk!=='oak'&&!B[K+'_SIGN'])defNew(K+'_SIGN',wn+' Sign','signOak',1,
+  {transparent:true,box:[.1,.25,.42,.9,.85,.58],nonsolid:true,sign:true});
+ if(!B[K+'_HANGING_SIGN'])defNew(K+'_HANGING_SIGN',wn+' Hanging Sign','signOak',1,
+  {transparent:true,box:[.1,.35,.42,.9,.95,.58],nonsolid:true,sign:true});
+ recipe(wk+'_fence_gate',wn+' Fence Gate',['SPS','SPS'],{S:IT.STICK,P:plankId},B[K+'_FENCE_GATE']);
+ recipe(wk+'_trapdoor',wn+' Trapdoor',['PPP','PPP'],{P:plankId},B[K+'_TRAPDOOR'],2);
+ recipe(wk+'_button',wn+' Button',['P'],{P:plankId},B[K+'_BUTTON']);
+ recipe(wk+'_pressure_plate',wn+' Pressure Plate',['PP'],{P:plankId},B[K+'_PRESSURE_PLATE']);
+ recipe(wk+'_wood',wn+' Wood',['LL','LL'],{L:logId},B[K+'_WOOD'],3);
+ recipe(wk+'_hanging_sign',wn+' Hanging Sign',['CCC','PPP','PPP'],
+  {C:B.CHAIN,P:plankId},B[K+'_HANGING_SIGN'],2);
+}
+/* stone / decorative / functional / copper */
+const NEW_BLOCKS=[
+ ['CHISELED_STONE_BRICKS','Chiseled Stone Bricks','stoneBricks',1.6],
+ ['STONE_PILLAR','Stone Pillar','quartzPillar',1.6],
+ ['CRACKED_BRICKS','Cracked Bricks','brick',1.6],
+ ['MOSSY_BRICKS','Mossy Bricks','mossyStoneBricks',1.6],
+ ['GLASS_PANE','Glass Pane','glass',.3,{transparent:true,box:[0,0,.42,1,1,.58]}],
+ ['CANDLE','Candle','cake',.4,{transparent:true,box:[.38,0,.38,.62,.55,.62],glow:true,nonsolid:true}],
+ ['BELL','Bell','goldBlock',1.4,{transparent:true,box:[.2,.25,.2,.8,.95,.8]}],
+ ['ITEM_FRAME','Item Frame','painting',.6,{transparent:true,box:[.1,.1,.44,.9,.9,.56],nonsolid:true}],
+ ['GLOW_ITEM_FRAME','Glow Item Frame','painting',.6,{transparent:true,box:[.1,.1,.44,.9,.9,.56],glow:true,nonsolid:true}],
+ ['ARMOR_STAND','Armor Stand','signOak',.8,{transparent:true,box:[.3,0,.3,.7,1.9,.7]}],
+ ['BLAST_FURNACE','Blast Furnace','furnace',2.2],
+ ['SMOKER','Smoker','campfire',2],
+ ['STONECUTTER','Stonecutter','stone',1.8,{transparent:true,box:[0,0,0,1,.55,1]}],
+ ['LOOM','Loom','bookshelf',1.4],
+ ['CARTOGRAPHY_TABLE','Cartography Table','lectern',1.4],
+ ['FLETCHING_TABLE','Fletching Table','workTop',1.4],
+ ['CRAFTER','Crafter','dispenser',1.8],
+ ['NOTE_BLOCK','Note Block','planks',1.2],
+ ['JUKEBOX','Jukebox','barrel',1.6],
+ ['DAYLIGHT_SENSOR','Daylight Sensor','quartzBlock',.6,{transparent:true,box:[0,0,0,1,.35,1]}],
+ ['TRIPWIRE_HOOK','Tripwire Hook','lever',.4,{transparent:true,box:[.35,.4,.35,.65,.7,.65],nonsolid:true}],
+ ['POWERED_RAIL','Powered Rail','rails',.7,{transparent:true,box:[0,0,0,1,.12,1],nonsolid:true,rail:true,poweredRail:true}],
+ ['DETECTOR_RAIL','Detector Rail','rails',.7,{transparent:true,box:[0,0,0,1,.12,1],nonsolid:true,rail:true}],
+ ['ACTIVATOR_RAIL','Activator Rail','rails',.7,{transparent:true,box:[0,0,0,1,.12,1],nonsolid:true,rail:true}],
+ ['SUSPICIOUS_SAND','Suspicious Sand','sand',.5,{suspicious:true}],
+ ['SUSPICIOUS_GRAVEL','Suspicious Gravel','gravel',.5,{suspicious:true}],
+ ['DECORATED_POT','Decorated Pot','flowerPot',.8,{transparent:true,box:[.18,0,.18,.82,.85,.82]}],
+ ['TRIAL_SPAWNER','Trial Spawner','sculkSensor',3,{glow:true}],
+ ['VAULT','Vault','anvil',3,{glow:true}],
+ ['BEE_NEST','Bee Nest','honeyBlock',.8],
+ ['BEEHIVE','Beehive','barrel',.8],
+ ['CARROT_CROP','Carrots','wheatMid',.1,{transparent:true,plant:true,crop:'carrot'}],
+ ['POTATO_CROP','Potatoes','wheatMid',.1,{transparent:true,plant:true,crop:'potato'}],
+ ['BEETROOT_CROP','Beetroots','rose',.1,{transparent:true,plant:true,crop:'beetroot'}],
+ ['COCOA_POD','Cocoa Pod','pumpkin',.3,{transparent:true,box:[.25,.3,.25,.75,.85,.75],crop:'cocoa'}],
+ ['SWEET_BERRY_BUSH','Sweet Berry Bush','azaleaLeaves',.3,{transparent:true,plant:true,crop:'berry'}],
+ ['MELON_STEM','Melon Stem','vine',.1,{transparent:true,plant:true,crop:'melon'}],
+ ['PUMPKIN_STEM','Pumpkin Stem','vine',.1,{transparent:true,plant:true,crop:'pumpkin'}],
+ ['EXPOSED_COPPER','Exposed Copper','copperBlock',1.6],
+ ['WEATHERED_COPPER','Weathered Copper','prismarine',1.6],
+ ['OXIDIZED_COPPER','Oxidized Copper','darkPrismarine',1.6],
+ ['WAXED_COPPER','Waxed Block of Copper','copperBlock',1.6],
+ ['CUT_COPPER','Cut Copper','copperBlock',1.6],
+ ['COPPER_GRATE','Copper Grate','copperBlock',1.4,{transparent:true}],
+ ['COPPER_BULB','Copper Bulb','lantern',1.4,{glow:true}],
+ ['COPPER_DOOR','Copper Door','copperBlock',1.6,{transparent:true,box:[0,0,.4,1,1,.6],door2:true}],
+ ['COPPER_TRAPDOOR','Copper Trapdoor','copperBlock',1.4,{transparent:true,box:[0,.82,0,1,1,1],trapdoor:true}],
+];
+for(const[key,name,tile,hard,opts]of NEW_BLOCKS)
+ if(!B[key])defNew(key,name,tile,hard,opts||{});
+COLOR16.forEach(c=>{const n=c[0].toUpperCase(),
+ label=c[0][0].toUpperCase()+c[0].slice(1);
+ if(!B['BANNER_'+n])defNew('BANNER_'+n,label+' Banner','wool_'+c[0],.6,
+  {transparent:true,box:[.15,.05,.44,.85,1,.56],nonsolid:true});
+ if(!B['CANDLE_'+n])defNew('CANDLE_'+n,label+' Candle','wool_'+c[0],.4,
+  {transparent:true,box:[.38,0,.38,.62,.55,.62],glow:true,nonsolid:true});
+ recipe('banner_'+c[0],label+' Banner',['WWW','WWW',' S '],
+  {W:B['WOOL_'+n],S:IT.STICK},B['BANNER_'+n]);
+ recipe('candle_'+c[0],label+' Candle',['S','H'],{S:IT.STRING,H:B.HONEY_BLOCK},B['CANDLE_'+n],2)});
+[['blast_furnace','Blast Furnace',['III','IFI','SSS'],
+  {I:IT.IRON_INGOT,F:B.FURNACE,S:B.SMOOTH_STONE},B.BLAST_FURNACE],
+ ['smoker','Smoker',[' L ','LFL',' L '],{L:B.LOG,F:B.FURNACE},B.SMOKER],
+ ['stonecutter','Stonecutter',[' I ','SSS'],{I:IT.IRON_INGOT,S:B.STONE},B.STONECUTTER],
+ ['loom','Loom',['SS','PP'],{S:IT.STRING,P:B.PLANKS},B.LOOM],
+ ['cartography','Cartography Table',['PP','PP','LL'],{P:B.PLANKS,L:B.BOOKSHELF},B.CARTOGRAPHY_TABLE],
+ ['fletching','Fletching Table',['FF','PP','PP'],{F:IT.FEATHER,P:B.PLANKS},B.FLETCHING_TABLE],
+ ['crafter','Crafter',['III','ICI','IRI'],
+  {I:IT.IRON_INGOT,C:B.WORK,R:IT.REDSTONE},B.CRAFTER],
+ ['note_block','Note Block',['PPP','PRP','PPP'],{P:B.PLANKS,R:IT.REDSTONE},B.NOTE_BLOCK],
+ ['jukebox','Jukebox',['PPP','PDP','PPP'],{P:B.PLANKS,D:IT.DIAMOND},B.JUKEBOX],
+ ['daylight','Daylight Sensor',['GGG','QQQ','SSS'],
+  {G:B.GLASS,Q:B.QUARTZ_BLOCK,S:B.OAK_SLAB},B.DAYLIGHT_SENSOR],
+ ['tripwire_hook','Tripwire Hook',['I','S','P'],
+  {I:IT.IRON_INGOT,S:IT.STICK,P:B.PLANKS},B.TRIPWIRE_HOOK,2],
+ ['powered_rail','Powered Rail',['G G','GSG','GRG'],
+  {G:IT.GOLD_INGOT,S:IT.STICK,R:IT.REDSTONE},B.POWERED_RAIL,6],
+ ['detector_rail','Detector Rail',['I I','IPI','IRI'],
+  {I:IT.IRON_INGOT,P:B.PRESSURE_PLATE,R:IT.REDSTONE},B.DETECTOR_RAIL,6],
+ ['bell','Bell',['SSS','G G','GGG'],{S:B.STONE,G:IT.GOLD_INGOT},B.BELL],
+ ['item_frame','Item Frame',['SSS','SLS','SSS'],{S:IT.STICK,L:IT.LEATHER},B.ITEM_FRAME],
+ ['armor_stand','Armor Stand',['SSS',' S ','SSS'],{S:IT.STICK},B.ARMOR_STAND],
+ ['beehive','Beehive',['PPP','HHH','PPP'],{P:B.PLANKS,H:B.HONEY_BLOCK},B.BEEHIVE],
+ ['glass_pane','Glass Pane',['GGG','GGG'],{G:B.GLASS},B.GLASS_PANE,16],
+ ['cut_copper','Cut Copper',['CC','CC'],{C:B.COPPER_BLOCK},B.CUT_COPPER,4],
+ ['copper_grate','Copper Grate',['C C',' C ','C C'],{C:B.COPPER_BLOCK},B.COPPER_GRATE,4],
+ ['copper_bulb','Copper Bulb',['CCC','CRC','CCC'],
+  {C:B.COPPER_BLOCK,R:IT.REDSTONE},B.COPPER_BULB,4],
+ ['copper_door','Copper Door',['CC','CC','CC'],{C:B.COPPER_BLOCK},B.COPPER_DOOR,3],
+ ['copper_trapdoor','Copper Trapdoor',['CCC','CCC'],{C:B.COPPER_BLOCK},B.COPPER_TRAPDOOR,2],
+ ['decorated_pot','Decorated Pot',['B B',' B '],{B:B.BRICK},B.DECORATED_POT],
+].forEach(r=>recipe(r[0],r[1],r[2],r[3],r[4],r[5]||1));
+/* ---------- items ---------- */
+let _nextItemId=700;
+function defItem(key,name,opts){if(IT[key])return IT[key];
+ const id=_nextItemId++;IT[key]=id;defI(id,name,opts||{});return id}
+defItem('SHIELD','Shield',{color:'#b08d4f',stack:1,maxDur:336,shield:true});
+defItem('CROSSBOW','Crossbow',{color:'#8a6a3c',stack:1,maxDur:326,crossbow:true});
+defItem('TRIDENT','Trident',{color:'#2aa8a8',stack:1,maxDur:250,trident:true,damage:8});
+defItem('FISHING_ROD','Fishing Rod',{color:'#a58147',stack:1,maxDur:64,fishing:true});
+defItem('SADDLE','Saddle',{color:'#7a4a28',stack:1});
+defItem('LEAD','Lead',{color:'#c9b896'});
+defItem('NAME_TAG','Name Tag',{color:'#e8dcc0',stack:1});
+defItem('BOOK','Book',{color:'#a85a28'});
+defItem('ENCHANTED_BOOK','Enchanted Book',{color:'#7a3ab8',stack:1});
+defItem('HONEY_BOTTLE','Honey Bottle',{color:'#f2a81e',food:6,sat:1.2});
+defItem('HONEYCOMB','Honeycomb',{color:'#e8b84d'});
+defItem('POTATO','Potato',{color:'#c9a86a',food:1,sat:.6,plant:'potato'});
+defItem('BAKED_POTATO','Baked Potato',{color:'#b8894a',food:5,sat:6});
+defItem('BEETROOT','Beetroot',{color:'#a81e3a',food:1,sat:1.2,plant:'beetroot'});
+defItem('BEETROOT_SOUP','Beetroot Soup',{color:'#c83a5d',food:6,sat:7,stack:1});
+defItem('COCOA_BEANS','Cocoa Beans',{color:'#6b4226',plant:'cocoa'});
+defItem('SWEET_BERRIES','Sweet Berries',{color:'#d81e3a',food:2,sat:.4,plant:'berry'});
+defItem('GLOW_BERRIES','Glow Berries',{color:'#f2a832',food:2,sat:.4});
+defItem('PUMPKIN_PIE','Pumpkin Pie',{color:'#e8871e',food:8,sat:4.8});
+defItem('COOKIE','Cookie',{color:'#c98a3c',food:2,sat:.4});
+defItem('BRUSH','Brush',{color:'#d8c9a0',stack:1,maxDur:64,brush:true});
+defItem('POTTERY_SHERD','Pottery Sherd',{color:'#a85f42'});
+defItem('TRIAL_KEY','Trial Key',{color:'#d8a83a',stack:1});
+defItem('OMINOUS_BOTTLE','Ominous Bottle',{color:'#5d7a6b',stack:1});
+defItem('TREASURE_MAP','Treasure Map',{color:'#e8dcc0',stack:1});
+defItem('COMPASS','Compass',{color:'#8a8a8a',stack:1});
+defItem('CLOCK','Clock',{color:'#f2d83a',stack:1});
+defItem('SPYGLASS','Spyglass',{color:'#b87a3a',stack:1});
+defItem('BUNDLE','Bundle',{color:'#a87a52',stack:1});
+defItem('GOAT_HORN','Goat Horn',{color:'#e8ddc8',stack:1});
+defItem('ARMOR_TRIM','Armor Trim Template',{color:'#5ff2e0',stack:1});
+defItem('MUSIC_DISC_1','Music Disc - Rocky Road',{color:'#242424',stack:1,disc:1});
+defItem('MUSIC_DISC_2','Music Disc - Deep Cave',{color:'#2a4ad8',stack:1,disc:2});
+defItem('MUSIC_DISC_3','Music Disc - Sunrise',{color:'#f27a1e',stack:1,disc:3});
+defItem('MELON_SEEDS','Melon Seeds',{color:'#7ac83a',plant:'melon'});
+defItem('PUMPKIN_SEEDS','Pumpkin Seeds',{color:'#e8cc54',plant:'pumpkin'});
+defItem('RAW_COD','Raw Cod',{color:'#c9aa7a',food:2,sat:.4});
+defItem('COOKED_COD','Cooked Cod',{color:'#a87a52',food:5,sat:6});
+defItem('RAW_SALMON','Raw Salmon',{color:'#e87a6a',food:2,sat:.4});
+defItem('COOKED_SALMON','Cooked Salmon',{color:'#c85a4a',food:6,sat:9});
+for(const[wk,wn]of WOOD_ALL){
+ defItem(wk.toUpperCase()+'_BOAT',wn+' Boat',{color:'#a58147',stack:1,boat:wk});
+ recipe(wk+'_boat',wn+' Boat',['P P','PPP'],{P:WOOD_ALL.find(w=>w[0]===wk)[5]},
+  IT[wk.toUpperCase()+'_BOAT'])}
+defItem('MINECART','Minecart',{color:'#8a8a8a',stack:1,minecart:true});
+defItem('CHEST_MINECART','Minecart with Chest',{color:'#a58147',stack:1,minecart:true});
+[['shield','Shield',['PIP','PPP',' P '],{P:B.PLANKS,I:IT.IRON_INGOT},IT.SHIELD],
+ ['crossbow','Crossbow',['S I','S S',' S '],{S:IT.STICK,I:IT.IRON_INGOT},IT.CROSSBOW],
+ ['fishing_rod','Fishing Rod',['  S',' ST','S T'],{S:IT.STICK,T:IT.STRING},IT.FISHING_ROD],
+ ['lead','Lead',['SS ','SS ','  S'],{S:IT.STRING},IT.LEAD,2],
+ ['book','Book',['PPP','P P','PPP'],{P:B.PLANKS},IT.BOOK],
+ ['minecart','Minecart',['I I','III'],{I:IT.IRON_INGOT},IT.MINECART],
+ ['chest_minecart','Minecart with Chest',['C','M'],{C:B.CHEST,M:IT.MINECART},IT.CHEST_MINECART],
+ ['compass','Compass',[' I ','IRI',' I '],{I:IT.IRON_INGOT,R:IT.REDSTONE},IT.COMPASS],
+ ['clock','Clock',[' G ','GRG',' G '],{G:IT.GOLD_INGOT,R:IT.REDSTONE},IT.CLOCK],
+ ['brush','Brush',['F','C','S'],{F:IT.FEATHER,C:IT.COPPER_INGOT,S:IT.STICK},IT.BRUSH],
+ ['bundle','Bundle',['S S','L L','LLL'],{S:IT.STRING,L:IT.LEATHER},IT.BUNDLE],
+ ['beetroot_soup','Beetroot Soup',['BBB','BBB',' W '],{B:IT.BEETROOT,W:B.BOWL||B.FLOWER_POT},IT.BEETROOT_SOUP],
+ ['pumpkin_pie','Pumpkin Pie',['PSE'],{P:B.PUMPKIN,S:IT.SUGAR,E:IT.APPLE},IT.PUMPKIN_PIE],
+ ['cookie','Cookie',['WCW'],{W:IT.WHEAT,C:IT.COCOA_BEANS},IT.COOKIE,8],
+ ['honey_block2','Honey Block',['HH','HH'],{H:IT.HONEY_BOTTLE},B.HONEY_BLOCK],
+].forEach(r=>recipe(r[0],r[1],r[2],r[3],r[4],r[5]||1));
+Object.assign(SMELTS,{[IT.POTATO]:IT.BAKED_POTATO,[IT.RAW_COD]:IT.COOKED_COD,
+ [IT.RAW_SALMON]:IT.COOKED_SALMON,[B.COPPER_BLOCK]:B.EXPOSED_COPPER});
+/* food saturation on existing foods */
+const SAT={};[[IT.APPLE,2.4],[IT.BREAD,6],[IT.RAW_MEAT,1.8],[IT.COOKED_MEAT,12.8],
+ [IT.CARROT,3.6],[IT.MELON_SLICE,1.2],[IT.ROTTEN,0.8]].forEach(([id,s])=>{
+ if(ITEMS[id])ITEMS[id].sat=s});
+if(ITEMS[IT.CARROT])ITEMS[IT.CARROT].plant='carrot';
+player.saturation=player.saturation??5;
+/* ---------- enchanting ---------- */
+const featItemName=id=>ITEMS[id]?ITEMS[id].name:itemName(id);
+const ENCHANTS={
+ sharpness:{name:'Sharpness',max:5,for:['sword','axe']},
+ smite:{name:'Smite',max:5,for:['sword','axe']},
+ knockback:{name:'Knockback',max:2,for:['sword']},
+ fire_aspect:{name:'Fire Aspect',max:2,for:['sword']},
+ looting:{name:'Looting',max:3,for:['sword']},
+ sweeping:{name:'Sweeping Edge',max:3,for:['sword']},
+ efficiency:{name:'Efficiency',max:5,for:['pickaxe','axe','shovel','hoe']},
+ fortune:{name:'Fortune',max:3,for:['pickaxe','axe','shovel']},
+ silk_touch:{name:'Silk Touch',max:1,for:['pickaxe','axe','shovel']},
+ unbreaking:{name:'Unbreaking',max:3,for:['tool','armor','bow','crossbow','trident','shield']},
+ mending:{name:'Mending',max:1,for:['tool','armor','bow','crossbow','trident','shield']},
+ protection:{name:'Protection',max:4,for:['armor']},
+ fire_protection:{name:'Fire Protection',max:4,for:['armor']},
+ blast_protection:{name:'Blast Protection',max:4,for:['armor']},
+ projectile_protection:{name:'Projectile Protection',max:4,for:['armor']},
+ feather_falling:{name:'Feather Falling',max:4,for:['boots']},
+ respiration:{name:'Respiration',max:3,for:['helmet']},
+ aqua_affinity:{name:'Aqua Affinity',max:1,for:['helmet']},
+ thorns:{name:'Thorns',max:3,for:['armor']},
+ depth_strider:{name:'Depth Strider',max:3,for:['boots']},
+ frost_walker:{name:'Frost Walker',max:2,for:['boots']},
+ power:{name:'Power',max:5,for:['bow']},
+ punch:{name:'Punch',max:2,for:['bow']},
+ flame:{name:'Flame',max:1,for:['bow']},
+ infinity:{name:'Infinity',max:1,for:['bow']},
+ multishot:{name:'Multishot',max:1,for:['crossbow']},
+ piercing:{name:'Piercing',max:4,for:['crossbow']},
+ quick_charge:{name:'Quick Charge',max:3,for:['crossbow']},
+ loyalty:{name:'Loyalty',max:3,for:['trident']},
+ impaling:{name:'Impaling',max:5,for:['trident']},
+ channeling:{name:'Channeling',max:1,for:['trident']},
+};
+function slotKind(slot){if(!slot||!slot.id)return null;const d=ITEMS[slot.id];if(!d)return null;
+ if(d.tool)return d.tool;if(d.armor!==undefined)return['helmet','chestplate','leggings','boots'][d.armor];
+ if(slot.id===IT.BOW)return'bow';if(d.crossbow)return'crossbow';
+ if(d.trident)return'trident';if(d.shield)return'shield';return'item'}
+function enchFor(slot){const kind=slotKind(slot);if(!kind)return[];
+ return Object.keys(ENCHANTS).filter(k=>{const f=ENCHANTS[k].for;
+  return f.includes(kind)||(f.includes('armor')&&['helmet','chestplate','leggings','boots'].includes(kind))||
+   (f.includes('tool')&&['pickaxe','axe','shovel','sword','hoe'].includes(kind))})}
+const enchLvl=(slot,key)=>slot&&slot.ench?slot.ench[key]||0:0;
+function applyEnchant(slot,key,lvl){if(!slot||!ENCHANTS[key])return false;
+ slot.ench=slot.ench||{};slot.ench[key]=Math.min(ENCHANTS[key].max,
+  Math.max(slot.ench[key]||0,lvl||1));return true}
+function enchantChoices(slot,seedNum){const pool=enchFor(slot).filter(k=>
+  enchLvl(slot,k)<ENCHANTS[k].max);if(!pool.length)return[];
+ const r=mulberry((seedNum||1)*2654435761>>>0),out=[];
+ for(let i=0;i<3&&pool.length;i++){const k=pool.splice(Math.floor(r()*pool.length),1)[0];
+  out.push({key:k,level:1+Math.floor(r()*ENCHANTS[k].max),cost:i+1})}
+ return out}
+function heldSlot(){return player.hotbar[player.sel]}
+function bestEnchantSlot(){const h=heldSlot();
+ if(h&&h.id&&enchFor(h).length)return h;
+ for(const s of[...player.hotbar,...player.inventory,...player.armor])
+  if(s.id&&enchFor(s).length)return s;return null}
+function openEnchanting(){const slot=bestEnchantSlot();
+ if(!slot){toast('Hold a tool, weapon or armor to enchant it');return}
+ const choices=enchantChoices(slot,(currentWorld.seedNum||7)+player.level*13+
+  Object.keys(slot.ench||{}).length);
+ const cur=Object.entries(slot.ench||{}).map(([k,v])=>
+  ENCHANTS[k].name+' '+v).join(', ')||'None';
+ showModal('<h3>Enchanting Table</h3><p style="text-align:center">'+
+  (slot.name||featItemName(slot.id))+'<br>Current: '+cur+'<br>Your level: '+
+  player.level+' - Lapis: '+countItem(IT.LAPIS)+'</p>'+
+  choices.map((c,i)=>'<button class="mcbtn" data-ench="'+i+'">'+
+   ENCHANTS[c.key].name+' '+c.level+' - cost '+c.cost+' level + '+
+   c.cost+' lapis</button>').join('')+
+  '<button class="mcbtn" onclick="closeModal()">Close</button>');
+ document.querySelectorAll('[data-ench]').forEach(b=>b.onclick=()=>{
+  const c=choices[+b.dataset.ench];
+  if(player.level<c.cost){toast('You need level '+c.cost);return}
+  if(countItem(IT.LAPIS)<c.cost){toast('You need '+c.cost+' lapis lazuli');return}
+  consumePlayerItem(IT.LAPIS,c.cost);player.level-=c.cost;
+  applyEnchant(slot,c.key,c.level);sPop();updateHUD();buildHotbar();
+  toast('Enchanted: '+ENCHANTS[c.key].name+' '+c.level);openEnchanting()})}
+function openAnvil(){const slot=bestEnchantSlot();
+ if(!slot){toast('Hold an item to repair, rename or combine');return}
+ const book=allPlayerSlots().find(s=>s.id===IT.ENCHANTED_BOOK&&s.ench);
+ showModal('<h3>Anvil</h3><p style="text-align:center">'+
+  (slot.name||featItemName(slot.id))+'</p>'+
+  '<input id="anvilName" maxlength="32" style="width:100%;padding:10px" '+
+  'placeholder="New name" value="'+(slot.name||'').replace(/"/g,'')+'">'+
+  '<button class="mcbtn green" id="anvilRename">Rename (1 level)</button>'+
+  '<button class="mcbtn" id="anvilRepair">Repair with material (2 levels)</button>'+
+  (book?'<button class="mcbtn" id="anvilCombine">Combine enchanted book (3 levels)</button>':'')+
+  '<button class="mcbtn" id="anvilTrim">Apply armor trim</button>'+
+  '<button class="mcbtn" onclick="closeModal()">Close</button>');
+ $('anvilRename').onclick=()=>{if(player.level<1){toast('Need 1 level');return}
+  player.level--;slot.name=$('anvilName').value.trim()||undefined;
+  updateHUD();closeModal();toast('Renamed to '+(slot.name||featItemName(slot.id)))};
+ $('anvilRepair').onclick=()=>{const d=ITEMS[slot.id];
+  if(!d||!d.maxDur){toast('This item has no durability');return}
+  if(player.level<2){toast('Need 2 levels');return}
+  player.level-=2;slot.dur=d.maxDur;updateHUD();buildHotbar();
+  closeModal();toast('Repaired '+itemName(slot.id))};
+ if(book)$('anvilCombine').onclick=()=>{if(player.level<3){toast('Need 3 levels');return}
+  player.level-=3;for(const[k,v]of Object.entries(book.ench))applyEnchant(slot,k,v);
+  book.count--;if(!book.count){book.id=0;delete book.ench}
+  updateHUD();buildHotbar();closeModal();toast('Enchantments combined')};
+ $('anvilTrim').onclick=()=>{if(countItem(IT.ARMOR_TRIM)<=0){
+   toast('You need an Armor Trim Template');return}
+  if(ITEMS[slot.id]&&ITEMS[slot.id].armor===undefined){
+   toast('Trims go on armor');return}
+  consumePlayerItem(IT.ARMOR_TRIM,1);slot.trim='Rocky Trim';
+  closeModal();toast('Armor trim applied')}}
+function openGrindstone(){const slot=bestEnchantSlot();
+ if(!slot||!slot.ench||!Object.keys(slot.ench).length){
+  toast('Hold an enchanted item to remove its enchantments');return}
+ const total=Object.values(slot.ench).reduce((a,b)=>a+b,0);
+ showModal('<h3>Grindstone</h3><p style="text-align:center">Remove all '+
+  'enchantments from '+(slot.name||featItemName(slot.id))+'?<br>You get back '+
+  total+' levels of experience.</p>'+
+  '<button class="mcbtn green" id="grindGo">Disenchant</button>'+
+  '<button class="mcbtn" onclick="closeModal()">Close</button>');
+ $('grindGo').onclick=()=>{delete slot.ench;gainXP(total*6);
+  closeModal();toast('Enchantments removed')}};
+/* enchantment effects in combat / mining / drops / damage */
+const _damageMobF=damageMob;
+damageMob=function(mob,n,dir){const slot=heldSlot();let bonus=0;
+ if(slot&&slot.ench){bonus+=enchLvl(slot,'sharpness')*1.25;
+  if(['walker','archer','drowned','stray','bogged'].includes(mob.type))
+   bonus+=enchLvl(slot,'smite')*2;
+  if(mob.type==='spider')bonus+=enchLvl(slot,'sharpness')*.5}
+ _damageMobF(mob,n+bonus,dir);
+ if(slot&&slot.ench&&!mob.dead){
+  if(enchLvl(slot,'knockback')){mob.vel.x+=dir.x*enchLvl(slot,'knockback')*3;
+   mob.vel.z+=dir.z*enchLvl(slot,'knockback')*3}
+  if(enchLvl(slot,'fire_aspect')){mob.fireT=enchLvl(slot,'fire_aspect')*2;
+   spawnColorParticles(mob.pos.x,mob.pos.y+1,mob.pos.z,0xf27a1e,10)}
+  if(enchLvl(slot,'sweeping'))for(const m of[...mobs])
+   if(m!==mob&&Math.hypot(m.pos.x-mob.pos.x,m.pos.z-mob.pos.z)<2)
+    _damageMobF(m,1+enchLvl(slot,'sweeping'),dir)}};
+const _killMobF=killMob;
+killMob=function(mob){const slot=heldSlot(),loot=enchLvl(slot,'looting');
+ _killMobF(mob);
+ if(loot&&currentWorld.mode==='survival'&&Math.random()<loot*.35)
+  spawnDrop(mob.pos.x,mob.pos.y+.7,mob.pos.z,
+   mob.def.drops[0]?mob.def.drops[0][0]:IT.BONE,1);
+ if(slot&&enchLvl(slot,'mending')&&ITEMS[slot.id]&&ITEMS[slot.id].maxDur)
+  slot.dur=Math.min(ITEMS[slot.id].maxDur,(slot.dur??ITEMS[slot.id].maxDur)+2)};
+const _dropForF=dropFor;
+dropFor=function(id,tool){const slot=heldSlot();
+ if(enchLvl(slot,'silk_touch')&&id!==B.BEDROCK)return[[id,1]];
+ const base=_dropForF(id,tool),fort=enchLvl(slot,'fortune');
+ if(fort&&base.length&&[B.COAL,B.DIAMOND,B.REDSTONE,B.LAPIS,B.EMERALD].includes(id))
+  return base.map(([d,n])=>[d,n+Math.floor(Math.random()*(fort+1))]);
+ return base};
+const _doBreakF=doBreak;
+doBreak=function(dt){const slot=heldSlot(),eff=enchLvl(slot,'efficiency');
+ _doBreakF(dt*(1+eff*.45))};
+const _damageF=damage;
+damage=function(n,msg){let red=0;
+ for(const s of player.armor){red+=enchLvl(s,'protection')*.04;
+  if(msg&&/fall/i.test(msg))red+=enchLvl(s,'feather_falling')*.12;
+  if(msg&&/burn|fire|lava|magma/i.test(msg))red+=enchLvl(s,'fire_protection')*.08;
+  if(msg&&/explod/i.test(msg))red+=enchLvl(s,'blast_protection')*.08;
+  if(msg&&/shot/i.test(msg))red+=enchLvl(s,'projectile_protection')*.08}
+ if(player._shieldUp&&msg&&/hit you|shot you|exploded/i.test(msg)){
+  toast('Blocked with shield');sClick();return}
+ _damageF(Math.max(0,Math.round(n*(1-Math.min(.8,red)))),msg);
+ const th=player.armor.reduce((a,s)=>a+enchLvl(s,'thorns'),0);
+ if(th)for(const m of mobs)if(Math.hypot(m.pos.x-player.pos.x,
+  m.pos.z-player.pos.z)<2.5){_damageMobF(m,th,{x:m.pos.x-player.pos.x,
+  z:m.pos.z-player.pos.z});break}};
+/* bow enchantments: wrap shootArrow for player shots */
+const _shootArrowF=shootArrow;
+shootArrow=function(from,dir,speed,fromPlayer,damageAmt){
+ const slot=heldSlot();let dmg=damageAmt;
+ if(fromPlayer&&slot&&slot.id===IT.BOW){
+  dmg+=enchLvl(slot,'power')*1.5;
+  if(enchLvl(slot,'infinity')&&currentWorld.mode==='survival')
+   addItem(IT.ARROW,1)}
+ _shootArrowF(from,dir,speed,fromPlayer,dmg);
+ const p=projectiles[projectiles.length-1];
+ if(p&&fromPlayer&&slot){p.flame=enchLvl(slot,'flame')>0;
+  p.punch=enchLvl(slot,'punch')}};
+/* ---------- workstations ---------- */
+function stationModal(title,body){showModal('<h3>'+title+'</h3>'+body+
+ '<button class="mcbtn" onclick="closeModal()">Close</button>')}
+function openStation(id,x,y,z){
+ if(id===B.ENCHANT_TABLE)return openEnchanting(),true;
+ if(id===B.ANVIL)return openAnvil(),true;
+ if(id===B.GRINDSTONE)return openGrindstone(),true;
+ if(id===B.BARREL){openInv('chest',2,[x,y,z]);return true}
+ if(id===B.BLAST_FURNACE||id===B.SMOKER){openInv('furnace',2,[x,y,z]);
+  toast(id===B.BLAST_FURNACE?'Blast Furnace: smelts ores twice as fast':
+   'Smoker: cooks food twice as fast');return true}
+ if(id===B.STONECUTTER){const opts=[[B.STONE,B.STONE_BRICKS],[B.COBBLE,B.OAK_SLAB],
+   [B.STONE,B.STONE_SLAB],[B.BRICK,B.BRICK_SLAB],[B.SANDSTONE,B.SANDSTONE_SLAB],
+   [B.DEEPSLATE,B.DEEPSLATE_SLAB],[B.BLACKSTONE,B.BLACKSTONE_SLAB],
+   [B.QUARTZ_BLOCK,B.QUARTZ_SLAB],[B.COPPER_BLOCK,B.CUT_COPPER]];
+  stationModal('Stonecutter','<p style="text-align:center">Cut stone into '+
+   'building pieces. You have: '+opts.map(([a])=>itemName(a)+' x'+
+   countItem(a)).join(', ')+'</p>'+opts.map(([a,b],i)=>
+   '<button class="mcbtn" data-cut="'+i+'">'+itemName(a)+' -> 2x '+
+   itemName(b)+'</button>').join(''));
+  document.querySelectorAll('[data-cut]').forEach(btn=>btn.onclick=()=>{
+   const[a,b]=opts[+btn.dataset.cut];
+   if(countItem(a)<=0){toast('No '+itemName(a));return}
+   consumePlayerItem(a,1);addItem(b,2);sClick();openStation(id,x,y,z)});return true}
+ if(id===B.LOOM){stationModal('Loom','<p style="text-align:center">Weave '+
+   'banners and carpets from wool.</p>'+COLOR16.map(c=>
+   '<button class="mcbtn small" data-loom="'+c[0]+'">'+c[0]+' banner</button>').join(''));
+  document.querySelectorAll('[data-loom]').forEach(btn=>btn.onclick=()=>{
+   const n=btn.dataset.loom.toUpperCase();
+   if(countItem(B['WOOL_'+n])<6){toast('Need 6 '+btn.dataset.loom+' wool');return}
+   consumePlayerItem(B['WOOL_'+n],6);addItem(B['BANNER_'+n],1);
+   toast('Wove a '+btn.dataset.loom+' banner')});return true}
+ if(id===B.CARTOGRAPHY_TABLE){stationModal('Cartography Table',
+   '<p style="text-align:center">Draw maps of the world around you.</p>'+
+   '<button class="mcbtn green" id="cartoMap">Draw Treasure Map (4 paper + compass)</button>'+
+   '<button class="mcbtn" id="cartoCopy">Copy held map</button>');
+  $('cartoMap').onclick=()=>{if(countItem(B.PLANKS)<4||countItem(IT.COMPASS)<1){
+    toast('Need 4 planks (paper) and a compass');return}
+   consumePlayerItem(B.PLANKS,4);consumePlayerItem(IT.COMPASS,1);
+   addItem(IT.TREASURE_MAP,1);toast('Treasure map drawn. Use it to find buried loot')};
+  $('cartoCopy').onclick=()=>{if(countItem(IT.TREASURE_MAP)<1){
+    toast('Hold a treasure map first');return}
+   addItem(IT.TREASURE_MAP,1);toast('Map copied')};return true}
+ if(id===B.FLETCHING_TABLE){stationModal('Fletching Table',
+   '<p style="text-align:center">Craft arrows and bows.</p>'+
+   '<button class="mcbtn green" id="fletchArrow">Make 8 arrows (flint + stick + feather)</button>'+
+   '<button class="mcbtn" id="fletchBow">Make bow (3 sticks + 3 string)</button>');
+  $('fletchArrow').onclick=()=>{if(countItem(IT.FLINT)<1||countItem(IT.STICK)<1||
+    countItem(IT.FEATHER)<1){toast('Need flint, stick and feather');return}
+   consumePlayerItem(IT.FLINT,1);consumePlayerItem(IT.STICK,1);
+   consumePlayerItem(IT.FEATHER,1);addItem(IT.ARROW,8);toast('Made 8 arrows')};
+  $('fletchBow').onclick=()=>{if(countItem(IT.STICK)<3||countItem(IT.STRING)<3){
+    toast('Need 3 sticks and 3 string');return}
+   consumePlayerItem(IT.STICK,3);consumePlayerItem(IT.STRING,3);
+   addItem(IT.BOW,1);toast('Made a bow')};return true}
+ if(id===B.LECTERN){stationModal('Lectern','<p style="text-align:center">'+
+   'A quiet place to read. Objectives: punch trees, craft tools, mine deep, '+
+   'build a portal, face the dragon.</p>');return true}
+ if(id===B.COMPOSTER){const compostables=[IT.SEEDS,IT.WHEAT,B.LEAVES,
+   B.TALLGRASS,IT.APPLE,IT.CARROT,IT.POTATO,IT.BEETROOT,IT.SWEET_BERRIES];
+  const have=compostables.find(i=>countItem(i)>0);
+  if(!have){toast('Composter: add seeds, leaves or crops');return true}
+  consumePlayerItem(have,1);const st=featState();
+  st.compost=(st.compost||0)+1;
+  if(st.compost>=7){st.compost=0;addItem(IT.BONEMEAL,1);
+   toast('Compost ready: bone meal')}else toast('Compost level '+st.compost+'/7');
+  return true}
+ if(id===B.CRAFTER){stationModal('Crafter','<p style="text-align:center">'+
+   'Auto-crafts sticks from planks when powered by redstone. '+
+   'Place it next to a redstone block or lever.</p>'+
+   '<button class="mcbtn green" id="crafterGo">Craft 4 sticks now (2 planks)</button>');
+  $('crafterGo').onclick=()=>{if(countItem(B.PLANKS)<2){toast('Need 2 planks');return}
+   consumePlayerItem(B.PLANKS,2);addItem(IT.STICK,4);toast('Crafter made 4 sticks')};
+  return true}
+ if(id===B.NOTE_BLOCK){const st=featState(),k=x+','+y+','+z;
+  st.notePitch[k]=((st.notePitch[k]||0)+1)%12;
+  const notes=[262,294,330,349,392,440,494,523,587,659,698,784];
+  beep(notes[st.notePitch[k]],.35,'triangle',1.2);
+  spawnColorParticles(x+.5,y+1.2,z+.5,0xf2d83a,6);
+  toast('Note '+(st.notePitch[k]+1)+'/12');return true}
+ if(id===B.JUKEBOX){const st=featState(),k=x+','+y+','+z;
+  if(st.jukebox[k]){addItem(st.jukebox[k],1);delete st.jukebox[k];
+   stopMusic();toast('Music disc removed');return true}
+  const disc=allPlayerSlots().find(s=>ITEMS[s.id]&&ITEMS[s.id].disc);
+  if(!disc){toast('Jukebox: bring a music disc');return true}
+  st.jukebox[k]=disc.id;disc.count--;if(!disc.count)disc.id=0;
+  startMusic();buildHotbar();toast('Now playing: '+itemName(st.jukebox[k]));
+  return true}
+ if(id===B.BELL){beep(880,.6,'sine',1.4);beep(1320,.5,'sine',.8);
+  toast('The bell rings across the village');
+  for(const m of mobs)if(m.type==='villager'){m.tx=x;m.tz=z}
+  return true}
+ if(id===B.ARMOR_STAND){const armor=player.armor.find(s=>s.id);
+  toast(armor?'Armor stand displays your '+itemName(armor.id):
+   'Armor stand: wear armor to display it here');return true}
+ if(id===B.DECORATED_POT){const sherds=countItem(IT.POTTERY_SHERD);
+  toast(sherds?'Decorated pot with '+sherds+' sherd pattern(s)':
+   'Decorated pot. Brush suspicious sand for sherds');return true}
+ return false}
+/* ---------- redstone automation ---------- */
+function containerSlotsAt(x,y,z){if(!currentWorld.containers)currentWorld.containers={};
+ let c=currentWorld.containers[x+','+y+','+z];
+ if(!c){const bid=world.get(x,y,z);
+  if([B.CHEST,B.BARREL,B.DISPENSER,B.DROPPER,B.HOPPER,B.SHULKER_BOX].includes(bid))
+   c=containerAt(x,y,z,'chest');
+  else if([B.FURNACE,B.BLAST_FURNACE,B.SMOKER].includes(bid))
+   c=containerAt(x,y,z,'furnace');
+  else return null}
+ if(c.type==='chest')return c.slots;
+ if(c.type==='furnace')return[c.input,c.output];
+ return null}
+function hopperTick(){const px=Math.floor(player.pos.x),
+ py=Math.floor(player.pos.y),pz=Math.floor(player.pos.z);let moved=0;
+ for(let dx=-10;dx<=10&&moved<8;dx++)for(let dz=-10;dz<=10&&moved<8;dz++)
+  for(let dy=-4;dy<=5;dy++){const x=px+dx,y=py+dy,z=pz+dz;
+   if(world.get(x,y,z)!==B.HOPPER)continue;
+   const below=world.get(x,y-1,z),above=world.get(x,y+1,z);
+   const src=containerSlotsAt(x,y+1,z),dst=containerSlotsAt(x,y-1,z);
+   const takeFrom=slots=>{for(const s of slots)if(s.id&&s.count>0){
+     const id=s.id;s.count--;if(!s.count)s.id=0;return id}return 0};
+   const putInto=(slots,id)=>{for(const s of slots){
+     if(s.id===id&&s.count<maxStack(id)){s.count++;return true}}
+    for(const s of slots)if(!s.id){s.id=id;s.count=1;return true}return false};
+   if(src&&dst){const id=takeFrom(src);
+    if(id){if(putInto(dst,id))moved++;else putInto(src,id)}}
+   else if(src&&below===0){const id=takeFrom(src);
+    if(id){spawnDrop(x+.5,y-.4,z+.5,id,1);moved++}}
+   else if(dst){const drop=drops.find(d=>Math.abs(d.pos.x-x-.5)<1&&
+     Math.abs(d.pos.z-z-.5)<1&&Math.abs(d.pos.y-y-1)<1.5);
+    if(drop&&putInto(dst,drop.id)){drop.count--;
+     if(drop.count<=0){scene.remove(drop.mesh);
+      drops.splice(drops.indexOf(drop),1)}moved++}}}}
+function poweredAt(x,y,z){for(const[ox,oy,oz]of[[1,0,0],[-1,0,0],[0,1,0],
+  [0,-1,0],[0,0,1],[0,0,-1],[0,0,0]])
+  if((signalMap.get((x+ox)+','+(y+oy)+','+(z+oz))||0)>0)return true;
+ return false}
+const _featPowered={};
+function redstoneOutputs(){const px=Math.floor(player.pos.x),
+ py=Math.floor(player.pos.y),pz=Math.floor(player.pos.z),st=featState();
+ for(let dx=-12;dx<=12;dx++)for(let dz=-12;dz<=12;dz++)
+  for(let dy=-5;dy<=6;dy++){const x=px+dx,y=py+dy,z=pz+dz,id=world.get(x,y,z);
+   const k=x+','+y+','+z;
+   if(id===B.DAYLIGHT_SENSOR){const day=!isNight();
+    if(day&&!_featPowered[k])signalMap.set(k,15);
+    _featPowered[k]=day;continue}
+   if(![B.DISPENSER,B.DROPPER,B.TNT,B.CRAFTER,B.NOTE_BLOCK,
+     B.STICKY_PISTON,B.OBSERVER].includes(id)&&
+     !(BLOCKS[id]&&(BLOCKS[id].door2||BLOCKS[id].trapdoor||BLOCKS[id].gate)))
+    continue;
+   const on=poweredAt(x,y,z),was=_featPowered[k];
+   _featPowered[k]=on;
+   if(!on||was)continue; /* rising edge only */
+   if(id===B.DISPENSER||id===B.DROPPER){
+    const slots=containerSlotsAt(x,y,z)||
+     (containerAt(x,y,z,'chest'),containerSlotsAt(x,y,z));
+    const s=slots&&slots.find(s2=>s2.id&&s2.count>0);
+    if(s){const item=s.id;s.count--;if(!s.count)s.id=0;
+     const dir={x:Math.round(player.pos.x-x),z:Math.round(player.pos.z-z)};
+     const len=Math.hypot(dir.x,dir.z)||1;dir.x/=len;dir.z/=len;
+     if(id===B.DISPENSER&&item===IT.ARROW)
+      shootArrow({x:x+.5,y:y+.6,z:z+.5},{x:dir.x,y:.05,z:dir.z},22,false,5);
+     else spawnDrop(x+.5+dir.x,y+.6,z+.5+dir.z,item,1);
+     sClick()}}
+   else if(id===B.TNT){world.set(x,y,z,0);toast('TNT lit by redstone!');
+    setTimeout(()=>explodeAt(x+.5,y+.5,z+.5,1.4),700)}
+   else if(id===B.CRAFTER){if(countItem(B.PLANKS)>=2){
+     consumePlayerItem(B.PLANKS,2);addItem(IT.STICK,4);
+     toast('Crafter made 4 sticks')}}
+   else if(id===B.NOTE_BLOCK){beep(523,.3,'triangle',1.1)}
+   else if(id===B.STICKY_PISTON){pushPiston(x,y,z);
+    /* pull: block two ahead comes back one */
+    setTimeout(()=>{for(const[ox,oz]of[[1,0],[-1,0],[0,1],[0,-1]]){
+     const bid=world.get(x+ox*2,y,z+oz*2);
+     if(bid&&world.get(x+ox,y,z+oz)===0){
+      world.set(x+ox,y,z+oz,bid);world.set(x+ox*2,y,z+oz*2,0);break}}},600)}
+   else if(BLOCKS[id]&&(BLOCKS[id].door2||BLOCKS[id].trapdoor||BLOCKS[id].gate)){
+    st.powered[k]=!st.powered[k];sClick();
+    toast(BLOCKS[id].name+(st.powered[k]?' opened':' closed'))}
+   else if(id===B.OBSERVER){signalMap.set(k,15);sClick()}}}
+function tripwireTick(){const px=Math.floor(player.pos.x),
+ py=Math.floor(player.pos.y),pz=Math.floor(player.pos.z);
+ for(let dx=-6;dx<=6;dx++)for(let dz=-6;dz<=6;dz++){
+  const x=px+dx,z=pz+dz;
+  if(world.get(x,py,z)===B.TRIPWIRE_HOOK||world.get(x,py+1,z)===B.TRIPWIRE_HOOK){
+   if(Math.abs(player.pos.x-x-.5)<2.2&&Math.abs(player.pos.z-z-.5)<2.2){
+    signalMap.set(x+','+py+','+z,15);
+    if(!tripwireTick._t||Date.now()-tripwireTick._t>3000){
+     tripwireTick._t=Date.now();sClick();toast('Tripwire triggered')}}}}}
+/* ---------- farming ---------- */
+const CROP_DEFS={carrot:{block:'CARROT_CROP',drop:IT.CARROT,seed:IT.CARROT},
+ potato:{block:'POTATO_CROP',drop:IT.POTATO,seed:IT.POTATO},
+ beetroot:{block:'BEETROOT_CROP',drop:IT.BEETROOT,seed:IT.BEETROOT},
+ cocoa:{block:'COCOA_POD',drop:IT.COCOA_BEANS,seed:IT.COCOA_BEANS},
+ berry:{block:'SWEET_BERRY_BUSH',drop:IT.SWEET_BERRIES,seed:IT.SWEET_BERRIES},
+ melon:{block:'MELON_STEM',drop:B.MELON,seed:IT.MELON_SEEDS},
+ pumpkin:{block:'PUMPKIN_STEM',drop:B.PUMPKIN,seed:IT.PUMPKIN_SEEDS}};
+function plantFeatureCrop(kind,x,y,z){const def=CROP_DEFS[kind];if(!def)return false;
+ const st=featState();world.set(x,y,z,B[def.block]);
+ st.crops2[x+','+y+','+z]={kind,stage:1,at:Date.now()};return true}
+function cropTick2(){const st=featState();if(!st)return;
+ for(const k of Object.keys(st.crops2)){const c=st.crops2[k],
+  [x,y,z]=k.split(',').map(Number),def=CROP_DEFS[c.kind];
+  if(world.get(x,y,z)!==B[def.block]){delete st.crops2[k];continue}
+  if(c.stage>=3)continue;
+  const need=nearWater(x,y-1,z)?30000:55000;
+  if(Date.now()-c.at>need){c.stage++;c.at=Date.now();
+   if(c.stage>=3)spawnColorParticles(x+.5,y+.8,z+.5,0x7ac83a,6)}}}
+const _dropForCrop=dropFor;
+dropFor=function(id,tool){for(const[kind,def]of Object.entries(CROP_DEFS))
+  if(id===B[def.block]){const st=currentWorld&&currentWorld.features;
+   const ripe=!st||Object.values(st.crops2||{}).some(c=>c.kind===kind&&c.stage>=3);
+   return ripe?[[def.drop,kind==='berry'?3:2],[def.seed,1]]:[[def.seed,1]]}
+ return _dropForCrop(id,tool)};
+/* ---------- animals: breeding, taming, riding ---------- */
+const BREED_FOOD={pig:IT.CARROT,cow:IT.WHEAT,sheep:IT.WHEAT,chicken:IT.SEEDS,
+ horse:IT.APPLE,wolf:IT.COOKED_MEAT,cat:IT.RAW_COD,rabbit:IT.CARROT,
+ llama:B.HAY_BLOCK,goat:IT.WHEAT,panda:B.BAMBOO_STALK,fox:IT.SWEET_BERRIES,
+ turtle:IT.SEEDS,bee:IT.APPLE};
+function mobNear(maxDist,types){let best=null,bd=maxDist||3.5;
+ for(const m of mobs){if(types&&!types.includes(m.type))continue;
+  const d=Math.hypot(m.pos.x-player.pos.x,m.pos.y-player.pos.y,
+   m.pos.z-player.pos.z);if(d<bd){bd=d;best=m}}return best}
+function breedAnimal(mob){const st=featState();
+ mob.loveUntil=Date.now()+20000;
+ spawnColorParticles(mob.pos.x,mob.pos.y+1.2,mob.pos.z,0xf28ab8,12);
+ const mate=mobs.find(m=>m!==mob&&m.type===mob.type&&
+  m.loveUntil&&m.loveUntil>Date.now()&&!m.baby);
+ if(mate){mob.loveUntil=0;mate.loveUntil=0;
+  const baby=spawnMob(mob.type,(mob.pos.x+mate.pos.x)/2,mob.pos.y,
+   (mob.pos.z+mate.pos.z)/2);
+  if(baby){baby.baby=true;baby.growAt=Date.now()+120000;
+   baby.hp=Math.ceil(baby.maxHp/2);
+   baby.model.root._n.scaling.setAll(.55);
+   toast('A baby '+mob.def.name+' was born!');gainXP(3);return baby}}
+ toast(mob.def.name+' is in love. Feed another one nearby');return null}
+function animalTick(){for(const m of[...mobs]){
+  if(m.baby&&Date.now()>m.growAt){m.baby=false;
+   m.model.root._n.scaling.setAll(1);toast(m.def.name+' grew up')}
+  if(m.tamed&&!m.ridden){const d=Math.hypot(player.pos.x-m.pos.x,
+    player.pos.z-m.pos.z);
+   if(d>3){m.tx=player.pos.x;m.tz=player.pos.z;
+    m.yaw=Math.atan2(-(player.pos.x-m.pos.x),-(player.pos.z-m.pos.z))}}
+  if(m.fireT&&m.fireT>0){m.fireT-=.1;
+   if(Math.random()<.3)_damageMobF(m,1,{x:0,z:0})}}}
+/* ---------- villagers, trading, raids ---------- */
+const PROFESSIONS=['Farmer','Librarian','Blacksmith','Butcher','Cleric',
+ 'Cartographer','Fletcher','Mason'];
+const TRADE_TABLE={
+ Farmer:[['Wheat',20,IT.WHEAT,1],[IT.EMERALD,1,IT.BREAD,3],
+  ['Carrot',22,IT.CARROT,1],[IT.EMERALD,2,IT.PUMPKIN_PIE,1]],
+ Librarian:[['Paper (planks)',12,B.PLANKS,1],[IT.EMERALD,5,IT.ENCHANTED_BOOK,1],
+  ['Book',4,IT.BOOK,1],[IT.EMERALD,3,IT.NAME_TAG,1]],
+ Blacksmith:[['Coal',15,IT.COAL,1],[IT.EMERALD,3,IT.IRON_INGOT,2],
+  ['Iron Ingot',4,IT.IRON_INGOT,1],[IT.EMERALD,8,IT.DIAMOND,1]],
+ Butcher:[['Raw Meat',7,IT.RAW_MEAT,1],[IT.EMERALD,1,IT.COOKED_MEAT,2],
+  [IT.EMERALD,2,IT.SWEET_BERRIES,6]],
+ Cleric:[['Rotten Meat',12,IT.ROTTEN,1],[IT.EMERALD,2,IT.GLOWSTONE_DUST,2],
+  [IT.EMERALD,4,IT.ENDER_PEARL,1]],
+ Cartographer:[['Paper (planks)',12,B.PLANKS,1],
+  [IT.EMERALD,6,IT.TREASURE_MAP,1],[IT.EMERALD,3,IT.COMPASS,1]],
+ Fletcher:[['Stick',16,IT.STICK,1],[IT.EMERALD,1,IT.ARROW,12],
+  [IT.EMERALD,4,IT.CROSSBOW,1]],
+ Mason:[['Stone',10,B.STONE,1],[IT.EMERALD,1,B.BRICK,6],
+  [IT.EMERALD,2,B.QUARTZ_BLOCK,2]],
+ Trader:[[IT.EMERALD,2,IT.SWEET_BERRIES,8],[IT.EMERALD,3,IT.GLOW_BERRIES,4],
+  [IT.EMERALD,5,IT.SADDLE,1],[IT.EMERALD,4,IT.LEAD,2],
+  [IT.EMERALD,7,IT.NAME_TAG,1],[IT.EMERALD,9,IT.ARMOR_TRIM,1]]};
+function villagerProfession(mob){if(mob.type==='trader')return'Trader';
+ if(!mob.profession)mob.profession=PROFESSIONS[
+  Math.abs(Math.floor(mob.pos.x*7+mob.pos.z*13))%PROFESSIONS.length];
+ return mob.profession}
+function tradePrice(mob,trade){const st=featState();
+ let price=trade[1];
+ if(st.heroUntil>Date.now())price=Math.max(1,Math.ceil(price*.7));
+ return price}
+function openTrade(mob){const prof=villagerProfession(mob),st=featState();
+ const trades=TRADE_TABLE[prof]||TRADE_TABLE.Farmer;
+ const key=prof+'_'+Math.floor(mob.pos.x)+'_'+Math.floor(mob.pos.z);
+ st.trades[key]=st.trades[key]||{stock:trades.map(()=>8),xp:0};
+ const rec=st.trades[key];
+ showModal('<h3>'+prof+'</h3><p style="text-align:center">Emeralds: '+
+  countItem(IT.EMERALD)+(st.heroUntil>Date.now()?
+  ' - Hero discount active':'')+'</p>'+
+  trades.map((t,i)=>{const sell=typeof t[0]==='string';
+   const giveId=sell?t[2]:t[0],giveN=tradePrice(mob,t),
+   getId=sell?IT.EMERALD:t[2],getN=t[3];
+   const giveName=typeof t[0]==='string'?t[0]:featItemName(giveId);
+   return'<button class="mcbtn" data-trade="'+i+'" '+
+    (rec.stock[i]<=0?'disabled':'')+'>'+giveN+'x '+giveName+' -> '+
+    getN+'x '+featItemName(getId)+' (stock '+rec.stock[i]+')</button>'}).join('')+
+  '<button class="mcbtn" onclick="closeModal()">Close</button>');
+ document.querySelectorAll('[data-trade]').forEach(b=>b.onclick=()=>{
+  const i=+b.dataset.trade,t=trades[i];
+  const sell=typeof t[0]==='string';
+  const giveId=sell?t[2]:t[0],giveN=tradePrice(mob,t),
+  getId=sell?IT.EMERALD:t[2];
+  if(rec.stock[i]<=0){toast('Out of stock. Come back tomorrow');return}
+  if(countItem(giveId)<giveN){toast('You need '+giveN+'x '+featItemName(giveId));return}
+  consumePlayerItem(giveId,giveN);addItem(getId,t[3]);
+  rec.stock[i]--;rec.xp++;gainXP(2);sPop();
+  toast('Trade complete');openTrade(mob)})}
+function startRaid(waves){const st=featState();
+ st.raid={wave:0,waves:waves||3,alive:0,at:Date.now()};
+ toast('A raid is coming! Defend the village');beep(196,.6,'sawtooth',1.2);
+ nextRaidWave();return st.raid}
+function nextRaidWave(){const st=featState();if(!st.raid)return;
+ st.raid.wave++;
+ if(st.raid.wave>st.raid.waves){st.raid=null;st.heroUntil=Date.now()+600000;
+  toast('Raid defeated! You are the Hero of the Village. Trade discount active');
+  gainXP(30);return}
+ const n=2+st.raid.wave*2;st.raid.alive=n;
+ toast('Raid wave '+st.raid.wave+' of '+st.raid.waves);
+ for(let i=0;i<n;i++){const a=i/n*6.28;
+  const x=player.pos.x+Math.cos(a)*18,z=player.pos.z+Math.sin(a)*18;
+  const type=i%4===3?'vindicator':i%4===2?'evoker':'pillager';
+  const m=spawnMob(type,x,surfaceY(x,z),z);
+  if(m)m.raidMob=true}}
+function raidTick(){const st=featState();if(!st||!st.raid)return;
+ const alive=mobs.filter(m=>m.raidMob&&!m.dead).length;
+ if(alive===0&&st.raid.alive>0){st.raid.alive=0;
+  setTimeout(nextRaidWave,2500)}}
+/* ---------- combat items / transport / ocean ---------- */
+let rideState=null; /* {kind:'boat'|'cart'|'horse',mob?,mesh?,speed} */
+function makeVehicleMesh(color){const g=new RC.Group();
+ const hull=new RC.Mesh(new RC.BoxGeometry(1.1,.45,1.7),
+  new RC.MeshBasicMaterial({color}));hull.position.y=.25;g.add(hull);
+ const rim=new RC.Mesh(new RC.BoxGeometry(1.25,.16,1.85),
+  new RC.MeshBasicMaterial({color:0x6b4a2a}));rim.position.y=.5;g.add(rim);
+ scene.add(g);return g}
+function startRide(kind,mob){if(rideState)stopRide();
+ rideState={kind,mob:mob||null,speed:0,
+  mesh:kind==='horse'?null:makeVehicleMesh(kind==='boat'?0xa58147:0x8a8a8a)};
+ toast(kind==='boat'?'Riding boat. Jump to get out':
+  kind==='cart'?'Riding minecart. Jump to get out':
+  'Riding horse. Jump to get off')}
+function stopRide(){if(!rideState)return;
+ if(rideState.mesh)scene.remove(rideState.mesh);
+ rideState=null;player.pos.y+=.6}
+function rideTick(dt){if(!rideState||!inGame)return;
+ if(btnState.jump){stopRide();return}
+ const fwd=(keysDown[S.keys.forward]||btnState.fwd)?1:
+  (keysDown[S.keys.back]||btnState.back)?-0.5:0;
+ const dir=new RC.Vector3();camera.getWorldDirection(dir);
+ if(rideState.kind==='horse'&&rideState.mob){const m=rideState.mob;
+  if(m.dead){stopRide();return}
+  m.yaw=player.yaw;
+  const sp=fwd*7;m.pos.x+=Math.sin(m.yaw)*0+dir.x*sp*dt;
+  m.pos.z+=dir.z*sp*dt;
+  m.pos.y=surfaceY(m.pos.x,m.pos.z);
+  player.pos.set(m.pos.x,m.pos.y+m.def.h+.55,m.pos.z);
+  player.vel.set(0,0,0);return}
+ const maxSp=rideState.kind==='boat'?6.5:9;
+ rideState.speed=lerp(rideState.speed,fwd*maxSp,clamp(dt*1.5,0,1));
+ if(rideState.kind==='cart'){
+  const bx=Math.floor(player.pos.x),by=Math.floor(player.pos.y),bz=Math.floor(player.pos.z);
+  let onRail=false,powered=false;
+  for(let dy=-1;dy<=0;dy++){const id=world.get(bx,by+dy,bz);
+   if(BLOCKS[id]&&BLOCKS[id].rail){onRail=true;
+    if(BLOCKS[id].poweredRail)powered=true}}
+  if(onRail&&powered)rideState.speed=lerp(rideState.speed,
+   (rideState.speed<0?-1:1)*11,clamp(dt*2,0,1));
+  if(!onRail)rideState.speed*=.92}
+ player.pos.x+=dir.x*rideState.speed*dt;
+ player.pos.z+=dir.z*rideState.speed*dt;
+ if(rideState.kind==='boat'){
+  const gy=surfaceY(player.pos.x,player.pos.z);
+  player.pos.y=lerp(player.pos.y,Math.max(gy,SEA+1.15),clamp(dt*4,0,1));
+  if(Math.random()<dt*6)spawnColorParticles(player.pos.x,
+   player.pos.y,player.pos.z,0x6db3e8,3)}
+ else player.pos.y=surfaceY(player.pos.x,player.pos.z)+.45;
+ player.vel.set(0,0,0);
+ if(rideState.mesh)rideState.mesh.position.set(player.pos.x,
+  player.pos.y-.45,player.pos.z)}
+function oceanTick(dt){if(!inGame||!world)return;
+ const bx=Math.floor(player.pos.x),by=Math.floor(player.pos.y),bz=Math.floor(player.pos.z);
+ /* bubble columns: magma pulls down, soul sand pushes up */
+ for(let dy=-6;dy<=0;dy++){const id=world.get(bx,by+dy,bz);
+  if(id===B.MAGMA_BLOCK&&inWater()){player.vel.y=Math.max(player.vel.y-14*dt,-4);
+   if(Math.random()<dt*8)spawnColorParticles(player.pos.x,player.pos.y,
+    player.pos.z,0xb8e8ff,3)}
+  if(id===B.SOUL_SAND&&inWater()){player.vel.y=Math.min(player.vel.y+18*dt,5);
+   airLevel=10}}
+ /* conduit: nearby conduit grants water breathing + haste */
+ for(let dx=-8;dx<=8;dx+=4)for(let dz=-8;dz<=8;dz+=4)
+  if(world.get(bx+dx,by,bz+dz)===B.CONDUIT&&inWater()){
+   airLevel=10;if(!player.effects||!player.effects.waterbreathing)
+    applyEffect('waterbreathing',30)}
+ /* swim sprint */
+ if(inWater()&&(btnState.sprint||keysDown[S.keys.sprint])){
+  const dir=new RC.Vector3();camera.getWorldDirection(dir);
+  player.vel.x+=dir.x*dt*9;player.vel.z+=dir.z*dt*9}
+ /* frost walker */
+ const boots=player.armor[3];
+ if(enchLvl(boots,'frost_walker')&&player.onGround){
+  const below=world.get(bx,by-1,bz);
+  if(below===B.WATER)world.set(bx,by-1,bz,B.ICE)}}
+/* ---------- archaeology + trial chambers ---------- */
+const ARCH_LOOT=[[IT.POTTERY_SHERD,3],[IT.EMERALD,1],[IT.GOLD_INGOT,2],
+ [IT.DIAMOND,1],[IT.BONE,2],[B.CANDLE,1],[IT.ARMOR_TRIM,1],[IT.GOAT_HORN,1]];
+function brushBlock(x,y,z){const id=world.get(x,y,z);
+ if(!BLOCKS[id]||!BLOCKS[id].suspicious)return false;
+ const st=featState(),k=x+','+y+','+z;
+ st.archaeology[k]=(st.archaeology[k]||0)+1;
+ spawnColorParticles(x+.5,y+.8,z+.5,0xd8c9a0,10);sClick();
+ if(st.archaeology[k]<3){toast('Brushing... '+st.archaeology[k]+'/3');return true}
+ delete st.archaeology[k];
+ world.set(x,y,z,id===B.SUSPICIOUS_SAND?B.SAND:B.GRAVEL);
+ const loot=ARCH_LOOT[Math.floor(Math.random()*ARCH_LOOT.length)];
+ spawnDrop(x+.5,y+1,z+.5,loot[0],loot[1]);
+ toast('Found '+itemName(loot[0])+'!');gainXP(4);return true}
+function buildTrialChamber(cx,cy,cz){world.batch=true;
+ for(let dx=-7;dx<=7;dx++)for(let dz=-7;dz<=7;dz++){
+  world.set(cx+dx,cy-1,cz+dz,B.DEEPSLATE);
+  world.set(cx+dx,cy+6,cz+dz,B.DEEPSLATE);
+  for(let dy=0;dy<6;dy++){
+   const wall=Math.abs(dx)===7||Math.abs(dz)===7;
+   world.set(cx+dx,cy+dy,cz+dz,wall?B.DEEPSLATE:0)}}
+ world.set(cx,cy,cz,B.TRIAL_SPAWNER);
+ world.set(cx+5,cy,cz+5,B.VAULT);
+ world.set(cx-5,cy,cz-5,B.CHEST);
+ const c=containerAt(cx-5,cy,cz-5,'chest');
+ c.slots[0]={id:IT.BREAD,count:3};c.slots[1]={id:IT.ARROW,count:16};
+ world.batch=false;remeshAll();
+ toast('Trial Chamber built. Activate the Trial Spawner');return true}
+function startTrial(x,y,z){const st=featState(),k=x+','+y+','+z;
+ if(st.trial[k]&&st.trial[k].done){toast('Trial already completed here');return}
+ st.trial[k]={wave:0,waves:3,alive:0,done:false,x,y,z};
+ toast('Trial started! Survive 3 waves');nextTrialWave(k)}
+function nextTrialWave(k){const st=featState(),t=st.trial[k];if(!t)return;
+ t.wave++;
+ if(t.wave>t.waves){t.done=true;addItem(IT.TRIAL_KEY,1);
+  toast('Trial complete! You got a Trial Key for the Vault');gainXP(20);return}
+ const types=['walker','archer','spider','slime','bogged'];
+ const n=2+t.wave;t.alive=n;
+ toast('Trial wave '+t.wave+' of '+t.waves);
+ for(let i=0;i<n;i++){const a=i/n*6.28;
+  const m=spawnMob(types[i%types.length],t.x+Math.cos(a)*4.5,t.y+.1,
+   t.z+Math.sin(a)*4.5);if(m)m.trialKey=k}}
+function trialTick(){const st=featState();if(!st)return;
+ for(const k of Object.keys(st.trial)){const t=st.trial[k];
+  if(t.done||!t.alive)continue;
+  const alive=mobs.filter(m=>m.trialKey===k&&!m.dead).length;
+  if(alive===0){t.alive=0;setTimeout(()=>nextTrialWave(k),2000)}}}
+function openVault(x,y,z){const st=featState(),k=x+','+y+','+z;
+ if(st.trial['vault_'+k]){toast('Vault already looted');return}
+ if(countItem(IT.TRIAL_KEY)<=0){toast('Vault needs a Trial Key');return}
+ consumePlayerItem(IT.TRIAL_KEY,1);st.trial['vault_'+k]=true;
+ const loot=[[IT.DIAMOND,2],[IT.EMERALD,4],[IT.ARMOR_TRIM,1],
+  [IT.ENCHANTED_BOOK,1],[IT.GOLDEN_CARROT,3]];
+ for(const[id,n]of loot){addItem(id,n);
+  if(id===IT.ENCHANTED_BOOK){const s=allPlayerSlots().find(s2=>
+   s2.id===IT.ENCHANTED_BOOK);if(s)applyEnchant(s,'mending',1)}}
+ toast('Vault opened! Rare loot collected');gainXP(15);sPop()}
+/* ---------- player interactions ---------- */
+const _doPlaceF=doPlace;
+doPlace=function(){if(placeCooldown>0||invMode||!world){_doPlaceF();return}
+ const slot=heldSlot(),hit=raycastBlock();
+ /* stations + functional blocks */
+ if(hit&&openStation(hit.id,hit.x,hit.y,hit.z)){placeCooldown=.35;swing();return}
+ if(hit&&(hit.id===B.TRIAL_SPAWNER)){startTrial(hit.x,hit.y,hit.z);
+  placeCooldown=.4;return}
+ if(hit&&hit.id===B.VAULT){openVault(hit.x,hit.y,hit.z);placeCooldown=.4;return}
+ if(hit&&BLOCKS[hit.id]&&(BLOCKS[hit.id].gate||BLOCKS[hit.id].trapdoor||
+   BLOCKS[hit.id].door2)){const st=featState(),k=hit.x+','+hit.y+','+hit.z;
+  st.powered[k]=!st.powered[k];sClick();
+  toast(BLOCKS[hit.id].name+(st.powered[k]?' opened':' closed'));
+  placeCooldown=.3;return}
+ if(hit&&BLOCKS[hit.id]&&BLOCKS[hit.id].sign&&hit.id!==B.SIGN){
+  const cur=(currentWorld.signs||{})[hit.x+','+hit.y+','+hit.z]||'';
+  showModal('<h3>Sign</h3><input id="signText2" maxlength="60" value="'+
+   cur.replace(/"/g,'')+'" style="width:100%;padding:10px">'+
+   '<button class="mcbtn green" id="signSave2">Save</button>'+
+   '<button class="mcbtn" onclick="closeModal()">Close</button>');
+  $('signSave2').onclick=()=>{currentWorld.signs=currentWorld.signs||{};
+   currentWorld.signs[hit.x+','+hit.y+','+hit.z]=$('signText2').value;
+   closeModal();toast('Sign: '+$('signText2').value)};
+  placeCooldown=.35;return}
+ /* brush archaeology */
+ if(slot&&ITEMS[slot.id]&&ITEMS[slot.id].brush&&hit){
+  if(brushBlock(hit.x,hit.y,hit.z)){placeCooldown=.4;swing();return}}
+ /* planting feature crops on farmland */
+ if(slot&&ITEMS[slot.id]&&ITEMS[slot.id].plant&&hit&&hit.id===B.FARMLAND){
+  if(plantFeatureCrop(ITEMS[slot.id].plant,hit.x,hit.y+1,hit.z)){
+   if(currentWorld.mode==='survival'){slot.count--;
+    if(!slot.count)slot.id=0;buildHotbar()}
+   swing();placeCooldown=.3;return}}
+ /* mob interactions */
+ const mob=mobNear(3.6);
+ if(mob&&(mob.type==='villager'||mob.type==='trader')&&
+   !(slot&&ITEMS[slot.id]&&ITEMS[slot.id].food)){
+  openTrade(mob);placeCooldown=.4;return}
+ if(mob&&slot&&BREED_FOOD[mob.type]===slot.id){
+  if(currentWorld.mode==='survival'){slot.count--;
+   if(!slot.count)slot.id=0;buildHotbar()}
+  breedAnimal(mob);placeCooldown=.4;swing();return}
+ if(mob&&slot&&slot.id===IT.BONE&&mob.type==='wolf'&&!mob.tamed){
+  consumePlayerItem(IT.BONE,1);
+  if(Math.random()<.5){mob.tamed=true;mob.hostile=false;
+   toast('Wolf tamed! It will follow you')}else toast('Wolf not tamed yet');
+  placeCooldown=.4;return}
+ if(mob&&slot&&slot.id===IT.RAW_COD&&mob.type==='cat'&&!mob.tamed){
+  consumePlayerItem(IT.RAW_COD,1);
+  if(Math.random()<.5){mob.tamed=true;toast('Cat tamed!')}
+  else toast('Cat not tamed yet');placeCooldown=.4;return}
+ if(mob&&slot&&slot.id===IT.SADDLE&&['horse','donkey','mule','camel'].includes(mob.type)){
+  mob.saddled=true;toast(mob.def.name+' saddled. Tap it to ride');
+  placeCooldown=.4;return}
+ if(mob&&['horse','donkey','mule','camel'].includes(mob.type)&&mob.saddled){
+  startRide('horse',mob);placeCooldown=.5;return}
+ if(mob&&slot&&slot.id===IT.NAME_TAG){
+  mob.name=mob.def.name+' (named)';consumePlayerItem(IT.NAME_TAG,1);
+  toast('Named your '+mob.def.name);placeCooldown=.4;return}
+ if(mob&&slot&&slot.id===IT.LEAD){mob.tamed=true;
+  toast(mob.def.name+' leashed and following');placeCooldown=.4;return}
+ if(mob&&mob.type==='bee'&&slot&&slot.id===IT.GLASS_BOTTLE){
+  consumePlayerItem(IT.GLASS_BOTTLE,1);addItem(IT.HONEY_BOTTLE,1);
+  toast('Collected honey bottle');placeCooldown=.4;return}
+ /* held-item actions */
+ if(slot&&ITEMS[slot.id]&&ITEMS[slot.id].boat){
+  if(inWater()||hit&&hit.id===B.WATER){startRide('boat');placeCooldown=.5;return}
+  toast('Boats need water');placeCooldown=.35;return}
+ if(slot&&ITEMS[slot.id]&&ITEMS[slot.id].minecart){
+  if(hit&&BLOCKS[hit.id]&&BLOCKS[hit.id].rail){
+   startRide('cart');placeCooldown=.5;return}
+  toast('Minecarts need rails');placeCooldown=.35;return}
+ if(slot&&ITEMS[slot.id]&&ITEMS[slot.id].shield){
+  player._shieldUp=!player._shieldUp;
+  toast(player._shieldUp?'Shield raised':'Shield lowered');
+  placeCooldown=.3;swing();return}
+ if(slot&&ITEMS[slot.id]&&ITEMS[slot.id].crossbow){
+  if(currentWorld.mode==='survival'&&countItem(IT.ARROW)<=0){
+   toast('No arrows');placeCooldown=.4;return}
+  if(currentWorld.mode==='survival')consumePlayerItem(IT.ARROW,1);
+  const dir=new RC.Vector3();camera.getWorldDirection(dir);
+  const eye={x:player.pos.x,y:player.pos.y+1.5,z:player.pos.z};
+  const shots=enchLvl(slot,'multishot')?[-0.12,0,0.12]:[0];
+  for(const off of shots){const d={x:dir.x*Math.cos(off)-dir.z*Math.sin(off),
+    y:dir.y,z:dir.x*Math.sin(off)+dir.z*Math.cos(off)};
+   shootArrow(eye,d,34,true,9)}
+  swing();placeCooldown=enchLvl(slot,'quick_charge')?.45:.8;return}
+ if(slot&&ITEMS[slot.id]&&ITEMS[slot.id].trident){
+  const dir=new RC.Vector3();camera.getWorldDirection(dir);
+  shootArrow({x:player.pos.x,y:player.pos.y+1.5,z:player.pos.z},
+   dir,30,true,8+enchLvl(slot,'impaling')*2);
+  const p=projectiles[projectiles.length-1];
+  if(p){p.trident=true;p.loyalty=enchLvl(slot,'loyalty');
+   p.channeling=enchLvl(slot,'channeling')>0}
+  if(currentWorld.mode==='survival'&&!enchLvl(slot,'loyalty')){
+   slot.count--;if(!slot.count)slot.id=0;buildHotbar()}
+  swing();placeCooldown=.6;return}
+ if(slot&&ITEMS[slot.id]&&ITEMS[slot.id].fishing){
+  if(!inWater()&&!(hit&&hit.id===B.WATER)){
+   toast('Fish near water');placeCooldown=.35;return}
+  swing();placeCooldown=.8;toast('Fishing...');
+  setTimeout(()=>{if(!inGame)return;
+   const roll=Math.random();
+   const loot=roll<.55?IT.RAW_COD:roll<.8?IT.RAW_SALMON:
+    roll<.9?IT.BONE:roll<.96?IT.NAME_TAG:IT.SADDLE;
+   addItem(loot,1);gainXP(2);sPop();
+   toast('Caught '+itemName(loot)+'!')},1600);return}
+ if(slot&&slot.id===IT.TREASURE_MAP){
+  const tx=Math.floor(player.pos.x/128)*128+64,
+   tz=Math.floor(player.pos.z/128)*128+64;
+  toast('Treasure map: buried loot near X '+tx+', Z '+tz+
+   '. Brush suspicious sand there');
+  /* seed a suspicious block at the marked spot if loaded */
+  const gy=surfaceY(tx,tz);
+  if(world.chunks.has(world.key(Math.floor(tx/16),Math.floor(tz/16))))
+   world.set(tx,Math.floor(gy)-1,tz,B.SUSPICIOUS_SAND);
+  placeCooldown=.5;return}
+ if(slot&&slot.id===IT.COMPASS){
+  const sp=currentWorld.spawn||{x:0,z:0};
+  toast('Compass points to spawn: X '+Math.round(sp.x)+', Z '+Math.round(sp.z));
+  placeCooldown=.4;return}
+ if(slot&&slot.id===IT.CLOCK){
+  toast('Time: '+(isNight()?'Night':'Day'));placeCooldown=.4;return}
+ if(slot&&slot.id===IT.SPYGLASS){camera.fov=S.fov*.45;
+  camera.updateProjectionMatrix();toast('Spyglass zoom');
+  setTimeout(()=>{camera.fov=S.fov;camera.updateProjectionMatrix()},3000);
+  placeCooldown=.5;return}
+ if(slot&&slot.id===IT.GOAT_HORN){beep(392,.8,'sawtooth',1);
+  beep(523,.8,'sawtooth',.7);toast('The horn echoes');placeCooldown=.6;return}
+ if(slot&&slot.id===IT.OMINOUS_BOTTLE){
+  if(currentWorld.mode==='survival'){slot.count--;
+   if(!slot.count)slot.id=0;buildHotbar()}
+  startRaid(3);placeCooldown=.5;return}
+ _doPlaceF()};
+/* saturation-aware eating */
+const _eatF=eatSelected;
+eatSelected=function(){const slot=heldSlot(),def=slot&&ITEMS[slot.id];
+ const before=player.hunger,ok=_eatF();
+ if(ok&&def&&def.sat)player.saturation=clamp(
+  (player.saturation||0)+def.sat,0,20);
+ return ok};
+/* trident return + flame arrows */
+const _updateProjF=updateProjectiles;
+updateProjectiles=function(dt){_updateProjF(dt);
+ for(const p of[...projectiles]){
+  if(p.flame&&Math.random()<.6)
+   spawnColorParticles(p.pos.x,p.pos.y,p.pos.z,0xf27a1e,2);
+  if(p.trident&&p.age>1.2&&p.loyalty){
+   const dx=player.pos.x-p.pos.x,dy=player.pos.y+1.2-p.pos.y,
+    dz=player.pos.z-p.pos.z,d=Math.hypot(dx,dy,dz)||1;
+   p.vel.x=dx/d*18;p.vel.y=dy/d*18;p.vel.z=dz/d*18;
+   if(d<1.2){scene.remove(p.mesh);
+    projectiles.splice(projectiles.indexOf(p),1);
+    toast('Trident returned')}}}};
+/* drowned throw tridents */
+setInterval(()=>{if(!inGame||!world)return;
+ for(const m of mobs)if(m.type==='drowned'&&Math.random()<.25){
+  const d=Math.hypot(player.pos.x-m.pos.x,player.pos.z-m.pos.z);
+  if(d>4&&d<16)shootArrow({x:m.pos.x,y:m.pos.y+1.4,z:m.pos.z},
+   {x:(player.pos.x-m.pos.x)/d,y:.12,z:(player.pos.z-m.pos.z)/d},
+   18,false,5)}},4000);
+/* copper oxidation over time near player */
+setInterval(()=>{if(!inGame||!world)return;
+ const px=Math.floor(player.pos.x),py=Math.floor(player.pos.y),
+  pz=Math.floor(player.pos.z);
+ for(let i=0;i<24;i++){const x=px+Math.floor(Math.random()*21)-10,
+   y=py+Math.floor(Math.random()*9)-4,z=pz+Math.floor(Math.random()*21)-10;
+   const id=world.get(x,y,z);
+   if(id===B.COPPER_BLOCK&&Math.random()<.2)world.set(x,y,z,B.EXPOSED_COPPER);
+   else if(id===B.EXPOSED_COPPER&&Math.random()<.15)
+    world.set(x,y,z,B.WEATHERED_COPPER);
+   else if(id===B.WEATHERED_COPPER&&Math.random()<.1)
+    world.set(x,y,z,B.OXIDIZED_COPPER)}},8000);
+/* bee honey: hive near flowers produces honeycomb drops */
+setInterval(()=>{if(!inGame||!world)return;
+ const bee=mobs.find(m=>m.type==='bee');
+ if(bee&&Math.random()<.3)spawnDrop(bee.pos.x,bee.pos.y,bee.pos.z,
+  IT.HONEYCOMB,1)},30000);
+/* ---------- master feature tick ---------- */
+let _featT=0;
+const _updateStep5F=updateStep5;
+updateStep5=function(dt){_updateStep5F(dt);
+ try{rideTick(dt);oceanTick(dt);animalTick();
+  _featT-=dt;if(_featT<=0){_featT=.35;hopperTick();redstoneOutputs();
+   tripwireTick();cropTick2();raidTick();trialTick()}}catch(e){}};
+/* ---------- test hooks + screenshots ---------- */
+window.RockyFeatures={ENCHANTS,enchFor,applyEnchant,enchantChoices,
+ openEnchanting,openAnvil,openGrindstone,openTrade,startRaid,breedAnimal,
+ plantFeatureCrop,brushBlock,buildTrialChamber,startTrial,openVault,
+ hopperTick,redstoneOutputs,startRide,stopRide,featState,
+ counts:()=>({blocks:Object.keys(BLOCKS).length,
+  items:Object.keys(ITEMS).length,recipes:RECIPES.length,
+  mobs:Object.keys(MOB_DEFS).length,enchants:Object.keys(ENCHANTS).length})};
+const _runShotF=runShot;
+runShot=async function(kind){
+ if(!kind.startsWith('features'))return _runShotF(kind);
+ store.set('rocky_controls_chosen',true);S.showTips=false;
+ const w={id:'shotfeat',name:'Shot World',mode:'creative',
+  difficulty:'peaceful',hardcore:false,seed:'rockycraft-features',
+  flat:true,biome:'plains',cheats:true,keepInventory:true,
+  mobSpawning:false,weatherCycle:false,daylightCycle:false,tileDrops:true,
+  edits:{},containers:{},doors:{},crops:{},generatorVersion:'2.0.0',
+  created:Date.now(),lastPlayed:Date.now(),player:null,hotbar:null,sel:0,
+  health:20,hunger:20,xp:0,level:12,dayTime:.32};
+ await openWorld(w,true);dayTime=.34;player.level=12;
+ $('tipbox').style.display='none';
+ const bx=Math.floor(player.pos.x),bz=Math.floor(player.pos.z)+7;
+ const gy=Math.floor(surfaceY(bx,bz));
+ world.batch=true;
+ for(let dx=-11;dx<=11;dx++)for(let dz=-4;dz<=4;dz++){
+  world.set(bx+dx,gy-1,bz+dz,B.GRASS);
+  for(let dy=0;dy<6;dy++)world.set(bx+dx,gy+dy,bz+dz,0)}
+ world.batch=false;
+ player.pos.set(bx+.5,gy+2.6,bz-8.5);player.yaw=Math.PI;player.pitch=-.16;
+ player.fly=true;player.vel.set(0,0,0);
+ if(kind==='features-enchant'){
+  world.set(bx-2,gy,bz,B.ENCHANT_TABLE);
+  world.set(bx,gy,bz,B.ANVIL);world.set(bx+2,gy,bz,B.GRINDSTONE);
+  world.set(bx-4,gy,bz,B.BOOKSHELF);world.set(bx+4,gy,bz,B.BOOKSHELF);
+  player.hotbar[0]={id:243,count:1,dur:1562};player.sel=0;
+  addItem(IT.LAPIS,16);openEnchanting()}
+ else if(kind==='features-village-trade'){
+  world.set(bx-4,gy,bz,B.BELL);world.set(bx+4,gy,bz,B.BARREL);
+  const v=spawnMob('villager',bx-.5,gy+.01,bz);
+  spawnMob('villager',bx+2.5,gy+.01,bz);spawnMob('golem',bx-2.5,gy+.01,bz+1);
+  addItem(IT.EMERALD,12);addItem(IT.WHEAT,40);
+  if(v)openTrade(v)}
+ else if(kind==='features-farm'){
+  for(let dx=-6;dx<=6;dx++){world.set(bx+dx,gy-1,bz+1,B.FARMLAND);
+   world.set(bx+dx,gy-1,bz+2,B.FARMLAND)}
+  ['carrot','potato','beetroot','berry','melon','pumpkin'].forEach((k,i)=>{
+   plantFeatureCrop(k,bx-5+i*2,gy,bz+1);
+   const st=featState();
+   st.crops2[(bx-5+i*2)+','+gy+','+(bz+1)].stage=3});
+  world.set(bx+7,gy,bz,B.BEEHIVE);
+  spawnMob('pig',bx-3,gy+.01,bz+3);spawnMob('cow',bx,gy+.01,bz+3);
+  spawnMob('bee',bx+6,gy+2,bz);spawnMob('horse',bx+3.5,gy+.01,bz+3)}
+ else{ /* features-redstone */
+  world.set(bx-6,gy,bz,B.LEVER);
+  currentWorld.redstoneState=currentWorld.redstoneState||{};
+  currentWorld.redstoneState[(bx-6)+','+gy+','+bz]=true;
+  for(let i=1;i<=5;i++)world.set(bx-6+i,gy,bz,B.REDSTONE_DUST);
+  world.set(bx,gy,bz,B.REDSTONE_LAMP);
+  world.set(bx+2,gy,bz,B.PISTON);world.set(bx+3,gy,bz,B.COBBLE);
+  world.set(bx+5,gy+1,bz,B.HOPPER);world.set(bx+5,gy,bz,B.CHEST);
+  world.set(bx+5,gy+2,bz,B.CHEST);
+  const src=containerAt(bx+5,gy+2,bz,'chest');
+  src.slots[0]={id:IT.DIAMOND,count:5};
+  world.set(bx-3,gy,bz+2,B.DISPENSER);world.set(bx+3,gy,bz+2,B.DAYLIGHT_SENSOR);
+  world.set(bx,gy,bz+2,B.NOTE_BLOCK);world.set(bx+6,gy,bz+2,B.CRAFTER)}
+ remeshAll();ensureChunks(true);buildHotbar();updateHUD();
+ window.__shotInfo=window.RockyFeatures.counts();
  window.__shotReady=true};
 
 boot();

@@ -419,3 +419,31 @@ gateway; elytra durability not tracked; real-phone FPS unconfirmed.
 - Mob spawning mathematics: weighted biome/night/underground tables, per-category caps (passive/hostile/aquatic/ambient), herd group sizes, light/ground/water rules. Roster is 71 mobs with original models and detailed textures; entity texture/UV/emissive/metadata assets for every mob live in assets/entities/ (rc_entity_<id>_*, manifest.json).
 - Physics: falling sand/gravel/red sand/anvil (anvil hurts), fire spread and burnout, bounded fluid updates, anti-tunnel movement substeps, ice/soul-sand/honey friction, ladder/vine/scaffolding climbing, and redstone signal 0-15 through dust with repeater/comparator/observer boosting, lever/button/pressure-plate sources, lamp and piston outputs on deterministic ticks.
 - Test report: WORLDGEN-TEST-REPORT.md. Screenshots: shots/worldgen-village.png, shots/worldgen-biomes.png, shots/worldgen-mobs.png.
+
+## Missing Features Blueprint pass (14 Dec)
+Audit in AUDIT.md. Added: block families to 569 blocks (stripped wood, fence
+gates, trapdoors, wood buttons/plates, hanging signs, candles, bells, banners,
+item frames, armor stands, copper oxidation/waxed/cut/grate/bulb/door),
+functional stations (blast furnace, smoker, stonecutter, loom, cartography,
+fletching, crafter, note block, jukebox discs, daylight sensor, tripwire),
+redstone automation (hopper transfer, dispenser/dropper firing, observer pulse,
+sticky piston pull, powered doors/gates/trapdoors, signal TNT), farming
+(carrot/potato/beetroot/cocoa/berry/melon/pumpkin crops, saturation, breeding
+with babies, wolf/cat taming, bee honey, fishing), villagers (8 professions,
+emerald trade UI with stock, wandering trader, raid waves, hero discount),
+combat (shield block, crossbow incl. multishot, trident throw/loyalty return,
+armor trims), enchanting (31 enchantments, table UI with lapis+XP and 3 choices,
+anvil rename/repair/combine books, grindstone XP return, effects applied in
+combat/mining/drops/damage), transport (boats, minecart + powered rails, horse
+saddle riding), ocean (swim sprint, conduit water breathing, bubble columns,
+drowned trident throws, treasure map), archaeology (brush, suspicious
+sand/gravel, sherds, decorated pot) and trial chambers (trial spawner waves,
+trial key, vault loot). Item metadata (enchantments/name/trim) now survives
+save/load. Counts: 569 blocks, 187 items, 406 recipes, 71 mobs.
+Verified headless (rocky-features-verify.mjs): zero page errors, emoji 0,
+screenshots shots/features-{enchant,village-trade,farm,redstone}.png.
+Honest gaps: stations use simplified modal UIs; trial chamber is a simplified
+single-room structure (placeable/buildable, not yet worldgen-placed); raid
+triggers via ominous bottle/hook, not village bad-omen; boat/cart/horse
+movement is simplified physics; multiplayer remains PeerJS room-code sync,
+not server-authoritative; achievements/statistics unchanged.
