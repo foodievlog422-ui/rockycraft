@@ -237,3 +237,38 @@ shares seed as a note (joining does not auto-load host world yet); Minecraft sha
 packs do not run as-is — Rockycraft JSON shader format only; Google sign-in needs the
 owner's Client ID + authorized origin; real-phone FPS still to confirm. APK remains
 temporarily closed on owner order.
+
+## Skin-compatible character (64x64 / legacy 64x32)
+
+The character is built to the standard skin layout, so any standard skin file
+can be worn directly — it is never resized or repainted. Proportions in skin
+pixels (32px tall = 1.8 blocks): head 8x8x8, torso 8x12x4, arms 4x12x4
+(Classic) or 3x12x4 (Slim), legs 4x12x4, with shoulder/hip/neck pivots for
+walk swing and emotes. Exact UV regions: head (0,0), hat overlay (32,0),
+torso (16,16), jacket (16,32), right arm (40,16), right sleeve (40,32),
+left arm (32,48), left sleeve (48,48), right leg (4,16), right pants (4,32),
+left leg (16,48), left pants (0,48); each box unwraps top/bottom/right/
+front/left/back in the standard offsets. Overlay layers are slightly larger
+boxes (+0.5px) with alpha cutout and nearest-neighbour sampling. Legacy
+64x32 skins work too: left limbs mirror the right arm/leg, no limb overlays.
+
+Dressing Room: Import Skin (PNG/JPG, exactly 64x64 or 64x32), Classic/Slim
+arm toggle, rotating 3D preview, remove custom skin. The imported skin is
+stored locally on the phone (localStorage) and synced to a friend in
+Play with Friends (hello + live skin-change messages; the friend model wears
+the same skin). Built-in outfits are generated as proper 64x64 skin-format
+textures and worn through the same system. F5 cycles first person / third
+person (back) / front view.
+
+Note: JPEG skins have no transparency, so their overlay layers arrive solid
+black. If a skin file has zero transparent pixels, pure-black overlay pixels
+are treated as transparent when rendering (otherwise the hat layer would
+cover the face); the stored file itself is unchanged. PNG skins with real
+alpha are used pixel-for-pixel as-is.
+
+Verified headless (no page errors, emoji grep 0): owner-supplied 64x64 test skin
+worn in front view with Wave emote (test screenshot in shots/, test only —
+not bundled in dist; default shipped skin stays original Rocky), synthetic
+labelled-face 64x64 skin proving front/back/left/right/top mapping
+(shots/skin-uv-test.png), legacy 64x32 load with mirrored left limbs, slim
+arms, dressing-room preview/import UI, and skin persistence across reload.

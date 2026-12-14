@@ -257,7 +257,7 @@ class BufferAttribute{constructor(arr,itemSize){this.array=arr;this.itemSize=ite
 class BufferGeometry{constructor(){this.attrs={};this.index=null;this.onUpdate=null}
  setAttribute(n,a){this.attrs[n]=a;if(this.onUpdate)this.onUpdate()}
  setIndex(i){this.index=i} dispose(){}}
-class BoxGeometry{constructor(w,h,d){this.box=[w,h,d];this.attrs={};this.onUpdate=null}
+class BoxGeometry{constructor(w,h,d,opts){this.box=[w,h,d];this.opts=opts||{};this.attrs={};this.onUpdate=null}
  setAttribute(n,a){this.attrs[n]=a;if(this.onUpdate)this.onUpdate()} dispose(){}}
 class EdgesGeometry{constructor(g){this.box=g.box} dispose(){}}
 let matSeq=0;
@@ -287,7 +287,9 @@ function applyGeometry(mesh,geo){const vd=new BABYLON.VertexData();
  vd.applyToMesh(mesh);mesh.useVertexColors=!!geo.attrs.color}
 let meshSeq=0;
 class Mesh{constructor(geo,mat){_allMeshes.add(this);this.geometry=geo;this.material=mat;this.userData={};this._parent=null;
-  if(geo&&geo.box){this._m=BABYLON.MeshBuilder.CreateBox('m'+(meshSeq++),{width:geo.box[0],height:geo.box[1],depth:geo.box[2]},BScene)}
+  if(geo&&geo.box){const bo={width:geo.box[0],height:geo.box[1],depth:geo.box[2]};
+   if(geo.opts&&geo.opts.faceUV){bo.faceUV=geo.opts.faceUV.map(v=>new BABYLON.Vector4(v[0],v[1],v[2],v[3]));bo.wrap=true}
+   this._m=BABYLON.MeshBuilder.CreateBox('m'+(meshSeq++),bo,BScene)}
   else{this._m=new BABYLON.Mesh('m'+(meshSeq++),BScene);if(geo)applyGeometry(this._m,geo)}
   if(mat)this._m.material=mat.babylon();
   const self=this;
@@ -304,9 +306,12 @@ class Mesh{constructor(geo,mat){_allMeshes.add(this);this.geometry=geo;this.mate
   this._m.rotation.set(this.rotation.x||0,this.rotation.y||0,this.rotation.z||0)}}
 class Group{constructor(){this._n=new BABYLON.TransformNode('g'+(meshSeq++),BScene);this.children=[];this.position=new V3();
   const self=this,ps=this.position.set.bind(this.position);
-  this.position.set=(x,y,z)=>{ps(x,y,z);self._n.position.set(x,y,z);return self.position}}
+  this.position.set=(x,y,z)=>{ps(x,y,z);self._n.position.set(x,y,z);return self.position};
+  this.rotation={};['x','y','z'].forEach(ax=>Object.defineProperty(this.rotation,ax,{
+   get:()=>self._n.rotation[ax],set:v=>{self._n.rotation[ax]=v}}))}
  add(o){this.children.push(o);if(o._m)o._m.parent=this._n;else if(o._n)o._n.parent=this._n}
- clear(){this.children.forEach(c=>{if(c._m)c._m.dispose()});this.children=[]}
+ clear(){const kill=c=>{if(c.children)c.children.forEach(kill);if(c._m)c._m.dispose();if(c._n)c._n.dispose()};
+  this.children.forEach(kill);this.children=[]}
  set visible(v){this._n.setEnabled(v)} get visible(){return this._n.isEnabled()}}
 class LineSegments{constructor(geo,mat){const[w,h,d]=geo.box,x=w/2,y=h/2,z=d/2;
   const c=[[-x,-y,-z],[x,-y,-z],[x,y,-z],[-x,y,-z],[-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z]];
@@ -1320,7 +1325,7 @@ function bindSettingControls(p){
  p.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{b.textContent='Press a key...';b.classList.add('listening');
   const h=e=>{e.preventDefault();S.keys[b.dataset.key]=e.code;saveS();window.removeEventListener('keydown',h);renderSettings();sClick()};
   window.addEventListener('keydown',h)});
- p.querySelectorAll('[data-skin]').forEach(s=>s.onclick=()=>{S.skin=s.dataset.skin;saveS();drawAvatar();renderSettings()});
+ p.querySelectorAll('[data-skin]').forEach(s=>s.onclick=()=>{S.skin=s.dataset.skin;saveS();if(!S.skinData){currentSkinCanvas=null;buildRocky()}drawAvatar();renderSettings()});
  p.querySelectorAll('[data-shirt]').forEach(s=>s.onclick=()=>{S.shirt=s.dataset.shirt;saveS();drawAvatar();renderSettings()});
  p.querySelectorAll('[data-delworld]').forEach(b=>b.onclick=()=>{const w=worldsData();w.splice(+b.dataset.delworld,1);saveWorlds(w);renderSettings();sClick()});
  const sn=$('saveName');if(sn)sn.onclick=()=>{S.name=$('setName').value.trim()||'Player';saveS();drawAvatar();sClick()};
@@ -3357,32 +3362,207 @@ const SKINS=[
  {id:'casual',name:'Casual',skin:'#c98a5a',hair:'#2e1f14',shirt:'#e84a6b',pants:'#2a3a6b',shoes:'#f4f4f4',accent:'#ffffff'}];
 S.outfit=S.outfit||'rocky';
 const outfit=()=>SKINS.find(x=>x.id===S.outfit)||SKINS[0];
-function skinTexture(kind){const o=outfit(),cv=document.createElement('canvas');cv.width=cv.height=64;
- const g=cv.getContext('2d'),R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
- if(kind==='head'){R(0,0,64,64,o.skin);R(0,0,64,18,o.hair);R(0,18,8,26,o.hair);R(56,18,8,26,o.hair);
-  R(14,30,8,6,'#ffffff');R(42,30,8,6,'#ffffff');R(17,31,4,4,'#2b4a8f');R(45,31,4,4,'#2b4a8f');
-  R(28,42,8,4,'#a86a4a');R(24,52,16,4,'#8a4a3a');R(12,24,10,3,o.hair);R(42,24,10,3,o.hair)}
- else if(kind==='body'){R(0,0,64,64,o.shirt);R(24,0,16,10,o.accent);R(28,22,8,14,o.accent);
-  for(let i=0;i<40;i++)R((i*13)%64,(i*29)%64,3,3,'rgba(0,0,0,.12)')}
- else if(kind==='arm'){R(0,0,64,64,o.shirt);R(0,42,64,22,o.skin)}
- else{R(0,0,64,64,o.pants);R(0,54,64,10,o.shoes)}
- const t=new RC.CanvasTexture(cv);t.magFilter=RC.NearestFilter;t.colorSpace=RC.SRGBColorSpace;return t}
-const rocky=new RC.Group();const rockyParts={};
-function buildRocky(){rocky.clear();
- const mk=(w,h,d,x,y,z,kind,role)=>{const pivot=new RC.Group();pivot.position.set(x,y,z);
-  const m=new RC.Mesh(new RC.BoxGeometry(w,h,d),new RC.MeshBasicMaterial({map:skinTexture(kind)}));
-  m.position.y=-h/2;pivot.add(m);rocky.add(pivot);rockyParts[role]=pivot;return pivot};
- mk(.52,.52,.52,0,2.02,0,'head','head');
- const body=new RC.Mesh(new RC.BoxGeometry(.62,.78,.34),new RC.MeshBasicMaterial({map:skinTexture('body')}));
- body.position.y=1.28;rocky.add(body);rockyParts.body=body;
- mk(.2,.72,.2,-.42,1.62,0,'arm','armL');mk(.2,.72,.2,.42,1.62,0,'arm','armR');
- mk(.24,.82,.24,-.17,.84,0,'leg','legL');mk(.24,.82,.24,.17,.84,0,'leg','legR');
- rocky.visible=false;scene.add(rocky)}
+/* ===== SKIN-COMPATIBLE CHARACTER: exact 64x64 / legacy 64x32 skin layout =====
+   Character is built TO the skin: head 8x8x8, torso 8x12x4, arms 4(or 3)x12x4,
+   legs 4x12x4 px; 32px tall = 1.8 blocks. Any standard skin file wears as-is,
+   never resized or repainted. Built-in outfits are generated as 64x64 skins. */
+S.outfit=S.outfit||'rocky';S.armModel=S.armModel||'classic';
+S.skinData=S.skinData||null;S.skinName=S.skinName||'';
+const SKIN_PX=1.8/32;
+function skinRegions(legacy){
+ if(legacy)return{legacy:true,head:[0,0],headOv:[32,0],torso:[16,16],torsoOv:null,
+  armR:[40,16],armROv:null,armL:null,armLOv:null,legR:[4,16],legROv:null,legL:null,legLOv:null};
+ return{legacy:false,head:[0,0],headOv:[32,0],torso:[16,16],torsoOv:[16,32],
+  armR:[40,16],armROv:[40,32],armL:[32,48],armLOv:[48,48],
+  legR:[4,16],legROv:[4,32],legL:[16,48],legLOv:[0,48]}}
+/* standard box unwrap: region origin + w/h/d px -> face rects [x,y,w,h] in skin px */
+function skinFaceRects(region,w,h,d){const[x,y]=region;return{
+ top:[x+d,y,w,d],bottom:[x+d+w,y,w,d],right:[x,y+d,d,h],
+ front:[x+d,y+d,w,h],left:[x+d+w,y+d,d,h],back:[x+d+w+d,y+d,w,h]}}
+/* Babylon CreateBox faceUV order: front back right left top bottom; in this
+   right-handed scene skin front lands on local -Z (character forward at yaw 0),
+   character's right side is local -X, left side local +X. */
+const SKIN_FACE_ORDER=[['front','front'],['back','back'],['right','left'],
+ ['left','right'],['top','top'],['bottom','bottom']];
+function skinFaceUV(region,w,h,d,texH,mirror){
+ const rects=skinFaceRects(region,w,h,d);
+ return SKIN_FACE_ORDER.map(([bFace,sFace])=>{
+  let r=rects[sFace];
+  if(mirror){const swap={right:'left',left:'right'};r=rects[swap[sFace]||sFace]}
+  let u0=r[0]/64,u1=(r[0]+r[2])/64;
+  const v1=1-r[1]/texH,v0=1-(r[1]+r[3])/texH;
+  /* Babylon box U runs opposite on back/side faces in this scene */
+  if(mirror||sFace==='back'||sFace==='left'||sFace==='right'){
+   const t=u0;u0=u1;u1=t}
+  return[u0,v0,u1,v1]})}
+let skinMeshSeq=0;
+function buildSkinCharacter(scene,skinCanvas,slim){
+ const legacy=skinCanvas.height===32,texH=legacy?32:64,R=skinRegions(legacy);
+ const tex=new BABYLON.Texture(skinCanvas.toDataURL(),scene,false,true,
+  BABYLON.Texture.NEAREST_SAMPLINGMODE);
+ tex.wrapU=tex.wrapV=BABYLON.Texture.CLAMP_ADDRESSMODE;tex.hasAlpha=true;
+ const mkMat=overlay=>{const m=new BABYLON.StandardMaterial('skinMat'+(skinMeshSeq++),scene);
+  m.diffuseTexture=tex;m.disableLighting=true;m.specularColor=new BABYLON.Color3(0,0,0);
+  m.ambientColor=new BABYLON.Color3(1,1,1);m.emissiveColor=new BABYLON.Color3(0,0,0);
+  if(overlay){m.useAlphaFromDiffuseTexture=true;m.alphaCutOff=.35;
+   m.transparencyMode=BABYLON.Material.MATERIAL_ALPHATESTANDBLEND}
+  return m};
+ const baseMat=mkMat(false),ovMat=mkMat(true);
+ const root=new BABYLON.TransformNode('skinChar'+(skinMeshSeq++),scene);
+ const part=(w,h,d,region,ovRegion,mirror)=>{
+  const pivot=new BABYLON.TransformNode('skinPart'+(skinMeshSeq++),scene);
+  const faceUV=skinFaceUV(region,w,h,d,texH,mirror).map(v=>new BABYLON.Vector4(v[0],v[1],v[2],v[3]));
+  const mesh=BABYLON.MeshBuilder.CreateBox('skinBox'+(skinMeshSeq++),
+   {width:w*SKIN_PX,height:h*SKIN_PX,depth:d*SKIN_PX,faceUV,wrap:true},scene);
+  mesh.material=baseMat;mesh.parent=pivot;
+  if(ovRegion){const ow=w+.5,oh=h+.5,od=d+.5;
+   const ovUV=skinFaceUV(ovRegion,w,h,d,texH,mirror).map(v=>new BABYLON.Vector4(v[0],v[1],v[2],v[3]));
+   const ov=BABYLON.MeshBuilder.CreateBox('skinOv'+(skinMeshSeq++),
+    {width:ow*SKIN_PX,height:oh*SKIN_PX,depth:od*SKIN_PX,faceUV:ovUV,wrap:true},scene);
+   ov.material=ovMat;ov.parent=pivot}
+  pivot.userData={mesh};root.addChild(pivot);return pivot};
+ const armW=slim?3:4;
+ const head=part(8,8,8,R.head,R.headOv,false);
+ head.position.y=24*SKIN_PX;head.getChildren().forEach(m=>m.position.y=4*SKIN_PX);
+ const torso=part(8,12,4,R.torso,R.torsoOv,false);
+ torso.position.y=18*SKIN_PX;
+ const armR=part(armW,12,4,R.armR,R.armROv,false);
+ armR.position.set(-(4+armW/2)*SKIN_PX,22*SKIN_PX,0);
+ armR.getChildren().forEach(m=>m.position.y=-4*SKIN_PX);
+ const armL=part(armW,12,4,R.armL||R.armR,R.armLOv,!R.armL);
+ armL.position.set((4+armW/2)*SKIN_PX,22*SKIN_PX,0);
+ armL.getChildren().forEach(m=>m.position.y=-4*SKIN_PX);
+ const legR=part(4,12,4,R.legR,R.legROv,false);
+ legR.position.set(-2*SKIN_PX,12*SKIN_PX,0);
+ legR.getChildren().forEach(m=>m.position.y=-6*SKIN_PX);
+ const legL=part(4,12,4,R.legL||R.legR,R.legLOv,!R.legL);
+ legL.position.set(2*SKIN_PX,12*SKIN_PX,0);
+ legL.getChildren().forEach(m=>m.position.y=-6*SKIN_PX);
+ return{root,head,torso,body:torso,armL,armR,legL,legR,legacy,
+  dispose(){root.dispose(false,true);tex.dispose();baseMat.dispose();ovMat.dispose()}}}
+/* built-in outfits painted as proper 64x64 skin-format textures */
+function generateSkinCanvas(o){
+ const cv=document.createElement('canvas');cv.width=cv.height=64;
+ const g=cv.getContext('2d'),R=skinRegions(false),tone=S.skin||o.skin;
+ const paint=(region,w,h,d,fn)=>{const rects=skinFaceRects(region,w,h,d);
+  for(const face in rects){const r=rects[face];
+   const fill=(x,y,fw,fh,c)=>{g.fillStyle=c;g.fillRect(r[0]+x,r[1]+y,fw,fh)};
+   fn(face,r,fill);
+   if(face==='left'||face==='right')fill(0,0,r[2],r[3],'rgba(0,0,0,.10)');
+   if(face==='back')fill(0,0,r[2],r[3],'rgba(0,0,0,.16)');
+   if(face==='bottom')fill(0,0,r[2],r[3],'rgba(0,0,0,.28)')}};
+ const shade=(region,w,h,d,rows,c)=>paint(region,w,h,d,(f,r,fill)=>{
+  if(f!=='top'&&f!=='bottom')fill(0,0,r[2],rows,c)});
+ /* head base + face */
+ paint(R.head,8,8,8,(f,r,fill)=>{fill(0,0,8,8,tone);
+  if(f==='top')fill(0,0,8,8,o.hair);
+  if(f==='back')fill(0,0,8,6,o.hair);
+  if(f==='left'||f==='right'){fill(0,0,8,4,o.hair);fill(f==='left'?6:0,4,2,3,o.hair)}
+  if(f==='front'){fill(0,0,8,2,o.hair);fill(1,3,2,1,o.hair);fill(5,3,2,1,o.hair);
+   fill(1,4,2,1,'#ffffff');fill(5,4,2,1,'#ffffff');
+   fill(2,4,1,1,'#2b4a8f');fill(5,4,1,1,'#2b4a8f');
+   fill(3,5,2,1,'rgba(0,0,0,.18)');fill(3,6,2,1,'#8a4a3a')}});
+ /* hat overlay */
+ paint(R.headOv,8,8,8,(f,r,fill)=>{if(f==='top')fill(0,0,8,8,o.hair);
+  else if(f==='back')fill(0,0,8,5,o.hair);
+  else if(f==='left'||f==='right')fill(0,0,8,4,o.hair);
+  else if(f==='front')fill(0,0,8,1,o.hair)});
+ /* torso + jacket overlay */
+ paint(R.torso,8,12,4,(f,r,fill)=>{fill(0,0,r[2],r[3],o.shirt);
+  if(f==='front'){fill(3,0,2,12,o.accent);fill(0,0,8,1,'rgba(0,0,0,.25)')}
+  if(f==='back')fill(0,10,8,2,o.accent)});
+ paint(R.torsoOv,8,12,4,(f,r,fill)=>{if(f==='front'){fill(0,0,1,12,o.accent);fill(7,0,1,12,o.accent)}
+  if(f!=='top'&&f!=='bottom')fill(0,11,r[2],1,o.accent)});
+ /* arms + sleeves (both arms, classic width; slim reads first 3px of front/back) */
+ const armPaint=(region,ov)=>{paint(region,4,12,4,(f,r,fill)=>{fill(0,0,r[2],r[3],tone);
+   if(f!=='bottom')fill(0,0,r[2],4,o.shirt)});
+  paint(ov,4,12,4,(f,r,fill)=>{if(f!=='bottom'){fill(0,0,r[2],4,o.shirt);
+   fill(0,3,r[2],1,o.accent)}})};
+ armPaint(R.armR,R.armROv);armPaint(R.armL,R.armLOv);
+ /* legs + pants overlay */
+ const legPaint=(region,ov)=>{paint(region,4,12,4,(f,r,fill)=>{fill(0,0,r[2],r[3],o.pants);
+   if(f!=='top')fill(0,10,r[2],2,o.shoes)});
+  paint(ov,4,12,4,(f,r,fill)=>{if(f!=='top'&&f!=='bottom')fill(0,8,r[2],2,o.pants)})};
+ legPaint(R.legR,R.legROv);legPaint(R.legL,R.legLOv);
+ return cv}
+let currentSkinCanvas=null,rockyChar=null;
+const rocky=new RC.Group();let rockyParts={};
+function buildRocky(){
+ if(rockyChar){rockyChar.dispose();rockyChar=null}
+ const canvas=currentSkinCanvas||generateSkinCanvas(outfit());
+ if(!currentSkinCanvas)currentSkinCanvas=canvas;
+ rockyChar=buildSkinCharacter(BScene,canvas,S.armModel==='slim');
+ rockyChar.root.parent=rocky._n;
+ rockyParts={head:rockyChar.head,body:rockyChar.torso,armL:rockyChar.armL,
+  armR:rockyChar.armR,legL:rockyChar.legL,legR:rockyChar.legR};
+ rocky.visible=false;/* characterTick restores visibility */
+ if(!rocky._added){scene.add(rocky);rocky._added=true}}
+/* JPEG skins have no alpha: overlay layers come out solid black and would cover
+   the face. If the file has zero transparent pixels, pure-black overlay pixels
+   are treated as transparent for rendering. The stored file is never changed. */
+function fixNoAlphaOverlay(g,legacy){
+ const img=g.getImageData(0,0,64,legacy?32:64),d=img.data;
+ let hasAlpha=false;
+ for(let i=3;i<d.length;i+=4)if(d[i]<250){hasAlpha=true;break}
+ if(hasAlpha)return false;
+ const R=skinRegions(legacy);
+ const ovs=[[R.headOv,8,8,8],[R.torsoOv,8,12,4],[R.armROv,4,12,4],
+  [R.armLOv,4,12,4],[R.legROv,4,12,4],[R.legLOv,4,12,4]].filter(o=>o[0]);
+ for(const[region,w,h,dep]of ovs){const rects=skinFaceRects(region,w,h,dep);
+  for(const f in rects){const[x,y,fw,fh]=rects[f];
+   for(let py=y;py<y+fh;py++)for(let px=x;px<x+fw;px++){
+    const i=(py*64+px)*4;
+    if(d[i]<16&&d[i+1]<16&&d[i+2]<16)d[i+3]=0}}}
+ g.putImageData(img,0,0);return true}
+function loadSkinImage(src){return new Promise((res,rej)=>{const img=new Image();
+ img.onload=()=>res(img);img.onerror=rej;img.src=src})}
+async function applySkinDataURL(dataURL,name,silent){
+ const img=await loadSkinImage(dataURL);
+ if(!((img.naturalWidth===64&&img.naturalHeight===64)||
+      (img.naturalWidth===64&&img.naturalHeight===32)))
+  throw new Error('Skin must be 64x64 or 64x32. This file is '+
+   img.naturalWidth+'x'+img.naturalHeight+'.');
+ const cv=document.createElement('canvas');
+ cv.width=64;cv.height=img.naturalHeight;
+ const cg=cv.getContext('2d');cg.drawImage(img,0,0);
+ fixNoAlphaOverlay(cg,img.naturalHeight===32);
+ currentSkinCanvas=cv;S.skinData=dataURL;S.skinName=name||'Custom Skin';saveS();
+ buildRocky();drawAvatar();syncSkinToFriend();
+ if(!silent)toast('Skin applied: '+S.skinName+
+  (img.naturalHeight===32?' (legacy 64x32)':' (64x64)'));
+ return{width:64,height:img.naturalHeight,legacy:img.naturalHeight===32}}
+function setOutfit(id){S.outfit=id;const o=outfit();S.shirt=o.shirt;S.skin=o.skin;
+ S.skinData=null;S.skinName='';currentSkinCanvas=null;saveS();
+ buildRocky();drawAvatar();syncSkinToFriend()}
+function setArmModel(m){S.armModel=m==='slim'?'slim':'classic';saveS();buildRocky();syncSkinToFriend()}
+function skinSyncData(){return{t:'skin',name:S.name,outfit:S.outfit,armModel:S.armModel,
+ skinData:S.skinData,skinName:S.skinName}}
+function syncSkinToFriend(){if(window.RockyFriends&&RockyFriends.conn&&RockyFriends.conn.open)
+ RockyFriends.send(skinSyncData())}
 buildRocky();
-let thirdPerson=false,emoteName='',emoteT=0;
-function setThirdPerson(on){thirdPerson=on;rocky.visible=on&&inGame;hand.visible=!on;
+if(S.skinData)applySkinDataURL(S.skinData,S.skinName,true).catch(()=>{S.skinData=null;saveS()});
+/* avatar from actual skin head front + hat overlay */
+drawAvatar=function(){const c=$('avatar'),g=c.getContext('2d');
+ const cv=(S.skinData&&currentSkinCanvas)?currentSkinCanvas:generateSkinCanvas(outfit());
+ g.imageSmoothingEnabled=false;g.clearRect(0,0,44,44);
+ g.drawImage(cv,8,8,8,8,0,0,44,44);
+ g.drawImage(cv,40,8,8,8,0,0,44,44);
+ const pn=$('profileName');if(pn)pn.textContent=S.name;
+ if(typeof armMesh!=='undefined')armMesh.material.color.set(S.skin)};
+window.RockySkin={applySkinDataURL,setOutfit,setArmModel,buildSkinCharacter,
+ generateSkinCanvas,skinRegions,skinFaceRects,skinFaceUV,
+ parts:()=>rockyParts,root:()=>rocky,canvas:()=>currentSkinCanvas,
+ state:()=>({outfit:S.outfit,armModel:S.armModel,skinName:S.skinName,
+  hasCustom:!!S.skinData,legacy:currentSkinCanvas?currentSkinCanvas.height===32:null})};
+let thirdPerson=false,emoteName='',emoteT=0,camMode=0;/* 0 first,1 back,2 front */
+function setThirdPerson(on){thirdPerson=on;camMode=on?1:0;rocky.visible=on&&inGame;hand.visible=!on;
  toast(on?'Third person view':'First person view')}
-window.addEventListener('keydown',e=>{if(e.code==='F5'){e.preventDefault();if(inGame)setThirdPerson(!thirdPerson)}});
+function setFrontView(on){thirdPerson=true;camMode=on?2:1;rocky.visible=inGame;hand.visible=false;
+ toast(on?'Front view':'Third person view')}
+if(window.RockySkin)RockySkin.setFrontView=setFrontView;
+window.addEventListener('keydown',e=>{if(e.code==='F5'){e.preventDefault();if(!inGame)return;
+ camMode=(camMode+1)%3;thirdPerson=camMode>0;rocky.visible=thirdPerson;hand.visible=!thirdPerson;
+ toast(camMode===0?'First person view':camMode===1?'Third person view':'Front view')}});
 const EMOTES=['Wave','Dance','Sit','Clap','Point','Sleep','Mine','Build'];
 function playEmote(name){emoteName=name;emoteT=2.6;if(!thirdPerson)setThirdPerson(true);
  toast(S.name+(name==='Wave'?' says Hi!':' used emote: '+name));
@@ -3398,7 +3578,7 @@ function characterTick(dt){if(!inGame)return;
  lastPlayerPos={x:player.pos.x,z:player.pos.z};
  if(moving>.001)walkPhase+=dt*9;
  rocky.position.set(player.pos.x,player.pos.y,player.pos.z);
- rocky.rotation.y=player.yaw+Math.PI;
+ rocky.rotation.y=player.yaw;
  rocky.visible=thirdPerson;
  const sw=Math.sin(walkPhase)*clamp(moving*40,0,1)*.7;
  rockyParts.legL.rotation.x=sw;rockyParts.legR.rotation.x=-sw;
@@ -3417,22 +3597,75 @@ function characterTick(dt){if(!inGame)return;
   else if(emoteName==='Mine'){rockyParts.armR.rotation.x=-1.8+Math.sin(t*9)*.8}
   else if(emoteName==='Build'){rockyParts.armR.rotation.x=-1.1+Math.sin(t*7)*.45}
   if(emoteT<=0){rocky.rotation.x=0;rockyParts.armL.rotation.z=0;rockyParts.armR.rotation.z=0}}
- if(thirdPerson){const back=4.2,dirx=Math.sin(player.yaw)*Math.cos(player.pitch),dirz=Math.cos(player.yaw)*Math.cos(player.pitch);
-  camera.position.set(player.pos.x+dirx*back,player.pos.y+1.9-Math.sin(player.pitch)*back*.6,player.pos.z+dirz*back);
+ if(thirdPerson){const back=camMode===2?2.5:4.2,sgn=camMode===2?-1:1,
+   dirx=Math.sin(player.yaw)*Math.cos(player.pitch)*sgn,dirz=Math.cos(player.yaw)*Math.cos(player.pitch)*sgn;
+  camera.position.set(player.pos.x+dirx*back,player.pos.y+1.9-Math.sin(player.pitch)*back*.6*sgn,player.pos.z+dirz*back);
   camera.lookAt(player.pos.x,player.pos.y+1.4,player.pos.z)}}
-/* dressing room skins */
-const _showSkinOld=showSkinGallery;
-showSkinGallery=function(){showModal('<h3>Dressing Room</h3><p style="text-align:center">Rocky outfits — all free.</p>'+
- '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">'+SKINS.map(o=>
-  '<button class="mcbtn small" data-outfit="'+o.id+'" style="border-color:'+(S.outfit===o.id?'#7dff6a':'#000')+'">'+
+/* dressing room: outfits, import any 64x64/64x32 skin, classic/slim, preview */
+let skinPreviewCleanup=null;
+function startSkinPreview(cv){
+ if(skinPreviewCleanup)skinPreviewCleanup();
+ try{
+  const engine=new BABYLON.Engine(cv,true,{preserveDrawingBuffer:true});
+  const sc=new BABYLON.Scene(engine);sc.useRightHandedSystem=true;
+  sc.clearColor=new BABYLON.Color4(.13,.17,.23,1);sc.ambientColor=new BABYLON.Color3(1,1,1);
+  const cam=new BABYLON.FreeCamera('previewCam',new BABYLON.Vector3(0,1.02,-3.4),sc);
+  cam.setTarget(new BABYLON.Vector3(0,.92,0));sc.activeCamera=cam;
+  new BABYLON.HemisphericLight('previewLight',new BABYLON.Vector3(0,1,0),sc).intensity=1.1;
+  const canvas=currentSkinCanvas||generateSkinCanvas(outfit());
+  const ch=buildSkinCharacter(sc,canvas,S.armModel==='slim');
+  ch.armR.rotation.z=-.12;ch.armL.rotation.z=.12;
+  let alive=true;const t0=performance.now();
+  const iv=setInterval(()=>{if(!alive||!cv.isConnected){cleanup();return}
+   ch.root.rotation.y=(performance.now()-t0)/900;
+   ch.armR.rotation.x=Math.sin((performance.now()-t0)/500)*.18;
+   ch.armL.rotation.x=-ch.armR.rotation.x;
+   sc.render()},50);
+  function cleanup(){if(!alive)return;alive=false;clearInterval(iv);
+   ch.dispose();sc.dispose();engine.dispose();
+   if(skinPreviewCleanup===cleanup)skinPreviewCleanup=null}
+  skinPreviewCleanup=cleanup;
+ }catch(e){/* preview is optional, dressing room still works */}}
+showSkinGallery=function(){
+ showModal('<h3>Dressing Room</h3>'+
+ '<div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:flex-start">'+
+ '<div style="text-align:center"><canvas id="skinPreview" width="140" height="195" '+
+ 'style="background:#212b3a;border:3px solid #000"></canvas>'+
+ '<div style="margin-top:6px"><b>'+(S.skinData?S.skinName:outfit().name)+'</b><br><small>'+
+ (S.skinData?(currentSkinCanvas&&currentSkinCanvas.height===32?'Legacy 64x32 skin':'64x64 skin'):
+ 'Built-in outfit')+' · '+(S.armModel==='slim'?'Slim arms':'Classic arms')+'</small></div></div>'+
+ '<div style="flex:1;min-width:240px">'+
+ '<p style="margin-top:0">Import any standard skin file (64x64 or legacy 64x32). '+
+ 'It is worn exactly as-is — never resized or repainted.</p>'+
+ '<button class="mcbtn green" id="importSkin">Import Skin</button>'+
+ '<input type="file" id="skinFile" accept="image/png,image/jpeg,.png,.jpg,.jpeg" style="display:none">'+
+ (S.skinData?'<button class="mcbtn" id="removeSkin">Remove Custom Skin</button>':'')+
+ '<div class="row"><label>Arm model</label><span>'+
+ '<button class="mcbtn small" data-arm="classic" style="border-color:'+(S.armModel!=='slim'?'#7dff6a':'#000')+'">Classic</button> '+
+ '<button class="mcbtn small" data-arm="slim" style="border-color:'+(S.armModel==='slim'?'#7dff6a':'#000')+'">Slim</button></span></div>'+
+ '<div style="display:flex;flex-wrap:wrap;gap:8px">'+SKINS.map(o=>
+  '<button class="mcbtn small" data-outfit="'+o.id+'" style="border-color:'+(!S.skinData&&S.outfit===o.id?'#7dff6a':'#000')+'">'+
   '<span style="display:inline-block;width:16px;height:16px;background:'+o.shirt+';border:2px solid '+o.accent+';vertical-align:-3px"></span> '+o.name+'</button>').join('')+
  '</div><div class="row"><label>Skin tone</label><span>'+['#c98a5a','#8a5a3a','#e8b88a','#6b4226','#f0c8a0'].map(c=>
   '<span class="swatch '+(S.skin===c?'sel':'')+'" data-gskin="'+c+'" style="background:'+c+'"></span>').join('')+'</span></div>'+
- '<button class="mcbtn" onclick="closeModal()">Close</button>');
- document.querySelectorAll('[data-outfit]').forEach(b=>b.onclick=()=>{S.outfit=b.dataset.outfit;
-  const o=outfit();S.shirt=o.shirt;saveS();buildRocky();drawAvatar();showSkinGallery();
-  toast('Outfit: '+o.name)});
- document.querySelectorAll('[data-gskin]').forEach(s2=>s2.onclick=()=>{S.skin=s2.dataset.gskin;saveS();buildRocky();drawAvatar();showSkinGallery()})};
+ '</div></div><button class="mcbtn" id="dressClose">Close</button>');
+ startSkinPreview($('skinPreview'));
+ $('dressClose').onclick=()=>{if(skinPreviewCleanup)skinPreviewCleanup();closeModal()};
+ $('importSkin').onclick=()=>$('skinFile').click();
+ $('skinFile').onchange=async()=>{const file=$('skinFile').files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=async()=>{try{await applySkinDataURL(reader.result,file.name);
+    showSkinGallery()}catch(e){toast(e.message)}};
+  reader.readAsDataURL(file)};
+ const rm=$('removeSkin');if(rm)rm.onclick=()=>{setOutfit(S.outfit);showSkinGallery();
+  toast('Custom skin removed')};
+ document.querySelectorAll('[data-arm]').forEach(b=>b.onclick=()=>{
+  setArmModel(b.dataset.arm);showSkinGallery()});
+ document.querySelectorAll('[data-outfit]').forEach(b=>b.onclick=()=>{
+  setOutfit(b.dataset.outfit);showSkinGallery();toast('Outfit: '+outfit().name)});
+ document.querySelectorAll('[data-gskin]').forEach(s2=>s2.onclick=()=>{
+  S.skin=s2.dataset.gskin;if(!S.skinData)currentSkinCanvas=null;saveS();
+  buildRocky();drawAvatar();showSkinGallery()})};
 $('btnSkins').onclick=()=>{sClick();showSkinGallery()};
 $('dressing').onclick=()=>{sClick();showSkinGallery()};
 
@@ -3517,12 +3750,20 @@ function googleSignIn(){if(S.googleProfile){showModal('<h3>Google Account</h3><p
 /* Friends multiplayer via PeerJS WebRTC room codes */
 const RockyFriends={peer:null,conn:null,code:'',remote:null,remoteModel:null,
  send(o){try{if(this.conn&&this.conn.open)this.conn.send(o)}catch(e){}},
- makeRemote(name,skin){this.remote={name:name||'Friend',pos:{x:player.pos.x+2,y:player.pos.y,z:player.pos.z},yaw:0};
-  if(!this.remoteModel){this.remoteModel=new RC.Group();
-   const body=new RC.Mesh(new RC.BoxGeometry(.62,.78,.34),new RC.MeshBasicMaterial({color:0xe87a2a}));
-   body.position.y=1.28;this.remoteModel.add(body);
-   const head=new RC.Mesh(new RC.BoxGeometry(.52,.52,.52),new RC.MeshBasicMaterial({color:0xc98a5a}));
-   head.position.y=1.95;this.remoteModel.add(head);scene.add(this.remoteModel)}
+ async makeRemote(name,data){data=data||{};
+  this.remote={name:name||'Friend',pos:this.remote?this.remote.pos:{x:player.pos.x+2,y:player.pos.y,z:player.pos.z},yaw:0};
+  if(!this.remoteModel){this.remoteModel=new RC.Group();scene.add(this.remoteModel)}
+  let canvas=null;
+  if(data.skinData){try{const img=await loadSkinImage(data.skinData);
+   if(img.naturalWidth===64&&(img.naturalHeight===64||img.naturalHeight===32)){
+    canvas=document.createElement('canvas');canvas.width=64;canvas.height=img.naturalHeight;
+    const cg2=canvas.getContext('2d');cg2.drawImage(img,0,0);
+    fixNoAlphaOverlay(cg2,img.naturalHeight===32)}}catch(e){}}
+  if(!canvas){const o=SKINS.find(x=>x.id===data.outfit)||SKINS[0];
+   const keepTone=S.skin;S.skin=o.skin;canvas=generateSkinCanvas(o);S.skin=keepTone}
+  if(this.remoteChar)this.remoteChar.dispose();
+  this.remoteChar=buildSkinCharacter(BScene,canvas,data.armModel==='slim');
+  this.remoteChar.root.parent=this.remoteModel._n;
   this.remoteModel.visible=true},
  host(){this.open(null)},join(code){this.open(code)},
  open(joinCode){const start=()=>{try{
@@ -3539,17 +3780,23 @@ const RockyFriends={peer:null,conn:null,code:'',remote:null,remoteModel:null,
    sc.onload=start;sc.onerror=()=>toast('Could not load PeerJS. Check internet.');
    document.head.appendChild(sc)}},
  wire(){const c=this.conn;
-  c.on('open',()=>{this.send({t:'hello',name:S.name,outfit:S.outfit,
-    seed:currentWorld?currentWorld.seed:null});
+  c.on('open',()=>{this.send(Object.assign(skinSyncData(),{t:'hello',
+    seed:currentWorld?currentWorld.seed:null}));
    toast('Connected with friend')});
   c.on('data',d=>{if(!d)return;
-   if(d.t==='hello'){this.makeRemote(d.name);toast(d.name+' joined');
+   if(d.t==='hello'){this.makeRemote(d.name,d);toast(d.name+' joined');
     if(d.seed&&currentWorld&&d.seed!==currentWorld.seed)toast('Note: host world seed is '+d.seed)}
    else if(d.t==='pos'&&this.remote){this.remote.pos=d.pos;this.remote.yaw=d.yaw;
     if(this.remoteModel){this.remoteModel.position.set(d.pos.x,d.pos.y,d.pos.z);
-     this.remoteModel.rotation.y=d.yaw+Math.PI}}
+     this.remoteModel.rotation.y=d.yaw}}
    else if(d.t==='chat')toast((this.remote?this.remote.name:'Friend')+': '+d.msg);
-   else if(d.t==='emote')toast((this.remote?this.remote.name:'Friend')+' used emote: '+d.name);
+   else if(d.t==='skin'){this.makeRemote(d.name,d);
+    toast((d.name||'Friend')+' changed skin')}
+   else if(d.t==='emote'){toast((this.remote?this.remote.name:'Friend')+' used emote: '+d.name);
+    if(this.remoteChar){const arm=this.remoteChar.armR;
+     if(d.name==='Wave'){arm.rotation.z=-2.6;setTimeout(()=>arm.rotation.z=0,2200)}
+     else if(d.name==='Dance'){this.remoteChar.armL.rotation.z=2.4;arm.rotation.z=-2.4;
+      setTimeout(()=>{this.remoteChar.armL.rotation.z=0;arm.rotation.z=0},2200)}}}
    else if(d.t==='edit'&&world){world.set(d.x,d.y,d.z,d.id)}});
   c.on('close',()=>{toast('Friend disconnected');if(this.remoteModel)this.remoteModel.visible=false})},
  tick(){if(this.conn&&this.conn.open&&inGame)
