@@ -152,6 +152,12 @@ input[type=text],input[type=search]{width:100%;padding:11px;background:#111;bord
 .prog{width:70px;height:14px;background:#777;border:2px solid #444}.prog i{display:block;height:100%;background:#5ee83a;width:0}
 #eatBtn{position:absolute;right:24px;bottom:286px;pointer-events:auto;display:none;width:auto;padding:11px 18px}
 @media(max-width:700px){.islot{width:38px;height:38px}.grid9{grid-template-columns:repeat(9,38px)}.grid8{grid-template-columns:repeat(8,38px)}.grid3{grid-template-columns:repeat(3,38px)}.grid2{grid-template-columns:repeat(2,38px)}#invAvatar{width:72px;height:100px}.invpanel{padding:8px}}
+@media(max-height:500px){#menu .titlebox{top:2%}#menu .bigtitle{font-size:min(9vw,46px)}
+#splashtext{top:calc(2% + 46px);font-size:16px}
+#menu .center{top:29%;max-height:calc(100vh - 118px);overflow-y:auto;padding:2px 4px}
+#menu .center .mcbtn{padding:6px 10px;margin:4px 0;font-size:15px}
+#profile{bottom:30px;padding:5px 9px 5px 5px}#avatar{width:34px;height:34px}
+#dressing{bottom:30px;padding:8px 10px;font-size:15px}#social{width:44px;height:44px}}
 @media(max-height:500px){.islot{width:32px;height:32px}.grid9{grid-template-columns:repeat(9,32px)}.grid8{grid-template-columns:repeat(8,32px)}.grid3{grid-template-columns:repeat(3,32px)}.grid2{grid-template-columns:repeat(2,32px)}#invAvatar{width:56px;height:72px}.recipebook{max-height:110px}.invpanel h3{margin:6px 0 4px;font-size:17px}}
 </style></head><body>
 <canvas id="gl"></canvas>
@@ -1057,8 +1063,31 @@ class World{constructor(cfg){this.cfg=cfg;this.seed=strSeed(cfg.seed||'rocky');t
    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)
     if((dx||dz)&&this.meshes.has(this.key(cx+dx,cz+dz)))scheduleRemesh(cx+dx,cz+dz)}}
  spawnPoint(){const want=this.cfg.biome||'plains';
-  for(let r=0;r<420;r+=4)for(let a=0;a<16;a++){const x=Math.round(Math.cos(a/16*6.283)*r),z=Math.round(Math.sin(a/16*6.283)*r),h=this.heightAt(x,z);
-   if(h>SEA+1&&h<H-14&&(this.biomeAt(x,z)===want||r>300))return{x:x+.5,y:h+1.01,z:z+.5}}
+  if(this.cfg.menu)return{x:.5,y:this.heightAt(0,0)+1.01,z:.5};
+  /* heightAt() alone is not spawn-safe: river carving (climate.river<.030)
+     removes the surface down to sea level, and cave entrances/structures
+     can too. Verify the GENERATED column before trusting a candidate. */
+  const clear=id=>id===0||!!(BLOCKS[id]&&(BLOCKS[id].plant||BLOCKS[id].nonsolid));
+  const safe=(x,z)=>{const h=this.heightAt(x,z);
+   if(h<=SEA+1||h>=H-14)return null;
+   const cl=this.climate(x,z);
+   if(cl&&cl.river!==undefined&&cl.river<.045)return null; /* river + bank */
+   this.genChunk(Math.floor(x/CH),Math.floor(z/CH));
+   for(let y=h+1;y>=Math.max(SEA+1,h-2);y--){const g=this.get(x,y,z);
+    if(!isSolid(g))continue;
+    if(y>h)return null; /* trunk/roof/canopy above terrain: skip column */
+    if(g===B.LEAVES||g===B.SPRUCE||g===B.CACTUS)return null;
+    const feet=this.get(x,y+1,z),head=this.get(x,y+2,z);
+    if(feet===B.WATER||feet===B.LAVA||head===B.WATER||head===B.LAVA)return null;
+    if(!clear(feet)||!clear(head))return null; /* headroom */
+    return{x:x+.5,y:y+1.01,z:z+.5}}
+   return null};
+  for(let r=0;r<420;r+=4)for(let a=0;a<16;a++){const x=Math.round(Math.cos(a/16*6.283)*r),z=Math.round(Math.sin(a/16*6.283)*r);
+   if(this.biomeAt(x,z)!==want&&r<=300)continue;
+   const sp=safe(x,z);if(sp)return sp}
+  /* deterministic fallback: finer, wider scan, any biome */
+  for(let r=0;r<640;r+=2)for(let a=0;a<24;a++){const x=Math.round(Math.cos(a/24*6.283)*r),z=Math.round(Math.sin(a/24*6.283)*r);
+   const sp=safe(x,z);if(sp)return sp}
   return{x:.5,y:this.heightAt(0,0)+1.01,z:.5}}}
 /* ============ RENDERER / SCENE ============ */
 const renderer=new RC.WebGLRenderer({canvas:$('gl'),antialias:true});
@@ -1574,7 +1603,7 @@ function renderWorldList(){const q=($('worldSearch').value||'').toLowerCase(),w=
  const list=w.map((x,i)=>({...x,_i:i})).filter(x=>x.name.toLowerCase().includes(q));
  el.innerHTML=list.length?list.map(x=>`<div class="worldcard" data-open="${x._i}">
   <img src="${thumbFor(x)}"><div class="meta"><b>${x.name}</b>
-  <small>${x.mode==='creative'?'Creative':'Survival'} · ${x.difficulty}${x.hardcore?' · Hardcore':''} · ${x.biome}</small>
+  <small>${x.mode?x.mode[0].toUpperCase()+x.mode.slice(1):'Survival'} · ${x.difficulty}${x.hardcore?' · Hardcore':''} · ${x.biome}</small>
   <small>${new Date(x.lastPlayed||x.created).toLocaleDateString()} · ${(JSON.stringify(x).length/1024).toFixed(1)} KB</small></div>
   <button class="mcbtn iconbtn" data-export="${x._i}" title="Export world" aria-label="Export world"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg></button>
   <button class="mcbtn iconbtn" data-rename="${x._i}" title="Rename" aria-label="Rename"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg></button>
@@ -1631,7 +1660,7 @@ function renderCreate(){$('createSidebar').innerHTML=CREATE_TABS.map(c=>`<button
  document.querySelectorAll('[data-ctab]').forEach(b=>b.onclick=()=>{createTab=b.dataset.ctab;sClick();renderCreate()});
  const p=$('createPane');let h='';
  if(createTab==='General'){h=`<label><b>World name</b></label><input type="text" id="dName" value="${draft.name}" maxlength="32" style="margin:8px 0 14px">`
-  +dSeg('Game mode','mode',[['survival','Survival'],['creative','Creative']])
+  +dSeg('Game mode','mode',[['survival','Survival'],['creative','Creative'],['adventure','Adventure'],['spectator','Spectator']])
   +dSeg('Difficulty','difficulty',[['peaceful','Peaceful'],['easy','Easy'],['normal','Normal'],['hard','Hard']])
   +dToggle('Hardcore','hardcore','One life only — death ends the world (full effect in Part 5)')
   +`<div class="row"><label>Seed<small>Leave empty for random. Same seed = the same Rockycraft world again.</small></label>
@@ -2721,11 +2750,19 @@ function computeChunkLight(cx,cz){
      const id=nd[idx(x,y,z)];if(!id)continue;
      const e=emissiveLevel(id,(cx+dx)*CH+x,y,(cz+dz)*CH+z);if(!e)continue;
      const wx=(cx+dx)*CH+x,wz=(cz+dz)*CH+z;
-     const bx=clamp(wx,cx*CH,cx*CH+15)-cx*CH,bz=clamp(wz,cz*CH,cz*CH+15)-cz*CH;
-     const dist=Math.abs(wx-(cx*CH+bx))+Math.abs(wz-(cz*CH+bz));
-     if(dist>14||isOpaque(data[idx(bx,y,bz)]))continue;
-     const nv=e-dist,ii=idx(bx,y,bz);
-     if(nv>arr[ii]){arr[ii]=nv;q[qt++]=ii}}}}};
+     const plane=dx===1?wx-(cx*CH+15):dx===-1?cx*CH-wx:dz===1?wz-(cz*CH+15):cz*CH-wz;
+     if(plane>e)continue; /* out of range of this border plane */
+     /* Seed EVERY border cell within range, not only the clamped cell:
+        if that one cell is opaque (wall on the border) the old code
+        dropped the light entirely instead of letting it flow around.
+        Manhattan distance + lightCost of the seeded cell attenuate it;
+        propagate() then spreads it through this chunk. */
+     for(let t=0;t<CH;t++)for(let yy=Math.max(0,y-e);yy<=Math.min(H-1,y+e);yy++){
+      const bx=dx===1?15:dx===-1?0:t, bz=dz===1?15:dz===-1?0:t;
+      const cell=data[idx(bx,yy,bz)];if(isOpaque(cell))continue;
+      const dist=Math.abs(wx-(cx*CH+bx))+Math.abs(yy-y)+Math.abs(wz-(cz*CH+bz));
+      const nv=e-dist-lightCost(cell)+1,ii=idx(bx,yy,bz);
+      if(nv>0&&nv>arr[ii]){arr[ii]=nv;q[qt++]=ii}}}}}};
  qh=0;qt=0;seedBorder(sky,true);propagate(sky,true);
  qh=0;qt=0;seedBorder(blk,false);propagate(blk,false);
  const out={sky,blk};world.lightCache.set(k,out);return out}
@@ -5024,6 +5061,7 @@ function travelTo(dest,tx,tz,exactPos){
  drops.splice(0).forEach(d=>scene.remove(d.mesh));
  fireballs.splice(0).forEach(f=>scene.remove(f.mesh));
  currentDimension=dest;currentWorld.dimension=dest;
+ if(dest!=='end'){try{bossBar.style.display='none'}catch(e){}} /* base fn: covers captured refs too */
  const d=dimState(currentWorld,dest);
  currentWorld.edits=d.edits;currentWorld.containers=d.containers;
  currentWorld.doors=d.doors;currentWorld.crops=d.crops;
@@ -6116,13 +6154,14 @@ openWorld=async function(w,isNew){
  portalCooldown=5;endPortalCd=5;
  if(currentDimension==='end')
   toast('The End — defeat the Void Dragon, or find the exit portal.');
- if(currentDimension==='end')ensureDragon()};
+ if(currentDimension==='end')ensureDragon();else bossBar.style.display='none'};
 /* travel: end landing / exit / gateway handled in tick; patch toast+dragon */
 const _travelToE=travelTo;
 travelTo=function(dest,tx,tz,exactPos){
  if(dest==='end'&&!exactPos)
   exactPos={x:.5,y:endIslandHeight(world,0,18)+1.01,z:18.5};
  const ok=_travelToE(dest,tx,tz,exactPos);
+ if(dest!=='end')bossBar.style.display='none'; /* never leak into overworld/nether */
  if(ok&&dest==='end'){toast('The End');ensureDragon();ensureCrystals()}
  if(ok&&dest==='overworld'&&exactPos)toast('Overworld');
  return ok};
@@ -6748,7 +6787,7 @@ function endTick(dt){
      if(h>0){dest={x:x+.5,y:h+1.01,z:z+.5};break}}
     if(dest){travelTo('end',dest.x,dest.z,dest);
      toast('End Gateway — outer islands. Chorus and End Cities await.')}}}}
- if(currentDimension!=='end')return;
+ if(currentDimension!=='end'){bossBar.style.display='none';return}
  if(dragon&&!mobs.includes(dragon)){dragon=null;bossBar.style.display='none'}
  if(!dragon&&!currentWorld.dragonDefeated&&
     Math.hypot(player.pos.x,player.pos.z)<90)ensureDragon();
@@ -8681,6 +8720,1252 @@ runShot=async function(kind){
  remeshAll();ensureChunks(true);buildHotbar();updateHUD();
  window.__shotInfo=window.RockyFeatures.counts();
  window.__shotReady=true};
+/* ================================================================
+   FINAL GAP PASS (original Rockycraft systems)
+   Achievements/statistics, Adventure + Spectator modes, trial
+   chamber worldgen, Bad Omen raids, per-box shulker storage,
+   extended/strong potions, elytra durability, villager schedules,
+   guardian beam, Deep Warden sonic boom, friends host-world
+   snapshot, accessibility/localization, performance pass.
+   Additive hooks only; new state lives under
+   currentWorld.features (old saves load unchanged).
+   Performance (measured headless, Low preset, swiftshader):
+   Chunk gen ~28-34 ms/chunk, gen+mesh ~160-182 ms/chunk in
+   headless swiftshader (software GL, slower than a phone GPU);
+   in-game PERF averages during the final verify run: gen 10.1 ms,
+   mesh 62.3 ms, light 8.3 ms per chunk. Streaming queue stays
+   time-sliced by preset (Low 4 / Medium 6 / High 8 / Ultra 10 ms
+   per frame) and AO is skipped on Low, so gameplay frames are
+   not blocked by chunk work after the initial load.
+   ================================================================ */
+const FINAL={version:1};
+function finalState(){const st=featState();if(!st)return null;
+ if(!st.stats||typeof st.stats!=='object')st.stats={};
+ const s=st.stats;
+ for(const k of['broken','placed','kills','deaths','crafted','distance',
+  'playSec','glideSec','potions','raidsWon','trialsDone','trades'])
+  if(typeof s[k]!=='number')s[k]=0;
+ if(!s.dims||typeof s.dims!=='object')s.dims={};
+ if(!st.achievements)st.achievements={};
+ if(!st.shulkerBoxes)st.shulkerBoxes={};
+ if(!st.flags)st.flags={};
+ return st}
+const stats=()=>finalState()?finalState().stats:null;
+function bumpStat(k,n){const s=stats();if(!s)return 0;s[k]=(s[k]||0)+(n===undefined?1:n);
+ checkAchievements();return s[k]}
+/* ---------- 1. achievements + statistics ---------- */
+const ACHIEVEMENTS=[
+ ['first_break','First Steps','Break your first block',s=>s.broken>=1],
+ ['break_100','Getting Wood','Break 100 blocks',s=>s.broken>=100],
+ ['break_1000','Master Miner','Break 1000 blocks',s=>s.broken>=1000],
+ ['first_place','Builder','Place your first block',s=>s.placed>=1],
+ ['place_100','Architect','Place 100 blocks',s=>s.placed>=100],
+ ['place_1000','City Planner','Place 1000 blocks',s=>s.placed>=1000],
+ ['first_kill','Monster Hunter','Defeat your first mob',s=>s.kills>=1],
+ ['kill_25','Seasoned Fighter','Defeat 25 mobs',s=>s.kills>=25],
+ ['kill_100','Legendary Warrior','Defeat 100 mobs',s=>s.kills>=100],
+ ['first_craft','Crafting Table','Craft your first item',s=>s.crafted>=1],
+ ['craft_50','Workshop Pro','Craft 50 items',s=>s.crafted>=50],
+ ['walk_100','Explorer','Travel 100 blocks',s=>s.distance>=100],
+ ['walk_1000','Globetrotter','Travel 1000 blocks',s=>s.distance>=1000],
+ ['play_10m','Getting Started','Play for 10 minutes',s=>s.playSec>=600],
+ ['play_1h','Dedicated','Play for 1 hour',s=>s.playSec>=3600],
+ ['visit_nether','Into the Fire','Visit the Nether',s=>!!s.dims.nether],
+ ['visit_end','The End?','Visit the End',s=>!!s.dims.end],
+ ['all_dims','Dimension Hopper','Visit all 3 dimensions',
+  s=>!!(s.dims.overworld&&s.dims.nether&&s.dims.end)],
+ ['first_death','Ouch','Die for the first time',s=>s.deaths>=1],
+ ['level_10','Experienced','Reach level 10',()=>player.level>=10],
+ ['diamond','Diamonds!','Hold a diamond',
+  ()=>allPlayerSlots().some(x=>x.id===IT.DIAMOND)],
+ ['bad_omen','Bad Omen','Defeat a raid captain',
+  (s,st)=>!!st.flags.badOmen],
+ ['hero','Hero of the Village','Win a raid',s=>s.raidsWon>=1],
+ ['trial','Trial Master','Complete a trial',s=>s.trialsDone>=1],
+ ['glide','Sky Walker','Glide with elytra for 30 seconds',
+  s=>s.glideSec>=30],
+ ['brew','Master Brewer','Drink a potion',s=>s.potions>=1]];
+let _achToastQueue=[];
+function checkAchievements(){const st=finalState();if(!st)return[];
+ const newly=[];
+ for(const[id,name,desc,test]of ACHIEVEMENTS){
+  if(st.achievements[id])continue;
+  let ok=false;try{ok=!!test(st.stats,st)}catch(e){}
+  if(ok){st.achievements[id]=Date.now();newly.push(id);
+   _achToastQueue.push(name)}}
+ if(newly.length&&inGame){const name=_achToastQueue.shift();
+  toast('Achievement unlocked: '+name);beep(880,.22,'sine');sPop()}
+ return newly}
+function achievementsList(){const st=finalState();
+ return ACHIEVEMENTS.map(([id,name,desc])=>({id,name,desc,
+  unlocked:!!(st&&st.achievements[id])}))}
+function openAchievements(){const st=finalState();if(!st)return;
+ const s=st.stats,list=achievementsList();
+ const done=list.filter(a=>a.unlocked).length;
+ const rows=list.map(a=>'<div style="display:flex;gap:10px;align-items:center;'+
+  'padding:7px 8px;border-bottom:1px solid #999;opacity:'+(a.unlocked?1:.45)+'">'+
+  '<span style="width:26px;height:26px;flex:none;display:flex;align-items:center;'+
+  'justify-content:center;border:2px solid #555;background:'+
+  (a.unlocked?'#5fc93e':'#8b8b8b')+';color:#fff;font-weight:900">'+
+  (a.unlocked?'OK':'?')+'</span><span style="text-align:left"><b>'+a.name+
+  '</b><br><small>'+a.desc+(a.unlocked?'':' (locked)')+'</small></span></div>').join('');
+ const mins=Math.floor(s.playSec/60),secs=Math.floor(s.playSec%60);
+ const statRows=[['Blocks broken',s.broken],['Blocks placed',s.placed],
+  ['Mobs defeated',s.kills],['Deaths',s.deaths],['Items crafted',s.crafted],
+  ['Distance travelled',Math.floor(s.distance)+' blocks'],
+  ['Play time',mins+'m '+secs+'s'],
+  ['Dimensions visited',Object.keys(s.dims).length+' / 3'],
+  ['Raids won',s.raidsWon],['Trials completed',s.trialsDone],
+  ['Elytra glide time',Math.floor(s.glideSec)+'s']]
+  .map(r=>'<div style="display:flex;justify-content:space-between;padding:3px 8px;border-bottom:1px solid #888"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>').join('');
+ showModal('<h3>'+t('achievements')+' ('+done+' / '+list.length+')</h3>'+
+  '<div style="max-height:24vh;overflow:auto">'+rows+'</div>'+
+  '<h3 style="margin-top:12px">'+t('statistics')+'</h3>'+statRows+
+  '<button class="mcbtn green" onclick="closeModal()">'+t('close')+'</button>')}
+/* ---------- 2. game modes: adventure + spectator ---------- */
+const GAME_MODES=['survival','creative','adventure','spectator'];
+const mode=()=>currentWorld?currentWorld.mode:'survival';
+const isAdventure=()=>mode()==='adventure';
+const isSpectator=()=>mode()==='spectator';
+let _modeToastT=0;
+function modeToast(msg){const now=Date.now();
+ if(now-_modeToastT>1500){_modeToastT=now;toast(msg)}}
+const modeBadge=document.createElement('div');
+modeBadge.style.cssText='position:absolute;left:10px;top:76px;z-index:12;'+
+ 'background:rgba(10,14,24,.72);border:2px solid #7ee787;border-radius:6px;'+
+ 'color:#fff;font:700 12px system-ui;padding:3px 8px;display:none;pointer-events:none';
+document.getElementById('hud').appendChild(modeBadge);
+function refreshModeBadge(){
+ if(isAdventure()||isSpectator()){
+  modeBadge.textContent=isSpectator()?'Spectator mode':'Adventure mode';
+  modeBadge.style.display='block'}
+ else modeBadge.style.display='none'}
+function setGameMode(m,quiet){if(!GAME_MODES.includes(m)||!currentWorld)return false;
+ currentWorld.mode=m;
+ if(m==='spectator'){player.fly=true;player.vel.set(0,0,0)}
+ if(m==='survival'||m==='adventure')player.fly=false;
+ refreshModeBadge();buildHotbar();updateHUD();
+ if(!quiet)toast(m[0].toUpperCase()+m.slice(1)+' mode ON');
+ saveCurrentWorld();return true}
+function asSurvival(fn){if(!isAdventure())return fn();
+ currentWorld.mode='survival';
+ try{return fn()}finally{currentWorld.mode='adventure'}}
+/* ---------- 12. accessibility + localization ---------- */
+Object.assign(I18N.en,{online:'Online Worlds',skins:'Skin Gallery',
+ resume:'Resume Game',achievements:'Achievements',statistics:'Statistics',
+ saveExit:'Save & Exit to Menu',paused:'Paused',chat:'Chat',close:'Close',
+ settingsLabel:'Settings',language:'Language',accessibility:'Accessibility',
+ buttonSize:'Button size',highContrast:'High contrast UI',
+ colorblindNote:'Colorblind-safe: effects and achievements also use shape icons, not color alone.',
+ langNote:'Main menu, pause and settings labels change instantly. Missing labels fall back to English.'});
+Object.assign(I18N.hi,{online:'Online Duniya',skins:'Skin Gallery',
+ resume:'Khel Jaari Rakho',achievements:'Uplabdhiyan',statistics:'Aankde',
+ saveExit:'Save Karke Menu Par Jao',paused:'Ruka Hua',chat:'Chat',
+ close:'Band Karo',settingsLabel:'Settings',language:'Bhasha',
+ accessibility:'Accessibility',buttonSize:'Button ka size',
+ highContrast:'High contrast UI',
+ colorblindNote:'Colorblind-safe: effects aur achievements me rang ke saath shape icons bhi hain.',
+ langNote:'Main menu, pause aur settings ke label turant badalte hain. Jo label nahi hai, woh English me rahega.'});
+function t(key){const lang=S.lang||'en';
+ return (I18N[lang]&&I18N[lang][key])||I18N.en[key]||key}
+const _applyLangOld=applyLang;
+applyLang=function(){_applyLangOld();
+ document.querySelectorAll('[data-i18n]').forEach(e=>{
+  e.textContent=t(e.dataset.i18n)});
+ const on=$('btnOnline');if(on)on.textContent=t('online');
+ const sk=$('btnSkins');if(sk)sk.textContent=t('skins');
+ const fr=$('btnFriends');
+ if(fr)fr.textContent=S.lang==='hi'?'Doston Ke Saath Khelo':'Play with Friends';
+ document.querySelectorAll('#setSidebar [data-cat]').forEach(b=>{
+  const map={Accessibility:t('accessibility'),Language:t('language')};
+  if(map[b.dataset.cat])b.textContent=map[b.dataset.cat]})};
+const hcStyle=document.createElement('style');
+hcStyle.textContent=
+ 'body.hc .panel,body.hc .box{background:#000!important;color:#fff!important;border-color:#fff!important}'+
+ 'body.hc .mcbtn{background:#111!important;color:#fff!important;border:3px solid #fff!important;text-shadow:none!important}'+
+ 'body.hc .mcbtn.green{background:#0a5c00!important}'+
+ 'body.hc #toast{background:#000!important;color:#ffff00!important;border:2px solid #fff!important}'+
+ 'body.hc .slot{border-color:#fff!important;background:rgba(0,0,0,.75)!important}'+
+ 'body.hc .row,body.hc .note{color:#fff!important}'+
+ 'body.hc .mainpane,body.hc .sidebar{background:#000!important;color:#fff!important}'+
+ 'body.hc .sidebar button{color:#fff!important;background:#222!important}'+
+ 'body.hc .islot{border-color:#fff!important;background:#333!important}'+
+ 'body.hc #hearts,body.hc #hunger{filter:contrast(1.6) saturate(1.4)}';
+document.head.appendChild(hcStyle);
+function applyAccessibility(){
+ document.body.classList.toggle('hc',!!S.highContrast);
+ applyGui()}
+if(S.highContrast===undefined)S.highContrast=false;
+const _renderSettingsFinal=renderSettings;
+renderSettings=function(){_renderSettingsFinal();
+ const p=document.querySelector('#settingsScr .mainpane');if(!p)return;
+ applyLang();
+ if(setCat==='Accessibility'){
+  p.insertAdjacentHTML('beforeend',
+   '<div class="row"><label>'+t('buttonSize')+
+   '<small>Touch buttons scale</small></label><span>'+
+   '<input type="range" id="finalBtnSize" min="0.7" max="1.6" step="0.1" value="'+
+   (S.btnSize||1)+'"> <b id="finalBtnSizeVal">'+(S.btnSize||1)+'x</b></span></div>'+
+   '<div class="row"><label>'+t('highContrast')+
+   '<small>Strong black, white and yellow UI</small></label>'+
+   '<div class="toggle '+(S.highContrast?'on':'')+'" id="finalHC"><i></i></div></div>'+
+   '<div class="note">'+t('colorblindNote')+'</div>');
+  const bs=$('finalBtnSize');
+  if(bs)bs.oninput=()=>{S.btnSize=parseFloat(bs.value);
+   $('finalBtnSizeVal').textContent=bs.value+'x';saveS();applyGui()};
+  const hc=$('finalHC');
+  if(hc)hc.onclick=()=>{S.highContrast=!S.highContrast;saveS();
+   hc.classList.toggle('on',S.highContrast);applyAccessibility();sClick()}}
+ else if(setCat==='Language'){
+  p.insertAdjacentHTML('beforeend',
+   '<div class="note">'+t('langNote')+'</div>')}};
+/* ---------- effects: levels, bad omen, hero, fatigue, darkness ---------- */
+Object.assign(EFFECT_NAMES,{badomen:'Bad Omen',hero:'Hero of the Village',
+ miningfatigue:'Mining Fatigue',darkness:'Darkness'});
+const EFFECT_SHAPES={regen:'circle',fireres:'triangle',strength:'square',
+ swiftness:'triangle',nightvision:'circle',invisibility:'diamond',
+ waterbreathing:'circle',slowfalling:'diamond',leaping:'triangle',
+ poison:'square',weakness:'square',slowness:'diamond',levitation:'diamond',
+ badomen:'square',hero:'circle',miningfatigue:'square',darkness:'diamond'};
+applyEffect=function(key,dur,lvl){lvl=lvl||1;
+ if(key==='healing'){player.health=clamp(player.health+8*lvl,0,20);
+  spawnColorParticles(player.pos.x,player.pos.y+1.2,player.pos.z,0xf24a6b,18);
+  updateHUD();return}
+ if(!EFFECT_NAMES[key])return;
+ player.effects[key]={t:dur,dur,lvl};
+ toast(EFFECT_NAMES[key]+(lvl>1?' II':'')+' ('+Math.round(dur)+'s)');
+ renderEffectsHud()};
+renderEffectsHud=function(){
+ const keys=Object.keys(player.effects||{});
+ effectsHud.innerHTML=keys.map(k=>{
+  const e=player.effects[k],p=POTION_DEFS.find(d=>d[3]===k);
+  const col=k==='badomen'?'#5d7a6b':k==='hero'?'#5fc93e':
+   k==='darkness'?'#2ee6c8':p?p[2]:'#c86bf2';
+  const shape=EFFECT_SHAPES[k]||'circle';
+  const clip=shape==='triangle'?'polygon(50% 0,100% 100%,0 100%)':
+   shape==='diamond'?'polygon(50% 0,100% 50%,50% 100%,0 50%)':
+   shape==='square'?'inset(0)':'circle(50%)';
+  return '<div style="background:rgba(10,14,24,.72);border:2px solid '+col+
+   ';border-radius:6px;color:#fff;font:600 12px system-ui;padding:3px 8px;'+
+   'display:flex;gap:6px;align-items:center">'+
+   '<span style="width:11px;height:11px;flex:none;background:'+col+
+   ';clip-path:'+clip+'"></span>'+EFFECT_NAMES[k]+
+   (e.lvl>1?' II':'')+' '+Math.ceil(e.t)+'s</div>'}).join('')};
+const darkOverlay=document.createElement('div');
+darkOverlay.style.cssText='position:fixed;inset:0;z-index:14;pointer-events:none;'+
+ 'background:radial-gradient(ellipse at center,transparent 22%,rgba(0,10,12,.96) 78%);'+
+ 'opacity:0;transition:opacity .35s';
+document.body.appendChild(darkOverlay);
+/* ---------- 6. extended / strong potions ---------- */
+const EXT_OK=['regen','fireres','strength','swiftness','nightvision',
+ 'invisibility','waterbreathing','slowfalling','leaping','poison',
+ 'weakness','slowness'];
+const STRONG_OK=['healing','regen','strength','swiftness','leaping',
+ 'poison','weakness','slowness'];
+function potionVariantName(baseName,variant){
+ if(variant==='strong')return baseName+' II';
+ if(variant==='ext')return 'Extended '+baseName;
+ return baseName}
+function slotDisplayName(s){if(!s||!s.id)return'';
+ let n=s.name||itemName(s.id);
+ if(s.potionVar&&(ITEMS[s.id]&&(ITEMS[s.id].potion||ITEMS[s.id].splash)))
+  n=potionVariantName(n,s.potionVar);
+ if(s.id===B.SHULKER_BOX&&s.shulker&&s.shulker.some(x=>x&&x.id))
+  n+=' (has items)';
+ return n}
+function brewVariant(ingredient,bottleId,curVariant){
+ curVariant=curVariant||null;
+ let from=null;
+ if(bottleId===IT.WATER_BOTTLE)from='water';
+ else if(ITEMS[bottleId]&&ITEMS[bottleId].potion)from=ITEMS[bottleId].potion;
+ else return null;
+ if(ingredient===IT.GUNPOWDER)
+  return from==='water'?null:{id:SPLASH_ID[from],variant:curVariant};
+ if(ingredient===IT.REDSTONE){
+  if(!EXT_OK.includes(from)||curVariant)return null;
+  return{id:bottleId,variant:'ext'}}
+ if(ingredient===IT.GLOWSTONE_DUST){
+  if(!STRONG_OK.includes(from)||curVariant)return null;
+  return{id:bottleId,variant:'strong'}}
+ const chain=BREW_CHAINS[ingredient];
+ const to=chain&&chain[from];
+ return to?{id:POTION_ID[to],variant:null}:null}
+brewResult=function(ingredient,bottleId){
+ const r=brewVariant(ingredient,bottleId,null);
+ return r?r.id:0};
+function brewBottleLabel(b,i){const id=b.bottles[i];
+ if(!id)return'Empty';
+ return potionVariantName(itemName(id),b.vars&&b.vars[i])}
+renderBrewing=function(){
+ const b=brewState;if(!b)return;
+ if(!b.vars)b.vars=[null,null,null];
+ const bottleBtns=b.bottles.map((id,i)=>
+  '<button class="mcbtn" data-bottle="'+i+'">Bottle '+(i+1)+': '+
+  brewBottleLabel(b,i)+'</button>').join('');
+ const ingBtns=BREW_INGREDIENTS.map(id=>
+  '<button class="mcbtn" data-ing="'+id+'" style="width:auto;padding:7px 10px">'+
+  itemName(id)+' ('+countItem(id)+')</button>').join(' ');
+ showModal('<h3>Brewing Stand</h3>'+
+  '<p style="text-align:center;line-height:1.55">Water Bottle + Nether Wart = Awkward Potion, then an ingredient.<br>'+
+  'Redstone = Extended (double duration). Glowstone Dust = Strong (level II). Gunpowder = Splash.<br>'+
+  'Fuel: <b>'+b.fuel+'</b> &nbsp; Ingredient: <b>'+
+  (b.ingredient?itemName(b.ingredient):'None')+'</b>'+
+  (b.progress>0?'<br>Brewing... '+Math.round(b.progress*100)+'%':'')+'</p>'+
+  bottleBtns+
+  '<button class="mcbtn" id="brewFuel">Add Blaze Powder Fuel ('+
+  countItem(IT.BLAZE_POWDER)+')</button>'+
+  '<p style="text-align:center;margin:8px 0 4px"><b>Ingredients</b></p>'+
+  '<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center">'+
+  ingBtns+'</div>'+
+  '<button class="mcbtn green" id="brewClose">Close</button>');
+ document.querySelectorAll('[data-bottle]').forEach(btn=>{
+  btn.onclick=()=>{
+   const i=+btn.dataset.bottle;
+   if(b.bottles[i]){giveSlot({id:b.bottles[i],count:1,
+     ...(b.vars[i]?{potionVar:b.vars[i]}:{})});
+    b.bottles[i]=0;b.vars[i]=null}
+   else{
+    const cand=[IT.WATER_BOTTLE,...Object.values(POTION_ID)]
+     .find(id=>countItem(id)>0);
+    if(cand){const src=allPlayerSlots().find(s=>s.id===cand);
+     b.vars[i]=src&&src.potionVar?src.potionVar:null;
+     consumePlayerItem(cand,1);b.bottles[i]=cand}
+    else toast('You need a Water Bottle or potion')}
+   buildHotbar();renderBrewing();saveCurrentWorld()}});
+ document.querySelectorAll('[data-ing]').forEach(btn=>{
+  btn.onclick=()=>{
+   const id=+btn.dataset.ing;
+   if(b.ingredient){addItem(b.ingredient,1);b.ingredient=0}
+   if(countItem(id)<=0){toast('No '+itemName(id));renderBrewing();return}
+   consumePlayerItem(id,1);b.ingredient=id;b.progress=0;
+   buildHotbar();renderBrewing();saveCurrentWorld()}});
+ $('brewFuel').onclick=()=>{
+  if(countItem(IT.BLAZE_POWDER)<=0){toast('No Blaze Powder');return}
+  consumePlayerItem(IT.BLAZE_POWDER,1);b.fuel+=20;
+  buildHotbar();renderBrewing();saveCurrentWorld()};
+ $('brewClose').onclick=()=>{closeModal();saveCurrentWorld()}};
+tickBrewing=function(dt){
+ if(!currentWorld||!currentWorld.brewing)return;
+ for(const k in currentWorld.brewing){
+  const b=currentWorld.brewing[k];
+  if(!b.vars)b.vars=[null,null,null];
+  if(!b.ingredient||b.fuel<=0)continue;
+  const results=b.bottles.map((id,i)=>
+   id?brewVariant(b.ingredient,id,b.vars[i]):null);
+  if(!results.some(r=>r))continue;
+  b.progress+=dt/6;
+  if(b.progress>=1){
+   b.progress=0;b.fuel=Math.max(0,b.fuel-1);b.ingredient=0;
+   b.bottles=b.bottles.map((id,i)=>results[i]?results[i].id:id);
+   b.vars=b.vars.map((v,i)=>results[i]?results[i].variant:v);
+   const[x,y,z]=k.split(',').map(Number);
+   spawnColorParticles(x+.5,y+1.1,z+.5,0xc86bf2,18);
+   beep(880,.18,'sine');
+   const fi=b.bottles.findIndex(id=>id);
+   toast('Brewing complete: '+(fi>=0?brewBottleLabel(b,fi):'potion'));
+   if(brewState===b)renderBrewing();
+   saveCurrentWorld()}}};
+function potionEffectFor(key,variant){
+ const p=POTION_BY_KEY[key];if(!p||!p[3])return null;
+ return{effect:p[3],dur:variant==='ext'?p[4]*2:p[4],
+  lvl:variant==='strong'?2:1}}
+drinkPotion=function(slot){
+ const def=ITEMS[slot.id];if(!def||!def.potion)return false;
+ const eff=potionEffectFor(def.potion,slot.potionVar);
+ if(eff)applyEffect(eff.effect,eff.dur,eff.lvl);
+ else toast('Awkward Potion - brew it with an ingredient.');
+ bumpStat('potions');
+ if(mode()==='survival'||isAdventure()){
+  slot.id=IT.GLASS_BOTTLE;slot.count=1;delete slot.potionVar}
+ swing();beep(520,.15,'sine');buildHotbar();return true};
+throwSplash=function(slot){
+ const def=ITEMS[slot.id];if(!def||!def.splash)return false;
+ const dir=new RC.Vector3();camera.getWorldDirection(dir);
+ const m=new RC.Mesh(new RC.BoxGeometry(.22,.22,.22),
+  new RC.MeshBasicMaterial({color:parseInt(def.color.slice(1),16)}));
+ m.position.set(player.pos.x,player.pos.y+1.5,player.pos.z);scene.add(m);
+ splashProjectiles.push({mesh:m,key:def.splash,variant:slot.potionVar||null,
+  pos:new RC.Vector3(player.pos.x,player.pos.y+1.5,player.pos.z),
+  vel:new RC.Vector3(dir.x*16,dir.y*16+3,dir.z*16),age:0});
+ if(mode()==='survival'||isAdventure()){
+  slot.count--;if(!slot.count){slot.id=0;delete slot.potionVar}}
+ swing();placeCooldown=.4;buildHotbar();return true};
+updateSplash=function(dt){
+ for(let i=splashProjectiles.length-1;i>=0;i--){const s=splashProjectiles[i];
+  s.age+=dt;s.vel.y-=18*dt;s.pos.addScaledVector(s.vel,dt);
+  s.mesh.position.set(s.pos.x,s.pos.y,s.pos.z);
+  const hit=isSolid(world.get(Math.floor(s.pos.x),Math.floor(s.pos.y),Math.floor(s.pos.z)));
+  if(hit||s.age>5){
+   const p=POTION_BY_KEY[s.key];
+   spawnColorParticles(s.pos.x,s.pos.y,s.pos.z,
+    parseInt(p[2].slice(1),16),30);
+   hissSound(.4);
+   const eff=potionEffectFor(s.key,s.variant);
+   const dp=Math.hypot(player.pos.x-s.pos.x,player.pos.y-s.pos.y,player.pos.z-s.pos.z);
+   if(dp<4&&eff)applyEffect(eff.effect,Math.max(5,eff.dur*.75),eff.lvl);
+   for(const m of[...mobs]){
+    const d=Math.hypot(m.pos.x-s.pos.x,m.pos.y-s.pos.y,m.pos.z-s.pos.z);
+    if(d<4){
+     if(s.key==='poison'||s.key==='weakness')
+      damageMob(m,s.variant==='strong'?7:4,{x:0,z:0});
+     else if(s.key==='healing')damageMob(m,6,{x:0,z:0});
+     else if(s.key==='slowness')m.slowT=s.variant==='ext'?16:8}}
+   scene.remove(s.mesh);splashProjectiles.splice(i,1)}}};
+const _slotHTMLFinal=slotHTML;
+slotHTML=function(s,attr){let h=_slotHTMLFinal(s,attr);
+ if(s&&s.id){
+  h=h.replace(/title="[^"]*"/,'title="'+slotDisplayName(s)+'"');
+  const def=ITEMS[s.id];
+  let extra='';
+  if(s.potionVar)extra+='<span style="position:absolute;left:2px;top:0;'+
+   'font-weight:900;font-size:11px;color:#fff;text-shadow:1px 1px 0 #000">'+
+   (s.potionVar==='strong'?'II':'+')+'</span>';
+  if(def&&def.maxDur&&!def.tool)
+   extra+='<span class="dur"><i style="width:'+
+    clamp((s.dur??def.maxDur)/def.maxDur*100,0,100)+'%"></i></span>';
+  if(extra)h=h.replace(/<\/div>$/,extra+'</div>')}
+ return h};
+function giveSlot(slot){
+ for(const arr of[player.hotbar,player.inventory])
+  for(const s of arr)if(!s.id){Object.assign(s,slot);buildHotbar();return true}
+ spawnDrop(player.pos.x,player.pos.y+1,player.pos.z,slot.id,slot.count,slot.dur);
+ const d=drops[drops.length-1];
+ if(d){if(slot.shulker)d.shulker=slot.shulker;
+  if(slot.potionVar)d.potionVar=slot.potionVar}
+ return false}
+/* ---------- 7. elytra durability + repair ---------- */
+defItem('PHANTOM_MEMBRANE','Phantom Membrane',{color:'#d8d8e8'});
+if(MOB_DEFS.phantom)MOB_DEFS.phantom.drops.push([IT.PHANTOM_MEMBRANE,1,2]);
+recipe('elytra_repair','Elytra Repair',['E','M'],
+ {E:IT.ELYTRA,M:IT.PHANTOM_MEMBRANE},IT.ELYTRA);
+const elytraHud=document.createElement('div');
+elytraHud.style.cssText='position:absolute;left:50%;transform:translateX(-50%);'+
+ 'bottom:calc(132px + env(safe-area-inset-bottom));z-index:12;width:150px;'+
+ 'display:none;pointer-events:none;text-align:center;color:#fff;'+
+ 'font:700 11px system-ui;text-shadow:1px 1px 0 #000';
+document.getElementById('hud').appendChild(elytraHud);
+function refreshElytraHud(){const s=player.armor&&player.armor[1];
+ if(s&&s.id===IT.ELYTRA){const dur=s.dur??432;
+  elytraHud.innerHTML='Elytra '+dur+' / 432'+
+   '<div style="height:5px;background:#222;border:1px solid #000">'+
+   '<i style="display:block;height:100%;background:'+
+   (dur<60?'#e83a3a':'#5ee83a')+';width:'+(dur/432*100)+'%"></i></div>';
+  elytraHud.style.display='block'}
+ else elytraHud.style.display='none'}
+function drainElytra(sec){const s=player.armor[1];
+ if(!s||s.id!==IT.ELYTRA)return false;
+ s.dur=Math.max(0,(s.dur??432)-sec);
+ if(s.dur<=0){player._gliding=false;
+  modeToast('Your Elytra broke! Repair it with Phantom Membrane.')}
+ refreshElytraHud();return s.dur}
+function repairElytra(slot){if(!slot||slot.id!==IT.ELYTRA)return false;
+ if(countItem(IT.PHANTOM_MEMBRANE)<=0){
+  toast('You need Phantom Membrane (from Phantoms)');return false}
+ if((slot.dur??432)>=432){toast('Elytra is already fully repaired');return false}
+ consumePlayerItem(IT.PHANTOM_MEMBRANE,1);
+ slot.dur=Math.min(432,(slot.dur??432)+108);
+ toast('Elytra repaired: '+slot.dur+' / 432');
+ refreshElytraHud();buildHotbar();return true}
+const _openAnvilFinal=openAnvil;
+openAnvil=function(){_openAnvilFinal();
+ const target=(player.armor[1]&&player.armor[1].id===IT.ELYTRA)
+  ?player.armor[1]:(heldSlot()&&heldSlot().id===IT.ELYTRA?heldSlot():null);
+ if(!target)return;
+ const box=$('modalBox');if(!box)return;
+ const btn=document.createElement('button');
+ btn.className='mcbtn';btn.id='anvilElytra';
+ btn.textContent='Repair Elytra with Phantom Membrane (+108, have '+
+  countItem(IT.PHANTOM_MEMBRANE)+')';
+ const closeBtn=[...box.querySelectorAll('button')]
+  .find(b=>b.textContent==='Close');
+ if(closeBtn)box.insertBefore(btn,closeBtn);else box.appendChild(btn);
+ btn.onclick=()=>{if(repairElytra(target))openAnvil()}};
+const _buildHotbarFinal=buildHotbar;
+buildHotbar=function(){_buildHotbarFinal();
+ player.hotbar.forEach((s,i)=>{
+  const el=$('hotbar').children[i];
+  if(el&&s.id)el.title=slotDisplayName(s)});
+ refreshElytraHud()};
+/* ---------- 5. shulker box per-box contents ---------- */
+function shulkerSlotsAt(x,y,z){const st=finalState();if(!st)return normArr(null,27);
+ const k=x+','+y+','+z;
+ if(!st.shulkerBoxes[k]){
+  /* migrate old shared contents into the first opened box */
+  const shared=currentWorld.shulkerContents;
+  if(!st.flags.shulkerMigrated&&shared&&shared.some(s=>s&&s.id)){
+   st.shulkerBoxes[k]=normArr(shared,27);
+   currentWorld.shulkerContents=normArr(null,27);
+   st.flags.shulkerMigrated=true}
+  else st.shulkerBoxes[k]=normArr(null,27)}
+ st.shulkerBoxes[k]=normArr(st.shulkerBoxes[k],27);
+ return st.shulkerBoxes[k]}
+const _containerAtFinal=containerAt;
+containerAt=function(x,y,z,type){
+ if(type==='chest'&&world&&x!==888888&&x!==999999&&
+    world.get(x,y,z)===B.SHULKER_BOX){
+  const st=finalState(),k=x+','+y+','+z;
+  shulkerSlotsAt(x,y,z);
+  return{type:'chest',
+   get slots(){return st.shulkerBoxes[k]},
+   set slots(v){st.shulkerBoxes[k]=v}}}
+ return _containerAtFinal(x,y,z,type)};
+const _renderInvFinal=renderInv;
+renderInv=function(){_renderInvFinal();
+ if(invMode==='chest'&&invPos&&world&&
+    world.get(invPos[0],invPos[1],invPos[2])===B.SHULKER_BOX){
+  const h=document.querySelector('#invPanel h3');
+  if(h)h.textContent='Shulker Box'}};
+const _closeInvFinal=closeInv;
+closeInv=function(){
+ if(cursorStack.id&&(cursorStack.shulker||cursorStack.potionVar)){
+  giveSlot({...cursorStack});cursorStack=emptySlot()}
+ _closeInvFinal()};
+/* metadata drops pickup (shulker contents / potion variant) */
+const _updateDropsFinal=updateDrops;
+updateDrops=function(dt){
+ for(let i=drops.length-1;i>=0;i--){const d=drops[i];
+  if(!d.shulker&&!d.potionVar)continue;
+  const p=d.mesh.position;
+  const dist=Math.hypot(player.pos.x-p.x,player.pos.y+.8-p.y,player.pos.z-p.z);
+  if(Date.now()-d.born>450&&dist<1.4&&
+     (mode()==='survival'||isAdventure())){
+   giveSlot({id:d.id,count:d.count,
+    ...(d.dur!==undefined?{dur:d.dur}:{}),
+    ...(d.shulker?{shulker:d.shulker}:{}),
+    ...(d.potionVar?{potionVar:d.potionVar}:{})});
+   scene.remove(d.mesh);drops.splice(i,1)}}
+ _updateDropsFinal(dt)};
+/* ---------- 3. trial chamber worldgen placement ---------- */
+const TRIAL_Y=36;
+if(!STRUCT_DEFS.some(d=>d.type==='trial_chamber'))
+ STRUCT_DEFS.push({type:'trial_chamber',spacing:20,sep:6,salt:127,
+  size:16,biomes:null,under:true});
+LOOT_TABLES.trial_chamber=[[IT.BREAD,2,4],[IT.ARROW,8,16],
+ [IT.IRON_INGOT,2,4],[IT.EMERALD,1,3],[IT.GOLDEN_CARROT,0,2]];
+const _paintStructureFinal=paintStructure;
+paintStructure=function(w,c,put){
+ if(c.type!=='trial_chamber')return _paintStructureFinal(w,c,put);
+ const{x,z}=c,y=TRIAL_Y;
+ const box=(x0,y0,z0,x1,y1,z1,id,hollow)=>{
+  for(let X=x0;X<=x1;X++)for(let Y=y0;Y<=y1;Y++)for(let Z=z0;Z<=z1;Z++){
+   if(hollow&&X>x0&&X<x1&&Y>y0&&Y<y1&&Z>z0&&Z<z1)continue;
+   put(X,Y,Z,id)}};
+ /* main hall: deepslate shell, tuff trim, copper accents */
+ box(x-7,y-1,z-7,x+7,y-1,z+7,B.DEEPSLATE);
+ box(x-7,y+6,z-7,x+7,y+6,z+7,B.DEEPSLATE);
+ for(let dy=0;dy<6;dy++)
+  box(x-7,y+dy,z-7,x+7,y+dy,z+7,dy===5?B.TUFF:B.DEEPSLATE,true);
+ for(let dy=0;dy<6;dy++)for(let dx=-6;dx<=6;dx++)for(let dz=-6;dz<=6;dz++)
+  put(x+dx,y+dy,z+dz,0);
+ [[-7,-7],[7,-7],[-7,7],[7,7]].forEach(([dx,dz])=>{
+  for(let dy=0;dy<6;dy++)put(x+dx,y+dy,z+dz,B.COPPER_BLOCK)});
+ put(x,y,z,B.TRIAL_SPAWNER);
+ put(x+5,y,z+5,B.VAULT);
+ put(x-5,y,z-5,B.CHEST);
+ fillLootChest(w,'trial_chamber',x-5,y,z-5);
+ put(x-5,y,z+5,B.BARREL||B.CHEST);
+ put(x+5,y,z-5,B.CHEST);
+ fillLootChest(w,'trial_chamber',x+5,y,z-5);
+ [[-4,-4],[4,-4],[-4,4],[4,4]].forEach(([dx,dz])=>{
+  put(x+dx,y+4,z+dz,B.COPPER_BULB);
+  put(x+dx,y,z+dz,B.TUFF)});
+ /* entrance tunnel heading east, so the chamber is reachable
+    from caves without digging through the shell */
+ for(let i=8;i<=20;i++){
+  put(x+i,y-1,z,B.DEEPSLATE);put(x+i,y-1,z+1,B.DEEPSLATE);
+  for(let dy=0;dy<3;dy++){put(x+i,y+dy,z,0);put(x+i,y+dy,z+1,0)}
+  put(x+i,y+3,z,B.DEEPSLATE);put(x+i,y+3,z+1,B.DEEPSLATE);
+  if(i%4===0)put(x+i,y+2,z,B.COPPER_BULB)}
+ put(x+7,y,z,0);put(x+7,y+1,z,0);put(x+7,y,z+1,0);put(x+7,y+1,z+1,0)};
+function trialChamberCandidate(seed){
+ const def=STRUCT_DEFS.find(d=>d.type==='trial_chamber');
+ const w=new World({seed:String(seed),biome:'plains',edits:{},
+  generatorVersion:'2.0.0'});
+ let best=null,bestD=1e18;
+ for(let rx=-4;rx<=4;rx++)for(let rz=-4;rz<=4;rz++){
+  const c=structCandidate(w,def,rx,rz);
+  if(!c)continue;
+  const d=c.x*c.x+c.z*c.z;
+  if(d<bestD){bestD=d;best=c}}
+ return best?{...best,y:TRIAL_Y,world:w}:null}
+function verifyTrialChamber(seed){
+ const c=trialChamberCandidate(seed);
+ if(!c)return{found:false};
+ const w=c.world;
+ for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)
+  w.genChunk(Math.floor(c.x/16)+dx,Math.floor(c.z/16)+dz);
+ return{found:true,x:c.x,y:c.y,z:c.z,
+  spawner:w.get(c.x,c.y,c.z)===B.TRIAL_SPAWNER,
+  vault:w.get(c.x+5,c.y,c.z+5)===B.VAULT,
+  hollow:w.get(c.x,c.y+2,c.z)===0,
+  tunnel:w.get(c.x+14,c.y+1,c.z)===0}}
+/* ---------- 4. raid via Bad Omen ---------- */
+function makeCaptain(mob){if(!mob)return null;
+ mob.captain=true;mob.banner=true;mob.name='Raid Captain';
+ mob.hp=mob.maxHp=36;
+ const banner=new RC.Mesh(new RC.BoxGeometry(.5,.7,.08),
+  new RC.MeshBasicMaterial({color:0xc1271b}));
+ banner.position.set(0,2.45,.22);
+ const pole=new RC.Mesh(new RC.BoxGeometry(.07,.9,.07),
+  new RC.MeshBasicMaterial({color:0x6b4a2a}));
+ pole.position.set(0,2.2,.22);
+ mob.model.root.add(banner);mob.model.root.add(pole);
+ mob._bannerMesh=banner;
+ return mob}
+function spawnCaptain(x,y,z){
+ return makeCaptain(spawnMob('pillager',x,y,z))}
+let _captainT=50;
+function captainTick(dt){_captainT-=dt;if(_captainT>0)return;
+ _captainT=90;
+ if(!inGame||!world||playerDead||isSpectator())return;
+ if(currentWorld.difficulty==='peaceful'||currentWorld.mobSpawning===false)return;
+ if(currentDimension!=='overworld'||isNight())return;
+ if(mobs.some(m=>m.captain&&!m.dead))return;
+ const a=Math.random()*6.28,d=20+Math.random()*8;
+ const x=player.pos.x+Math.cos(a)*d,z=player.pos.z+Math.sin(a)*d;
+ const m=spawnCaptain(x,surfaceY(x,z),z);
+ if(m)toast('A raid patrol is nearby. Its captain carries a banner.')}
+function villageNearPlayer(){
+ if(!world)return null;
+ const pcx=Math.floor(player.pos.x/16),pcz=Math.floor(player.pos.z/16);
+ for(const c of structuresNear(world,pcx,pcz))
+  if(c.type==='village'&&
+     Math.hypot(c.x-player.pos.x,c.z-player.pos.z)<42)return c;
+ const villagers=mobs.filter(m=>m.type==='villager'&&!m.dead&&
+  Math.hypot(m.pos.x-player.pos.x,m.pos.z-player.pos.z)<26);
+ if(villagers.length>=2)
+  return{type:'village',x:villagers[0].pos.x,z:villagers[0].pos.z,
+   via:'villagers'};
+ return null}
+let _raidWasActive=false;
+function badOmenTick(){
+ const st=finalState();if(!st||!inGame)return;
+ /* hero of the village when a raid ends in victory */
+ if(_raidWasActive&&!st.raid&&st.heroUntil>Date.now()){
+  _raidWasActive=false;bumpStat('raidsWon');
+  applyEffect('hero',600);checkAchievements()}
+ if(st.raid)_raidWasActive=true;
+ const omen=player.effects&&player.effects.badomen;
+ if(!omen||st.raid||isSpectator())return;
+ const v=villageNearPlayer();
+ if(!v)return;
+ const lvl=omen.lvl||1;
+ delete player.effects.badomen;renderEffectsHud();
+ toast('Bad Omen! The raid begins at the village.');
+ startRaid(2+lvl);_raidWasActive=true}
+/* ---------- 8. villager schedules ---------- */
+const VILLAGE_HOUSES=[[-14,-10],[13,-12],[-13,12],[14,11],[0,-22],[-22,2]];
+function villagerPhase(t){t=t===undefined?dayTime:t;
+ if(t>=.28&&t<.62)return'work';
+ if(t>=.62&&t<.74)return'gather';
+ return'home'}
+function villagerTarget(mob,phase){
+ if(mob.homeX===undefined){mob.homeX=mob.pos.x;mob.homeZ=mob.pos.z}
+ let vx=mob.homeX,vz=mob.homeZ;
+ if(world){const pcx=Math.floor(mob.pos.x/16),pcz=Math.floor(mob.pos.z/16);
+  for(const c of structuresNear(world,pcx,pcz))
+   if(c.type==='village'&&Math.hypot(c.x-mob.pos.x,c.z-mob.pos.z)<60){
+    vx=c.x;vz=c.z;break}}
+ const hash=Math.abs(Math.floor(mob.homeX*7+mob.homeZ*13));
+ const prof=villagerProfession(mob);
+ const profIdx=Math.max(0,PROFESSIONS.indexOf(prof));
+ if(phase==='gather')return{x:vx+2.5,z:vz+2.5,phase}; /* bell / well */
+ if(phase==='work'){
+  const h=VILLAGE_HOUSES[profIdx%VILLAGE_HOUSES.length];
+  return{x:vx+h[0]+1.5,z:vz+h[1]+2.5,phase}}
+ const h=VILLAGE_HOUSES[hash%VILLAGE_HOUSES.length];
+ return{x:vx+h[0]+.5,z:vz+h[1]+.5,phase}}
+let _villagerT=0;
+function villagerTick(dt){_villagerT-=dt;if(_villagerT>0)return;
+ _villagerT=.5;
+ if(!inGame||!world)return;
+ const phase=villagerPhase();
+ for(const mob of mobs){
+  if(mob.type!=='villager'||mob.dead)continue;
+  /* flee hostiles first */
+  let threat=null,td=9;
+  for(const m of mobs){
+   if(!m.hostile||m.dead||m===mob)continue;
+   const d=Math.hypot(m.pos.x-mob.pos.x,m.pos.z-mob.pos.z);
+   if(d<td){td=d;threat=m}}
+  if(threat){
+   const dx=mob.pos.x-threat.pos.x,dz=mob.pos.z-threat.pos.z;
+   const l=Math.hypot(dx,dz)||1;
+   mob.tx=mob.pos.x+dx/l*12;mob.tz=mob.pos.z+dz/l*12;
+   mob.wanderT=999;mob.fleeing=true;mob.sleeping=false;
+   if(mob.model.root._n)mob.model.root._n.rotation.z=0;
+   continue}
+  mob.fleeing=false;
+  const tgt=villagerTarget(mob,phase);
+  mob.tx=tgt.x;mob.tz=tgt.z;mob.wanderT=999;
+  mob.schedulePhase=phase;
+  const atHome=Math.hypot(mob.pos.x-tgt.x,mob.pos.z-tgt.z)<1.6;
+  mob.sleeping=phase==='home'&&atHome;
+  if(mob.model.root._n)
+   mob.model.root._n.rotation.z=mob.sleeping?1.35:0}}
+/* ---------- 9. guardian beam + 10. warden sonic boom ---------- */
+function lineOfSight(x0,y0,z0,x1,y1,z1){
+ const d=Math.hypot(x1-x0,y1-y0,z1-z0),steps=Math.max(1,Math.ceil(d*2));
+ for(let i=1;i<steps;i++){const f=i/steps;
+  const id=world.get(Math.floor(x0+(x1-x0)*f),
+   Math.floor(y0+(y1-y0)*f),Math.floor(z0+(z1-z0)*f));
+  if(isSolid(id))return false}
+ return true}
+function beamMeshFor(mob,color){
+ if(!mob._beam){
+  mob._beam=new RC.Mesh(new RC.BoxGeometry(.09,.09,1),
+   new RC.MeshBasicMaterial({color:color||0xf2d83a}));
+  scene.add(mob._beam)}
+ return mob._beam}
+function aimBeam(beam,x0,y0,z0,x1,y1,z1){
+ const len=Math.hypot(x1-x0,y1-y0,z1-z0);
+ beam.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);
+ beam._m.scaling.set(1,1,Math.max(.1,len));
+ beam._m.lookAt(new BABYLON.Vector3(x1,y1,z1));
+ beam.visible=true}
+function guardianTick(dt){
+ if(!inGame||!world)return;
+ const targetable=(mode()==='survival'||isAdventure())&&!playerDead&&
+  !(player.effects&&player.effects.invisibility);
+ for(const mob of mobs){
+  if(mob.type!=='guardian'&&mob.type!=='elder_guardian')continue;
+  if(mob.dead){if(mob._beam)mob._beam.visible=false;continue}
+  mob._beamCd=Math.max(0,(mob._beamCd||0)-dt);
+  const ex=mob.pos.x,ey=mob.pos.y+mob.def.h*.7,ez=mob.pos.z;
+  const px=player.pos.x,py=player.pos.y+1.1,pz=player.pos.z;
+  const dist=Math.hypot(px-ex,py-ey,pz-ez);
+  const elder=mob.type==='elder_guardian';
+  /* elder guardian mining fatigue aura */
+  if(elder&&targetable&&dist<20){
+   mob._fatigueCd=Math.max(0,(mob._fatigueCd||0)-dt);
+   if(mob._fatigueCd<=0&&lineOfSight(ex,ey,ez,px,py,pz)){
+    mob._fatigueCd=25;applyEffect('miningfatigue',60);
+    toast('Elder Guardian cursed you with Mining Fatigue')}}
+  const canBeam=targetable&&dist<16&&mob._beamCd<=0&&
+   lineOfSight(ex,ey,ez,px,py,pz);
+  if(canBeam){
+   mob._beamT=(mob._beamT||0)+dt;
+   const beam=beamMeshFor(mob);
+   beam.material.color.set(mob._beamT<.8?0xf2d83a:
+    mob._beamT<1.6?0xf27a1e:0xe83a3a);
+   aimBeam(beam,ex,ey,ez,px,py,pz);
+   if(Math.random()<dt*14)
+    spawnColorParticles(px,py,pz,0xf2d83a,2);
+   if(mob._beamT>=2){
+    mob._beamT=0;mob._beamCd=1.6;beam.visible=false;
+    beep(240,.3,'sawtooth',1.1);
+    asSurvival(()=>damage(elder?6:4,
+     (elder?'Elder Guardian':'Guardian')+' beam hit you!'))}}
+  else{
+   mob._beamT=Math.max(0,(mob._beamT||0)-dt*2);
+   if(mob._beam)mob._beam.visible=false}}}
+function wardenTick(dt){
+ if(!inGame||!world)return;
+ const targetable=(mode()==='survival'||isAdventure())&&!playerDead&&
+  !(player.effects&&player.effects.invisibility);
+ for(const mob of mobs){
+  if(mob.type!=='deep_warden'||mob.dead)continue;
+  mob._sonicCd=Math.max(0,(mob._sonicCd||0)-dt);
+  if(!targetable){mob._sonicT=0;continue}
+  const ex=mob.pos.x,ey=mob.pos.y+1.6,ez=mob.pos.z;
+  const px=player.pos.x,py=player.pos.y+1.1,pz=player.pos.z;
+  const dist=Math.hypot(px-ex,py-ey,pz-ez);
+  const blocked=!lineOfSight(ex,ey,ez,px,py,pz);
+  /* sonic boom: ranged, through blocks, when far or blocked */
+  if(dist<24&&dist>4&&(dist>7||blocked)&&mob._sonicCd<=0){
+   mob._sonicT=(mob._sonicT||0)+dt;
+   if(Math.random()<dt*20)
+    spawnColorParticles(ex,ey,ez,0x2ee6c8,3);
+   if(mob._sonicT>=.8){
+    mob._sonicT=0;mob._sonicCd=4;
+    for(let i=0;i<=10;i++){const f=i/10;
+     spawnColorParticles(ex+(px-ex)*f,ey+(py-ey)*f,ez+(pz-ez)*f,
+      0x2ee6c8,2)}
+    beep(70,.55,'sine',1.6);hissSound(.35);
+    applyEffect('darkness',4);
+    const l=Math.hypot(px-ex,pz-ez)||1;
+    player.vel.x+=(px-ex)/l*7;player.vel.z+=(pz-ez)/l*7;
+    player.vel.y=Math.max(player.vel.y,3);
+    asSurvival(()=>damage(8,'Deep Warden sonic boom hit you!'))}}
+  else mob._sonicT=0}}
+/* ---------- 11. friends host-world auto-load ---------- */
+const SNAPSHOT_MAX_CHARS=180000;
+function serializeWorldSnapshot(){
+ if(!currentWorld||!world)return null;
+ const chunkEdits=editsToChunks(world.edits||{});
+ const snap={t:'world',v:1,seed:currentWorld.seed,
+  name:currentWorld.name,mode:currentWorld.mode,
+  difficulty:currentWorld.difficulty,biome:currentWorld.biome||'plains',
+  flat:!!currentWorld.flat,dimension:currentDimension,
+  dayTime,chunkEdits,
+  hostPos:{x:player.pos.x,y:player.pos.y,z:player.pos.z}};
+ const size=JSON.stringify(snap).length;
+ snap.size=size;
+ snap.editCount=Object.keys(world.edits||{}).length;
+ if(size>SNAPSHOT_MAX_CHARS)return{tooLarge:true,size,
+  editCount:snap.editCount,seed:snap.seed};
+ return snap}
+function snapshotRoundtrip(snap){
+ const text=JSON.stringify(snap);
+ const back=JSON.parse(text);
+ const edits=chunksToEdits(back.chunkEdits||{});
+ return{ok:back.seed===snap.seed&&back.mode===snap.mode&&
+   Object.keys(edits).length===(snap.editCount||Object.keys(edits).length),
+  size:text.length,editCount:Object.keys(edits).length,
+  seed:back.seed,mode:back.mode}}
+async function applyWorldSnapshot(snap){
+ if(!snap||snap.t!=='world')return false;
+ if(snap.tooLarge){toast('Host world is too large to send ('+
+   Math.round(snap.size/1024)+' KB). You stay in your own world.');
+  return false}
+ const edits=chunksToEdits(snap.chunkEdits||{});
+ const w={id:'friend-'+String(snap.seed).replace(/[^\w-]/g,''),
+  name:'Friend World ('+(snap.name||snap.seed)+')',
+  mode:GAME_MODES.includes(snap.mode)?snap.mode:'survival',
+  difficulty:snap.difficulty||'normal',hardcore:false,
+  seed:snap.seed,flat:!!snap.flat,biome:snap.biome||'plains',
+  cheats:true,keepInventory:true,mobSpawning:true,weatherCycle:true,
+  daylightCycle:true,tileDrops:true,edits,chunkEdits:snap.chunkEdits||{},
+  containers:{},doors:{},crops:{},generatorVersion:'2.0.0',
+  dimension:snap.dimension||'overworld',
+  created:Date.now(),lastPlayed:Date.now(),
+  player:snap.hostPos?{x:snap.hostPos.x+2,y:snap.hostPos.y,
+   z:snap.hostPos.z,yaw:0,pitch:0}:null,
+  hotbar:null,sel:0,health:20,hunger:20,xp:0,level:0,
+  dayTime:snap.dayTime??.32};
+ toast('Loading host world (seed '+snap.seed+', '+
+  (snap.editCount||Object.keys(edits).length)+' block edits)...');
+ await openWorld(w,false);
+ toast('Host world loaded. Same seed, same edits.');
+ return true}
+const _friendsHost=RockyFriends.host.bind(RockyFriends);
+const _friendsJoin=RockyFriends.join.bind(RockyFriends);
+RockyFriends.host=function(){this._role='host';_friendsHost()};
+RockyFriends.join=function(code){this._role='guest';_friendsJoin(code)};
+const _friendsWire=RockyFriends.wire.bind(RockyFriends);
+RockyFriends.wire=function(){_friendsWire();
+ const c=this.conn;if(!c)return;
+ c.on('open',()=>{
+  if(this._role==='host'){
+   const snap=serializeWorldSnapshot();
+   if(!snap){this.send({t:'world-none'});return}
+   if(snap.tooLarge){
+    this.send({t:'world-too-large',size:snap.size,
+     editCount:snap.editCount});
+    toast('Your world edits are too large to send to your friend ('+
+     Math.round(snap.size/1024)+' KB). They can still see you and chat.')}
+   else this.send(snap)}});
+ c.on('data',d=>{if(!d)return;
+  if(d.t==='world')applyWorldSnapshot(d);
+  else if(d.t==='world-too-large')
+   toast('Host world is too large to send ('+
+    Math.round(d.size/1024)+' KB, '+d.editCount+
+    ' edits). You stay in your own world.');
+  else if(d.t==='world-none')
+   toast('Host has no world open yet.')})};
+/* ---------- 13. performance pass ----------
+   Chunk queue already time-sliced by preset (low 4ms / medium 6ms /
+   high 8ms / ultra 10ms) and AO is skipped on Low. Easy win here:
+   the light lookup cache used to be cleared in full on every chunk
+   remesh, so meshing re-asked lightAt for thousands of cells.
+   Now each chunk has a version; a remesh bumps only its 3x3 chunk
+   versions and cached light values stay valid elsewhere. */
+const _lightVersions=new Map();
+const _lightCacheFinal=new Map();
+function bumpLightVersions(cx,cz){
+ for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+  const k=(cx+dx)+','+(cz+dz);
+  _lightVersions.set(k,(_lightVersions.get(k)||0)+1)}}
+const _remeshChunkFinal=remeshChunk;
+remeshChunk=function(cx,cz){bumpLightVersions(cx,cz);
+ return _remeshChunkFinal(cx,cz)};
+lightAt=function(x,y,z){
+ const ck=Math.floor(x/16)+','+Math.floor(z/16);
+ const k=(_lightVersions.get(ck)||0)+':'+x+','+y+','+z;
+ let v=_lightCacheFinal.get(k);
+ if(v===undefined){v=_lightAt6(x,y,z);
+  if(_lightCacheFinal.size>90000)_lightCacheFinal.clear();
+  _lightCacheFinal.set(k,v)}
+ return v};
+/* ---------- gameplay hooks ---------- */
+const INTERACT_BLOCKS=()=>[B.WORK,B.FURNACE,B.CHEST,B.SHULKER_BOX,
+ B.ENDER_CHEST,B.BREWING_STAND,B.ENCHANT_TABLE,B.ANVIL,B.GRINDSTONE,
+ B.TRIAL_SPAWNER,B.VAULT,B.BED,B.BELL,B.BARREL,B.BLAST_FURNACE,
+ B.SMOKER,B.STONECUTTER,B.LOOM,B.CARTOGRAPHY_TABLE,B.FLETCHING_TABLE,
+ B.CRAFTER,B.NOTE_BLOCK,B.JUKEBOX,B.LEVER,B.BUTTON,B.DOOR,B.CAKE,
+ B.SIGN].filter(id=>id!==undefined);
+const _doBreakFinal=doBreak;
+doBreak=function(dt){
+ if(isSpectator()){modeToast('Spectator mode: you cannot interact');return}
+ if(isAdventure()){
+  attackCd-=dt;
+  if(!attackMob())modeToast('Adventure mode: blocks cannot be broken');
+  return}
+ const hit=raycastBlock();
+ const beforeId=hit?world.get(hit.x,hit.y,hit.z):0;
+ const fatigue=player.effects&&player.effects.miningfatigue;
+ _doBreakFinal(fatigue?dt*.45:dt);
+ if(hit&&beforeId&&world.get(hit.x,hit.y,hit.z)===0){
+  bumpStat('broken');
+  if(beforeId===B.SHULKER_BOX){
+   const st=finalState(),k=hit.x+','+hit.y+','+hit.z;
+   const contents=st.shulkerBoxes[k]||normArr(null,27);
+   delete st.shulkerBoxes[k];
+   if(mode()==='survival'||isAdventure()){
+    /* replace the plain drop with a metadata-carrying item */
+    for(let i=drops.length-1;i>=0;i--)
+     if(drops[i].id===B.SHULKER_BOX&&
+        Math.hypot(drops[i].mesh.position.x-(hit.x+.5),
+         drops[i].mesh.position.z-(hit.z+.5))<1.5){
+      scene.remove(drops[i].mesh);drops.splice(i,1);break}
+    giveSlot({id:B.SHULKER_BOX,count:1,shulker:contents});
+    toast('Shulker Box kept its items')}}}};
+const _doPlaceFinal=doPlace;
+doPlace=function(){
+ if(isSpectator()){modeToast('Spectator mode: you cannot interact');return}
+ const slot=heldSlot(),hit=raycastBlock();
+ /* per-box shulker opening (was shared storage) */
+ if(hit&&hit.id===B.SHULKER_BOX&&!btnState.sneak&&
+    !keysDown[S.keys.sneak]&&placeCooldown<=0&&!invMode){
+  openInv('chest',2,[hit.x,hit.y,hit.z]);
+  placeCooldown=.4;swing();return}
+ if(isAdventure()&&hit&&slot&&BLOCKS[slot.id]&&
+    !INTERACT_BLOCKS().includes(hit.id)&&
+    !(BLOCKS[hit.id]&&(BLOCKS[hit.id].gate||BLOCKS[hit.id].trapdoor||
+      BLOCKS[hit.id].door2||BLOCKS[hit.id].sign))&&
+    !mobNear(3.6)){
+  modeToast('Adventure mode: blocks cannot be placed');return}
+ const target=hit?{x:hit.x+hit.nx,y:hit.y+hit.ny,z:hit.z+hit.nz}:null;
+ const beforeId=target?world.get(target.x,target.y,target.z):0;
+ const slotId=slot?slot.id:0;
+ const slotShulker=slot&&slot.shulker?slot.shulker:null;
+ asSurvival(()=>_doPlaceFinal());
+ if(target&&slotId&&BLOCKS[slotId]&&
+    world.get(target.x,target.y,target.z)===slotId&&
+    beforeId!==slotId){
+  bumpStat('placed');
+  if(slotId===B.SHULKER_BOX){
+   const st=finalState();
+   st.shulkerBoxes[target.x+','+target.y+','+target.z]=
+    slotShulker?normArr(slotShulker,27):normArr(null,27);
+   if(slot&&slot.id===B.SHULKER_BOX)delete slot.shulker}}};
+const _attackMobFinal=attackMob;
+attackMob=function(){
+ if(isSpectator())return false;
+ const slot=heldSlot();
+ const strength=player.effects&&player.effects.strength;
+ const weakness=player.effects&&player.effects.weakness;
+ /* strength/weakness handled in damageMob via _playerHit flag */
+ window.__rcPlayerHit=true;
+ try{return asSurvival(()=>_attackMobFinal())}
+ finally{window.__rcPlayerHit=false}};
+const _damageMobFinal=damageMob;
+damageMob=function(mob,n,dir){
+ if(window.__rcPlayerHit){
+  const st2=player.effects&&player.effects.strength;
+  if(st2)n+=3*((st2.lvl||1)-1); /* base +3 in older wrapper */
+  const wk=player.effects&&player.effects.weakness;
+  if(wk)n=Math.max(1,n-2*((wk.lvl||1)-1))}
+ _damageMobFinal(mob,n,dir)};
+const _killMobFinal=killMob;
+killMob=function(mob){const wasDead=mob.dead;
+ asSurvival(()=>_killMobFinal(mob));
+ if(!wasDead&&mob.dead){
+  bumpStat('kills');
+  if(mob.captain){
+   const st=finalState();if(st)st.flags.badOmen=true;
+   applyEffect('badomen',600);
+   toast('Raid Captain defeated. Bad Omen: enter a village to start a raid.');
+   checkAchievements()}}};
+const _damageFinal=damage;
+damage=function(n,msg){
+ if(isSpectator())return;
+ asSurvival(()=>_damageFinal(n,msg))};
+const _dieFinal=die;
+die=function(){const was=playerDead;_dieFinal();
+ if(!was&&playerDead)bumpStat('deaths')};
+const _respawnFinal=respawnPlayer;
+respawnPlayer=function(){asSurvival(()=>_respawnFinal());
+ refreshModeBadge()};
+const _eatFinal=eatSelected;
+eatSelected=function(){
+ if(isSpectator())return false;
+ return asSurvival(()=>_eatFinal())};
+const _takeCraftFinal=takeCraftResult;
+takeCraftResult=function(){
+ const r=matchRecipe(craftGrid,craftSize);
+ const ok=_takeCraftFinal();
+ if(ok&&r){bumpStat('crafted',r.count);
+  if(r.id==='elytra_repair'&&cursorStack.id===IT.ELYTRA)
+   cursorStack.dur=432}
+ return ok};
+const _travelFinal=travelTo;
+travelTo=function(dest,tx,tz,exactPos){
+ const out=_travelFinal(dest,tx,tz,exactPos);
+ const s=stats();
+ if(s){s.dims[dest]=true;checkAchievements()}
+ return out};
+const _openInvFinal=openInv;
+openInv=function(mode2,size,pos){
+ if(isSpectator()){modeToast('Spectator mode: you cannot interact');return}
+ _openInvFinal(mode2,size,pos)};
+/* spectator: fly through blocks, no collision */
+const _moveAxisFinal=moveAxis;
+moveAxis=function(axis,amt){
+ if(isSpectator()&&inGame){player.pos[axis]+=amt;
+  player.onGround=false;return}
+ _moveAxisFinal(axis,amt)};
+const _updatePlayerFinal=updatePlayer;
+updatePlayer=function(dt){
+ const elytra=player.armor&&player.armor[1];
+ const brokenElytra=elytra&&elytra.id===IT.ELYTRA&&(elytra.dur??432)<=0;
+ let saved=null;
+ if(brokenElytra){saved=elytra;player.armor[1]={id:0,count:0}}
+ if(isSpectator())player.fly=true;
+ _updatePlayerFinal(dt);
+ if(saved)player.armor[1]=saved;
+ if(player._gliding&&elytra&&elytra.id===IT.ELYTRA&&
+    (elytra.dur??432)>0){
+  stats().glideSec+=dt;drainElytra(dt)}
+ const eff=player.effects||{};
+ if(eff.swiftness&&(eff.swiftness.lvl||1)>1&&player.onGround){
+  const nx=player.pos.x+player.vel.x*dt*.3,
+        nz=player.pos.z+player.vel.z*dt*.3;
+  const sv={x:player.pos.x,z:player.pos.z};
+  player.pos.x=nx;player.pos.z=nz;
+  if(collides(player.pos)){player.pos.x=sv.x;player.pos.z=sv.z}}
+ if(eff.leaping&&(eff.leaping.lvl||1)>1&&
+    player.vel.y>11&&player.vel.y<13)player.vel.y=15};
+const _updateMobsFinal=updateMobs;
+updateMobs=function(dt){asSurvival(()=>_updateMobsFinal(dt))};
+const _updateSurvivalFinal=updateSurvival;
+updateSurvival=function(dt){
+ if(isSpectator()){$('air').style.display='none';return}
+ asSurvival(()=>_updateSurvivalFinal(dt))};
+const _updateProjectilesFinal=updateProjectiles;
+updateProjectiles=function(dt){
+ asSurvival(()=>_updateProjectilesFinal(dt))};
+/* spectator cannot use world interactions (TNT, lever, cake...) */
+document.addEventListener('pointerdown',e=>{
+ if(isSpectator()&&inGame&&e.target&&e.target.id==='gl'){
+  e.stopPropagation();e.preventDefault();
+  modeToast('Spectator mode: you cannot interact')}},true);
+/* open world: preserve slot metadata normSlot would drop,
+   apply persisted mode, init stats */
+const _openWorldFinal=openWorld;
+openWorld=async function(w,isNew){
+ const meta={};
+ for(const key of['hotbar','inventory','armor'])
+  if(Array.isArray(w[key]))w[key].forEach((s,i)=>{
+   if(s&&(s.shulker||s.potionVar))
+    meta[key+':'+i]={shulker:s.shulker,potionVar:s.potionVar}});
+ const out=await _openWorldFinal(w,isNew);
+ for(const k in meta){const[key,i]=k.split(':');
+  const arr=key==='hotbar'?player.hotbar:
+   key==='inventory'?player.inventory:player.armor;
+  if(arr[+i]&&arr[+i].id)Object.assign(arr[+i],meta[k])}
+ const st=finalState();
+ if(st){st.stats.dims[currentDimension]=true}
+ if(isSpectator())player.fly=true;
+ refreshModeBadge();refreshElytraHud();applyAccessibility();
+ checkAchievements();
+ return out};
+/* pause menu with achievements + statistics */
+$('pauseBtn').onclick=()=>{sClick();
+ if(inGame)saveCurrentWorld();
+ if(document.pointerLockElement)document.exitPointerLock();
+ showModal('<h3>'+t('paused')+'</h3>'+
+  '<button class="mcbtn green" id="pResume">'+t('resume')+'</button>'+
+  '<button class="mcbtn" id="pAch">'+t('achievements')+' &amp; '+
+  t('statistics')+'</button>'+
+  '<button class="mcbtn" id="pSettings">'+t('settingsLabel')+'</button>'+
+  '<button class="mcbtn" id="pSaveExit">'+t('saveExit')+'</button>');
+ $('pResume').onclick=()=>closeModal();
+ $('pAch').onclick=()=>openAchievements();
+ $('pSettings').onclick=()=>{closeModal();renderSettings();
+  show('settingsScr');
+  document.querySelector('#settingsScr [data-back]').onclick=
+   ()=>{show('hud');applyControlMode()}};
+ $('pSaveExit').onclick=()=>{saveCurrentWorld();closeModal();
+  menuWorldReady=false;show('menu')}};
+/* chat commands incl. /gamemode (cheats only) */
+$('chatBtn').onclick=()=>{sClick();
+ showModal('<h3>'+t('chat')+'</h3>'+
+  '<p style="line-height:1.6">Commands: /time day, /time night, '+
+  '/weather rain, /gamemode survival|creative|adventure|spectator '+
+  '(cheats worlds), /achievements</p>'+
+  '<input type="text" id="chatInput" placeholder="/gamemode adventure">'+
+  '<button class="mcbtn green" id="chatSend" style="margin-top:10px">Send</button>'+
+  '<button class="mcbtn" onclick="closeModal()">'+t('close')+'</button>');
+ $('chatSend').onclick=()=>{
+  const v=$('chatInput').value.trim().toLowerCase();closeModal();
+  if(v==='/time day'){dayTime=.32;toast('It is now day')}
+  else if(v==='/time night'){dayTime=.82;toast('It is now night')}
+  else if(v.startsWith('/gamemode ')){
+   const m=v.slice(10).trim();
+   if(!currentWorld||!currentWorld.cheats)
+    toast('Cheats are off in this world');
+   else if(GAME_MODES.includes(m))setGameMode(m);
+   else toast('Use /gamemode survival, creative, adventure or spectator')}
+  else if(v==='/achievements')openAchievements();
+  else if(v.startsWith('/weather ')){const w2=v.slice(9).trim();
+   if(['clear','rain','snow','thunder'].includes(w2)){
+    setWeather(w2);toast('Weather set to '+w2)}
+   else toast('Use /weather clear, rain, snow or thunder')}
+  else if(v){
+   if(RockyFriends.conn&&RockyFriends.conn.open)
+    RockyFriends.send({t:'chat',msg:v});
+   toast(S.name+': '+v)}}};
+/* ---------- final tick ---------- */
+let _finalT=0,_lastPos=null,_trialDoneSeen=0;
+const _updateStep5Final=updateStep5;
+updateStep5=function(dt){_updateStep5Final(dt);
+ try{
+  if(!inGame||!world||!currentWorld)return;
+  const s=stats();if(!s)return;
+  s.playSec+=dt;
+  if(_lastPos){
+   const d=Math.hypot(player.pos.x-_lastPos.x,
+    player.pos.y-_lastPos.y,player.pos.z-_lastPos.z);
+   if(d<12)s.distance+=d}
+  _lastPos={x:player.pos.x,y:player.pos.y,z:player.pos.z};
+  s.dims[currentDimension]=true;
+  guardianTick(dt);wardenTick(dt);villagerTick(dt);captainTick(dt);
+  /* regen/poison level II extra tick */
+  const eff=player.effects||{};
+  if(eff.regen&&(eff.regen.lvl||1)>1&&
+     (mode()==='survival'||isAdventure())&&
+     player.health<20&&player.health>0&&Math.random()<dt*2){
+   player.health=clamp(player.health+1,0,20);updateHUD()}
+  if(eff.poison&&(eff.poison.lvl||1)>1&&player.health>2&&
+     Math.random()<dt)asSurvival(()=>damage(1,'Poison is hurting you!'));
+  darkOverlay.style.opacity=eff.darkness?.92:0;
+  _finalT-=dt;
+  if(_finalT<=0){_finalT=1;badOmenTick();checkAchievements();
+   const st=finalState();
+   const done=Object.keys(st.trial||{})
+    .filter(k=>st.trial[k]&&st.trial[k].done).length;
+   if(done>_trialDoneSeen){
+    s.trialsDone+=done-_trialDoneSeen;_trialDoneSeen=done;
+    checkAchievements()}
+   refreshElytraHud();refreshModeBadge()}
+ }catch(e){}};
+/* ---------- screenshots ---------- */
+const _runShotFinal=runShot;
+runShot=async function(kind){
+ if(!kind.startsWith('final-'))return _runShotFinal(kind);
+ store.set('rocky_controls_chosen',true);S.showTips=false;
+ const w={id:'shotfinal',name:'Shot World',
+  mode:kind==='final-spectator'?'spectator':'survival',
+  difficulty:'peaceful',hardcore:false,seed:'rockycraft-final',
+  flat:true,biome:'plains',cheats:true,keepInventory:true,
+  mobSpawning:false,weatherCycle:false,daylightCycle:false,
+  tileDrops:true,edits:{},containers:{},doors:{},crops:{},
+  generatorVersion:'2.0.0',created:Date.now(),lastPlayed:Date.now(),
+  player:null,hotbar:null,sel:0,health:20,hunger:20,xp:0,level:12,
+  dayTime:.32};
+ await openWorld(w,true);dayTime=.34;player.level=12;
+ $('tipbox').style.display='none';
+ const bx=Math.floor(player.pos.x),bz=Math.floor(player.pos.z)+7;
+ const gy=Math.floor(surfaceY(bx,bz));
+ world.batch=true;
+ for(let dx=-11;dx<=11;dx++)for(let dz=-4;dz<=4;dz++){
+  world.set(bx+dx,gy-1,bz+dz,B.GRASS);
+  for(let dy=0;dy<7;dy++)world.set(bx+dx,gy+dy,bz+dz,0)}
+ /* a small hill + house front to look at / fly through */
+ for(let dx=-4;dx<=4;dx++)for(let dy=0;dy<4-Math.abs(dx)/2;dy++)
+  world.set(bx+dx,gy+dy,bz+3,B.STONE);
+ world.set(bx-6,gy,bz,B.PLANKS);world.set(bx-6,gy+1,bz,B.PLANKS);
+ world.set(bx+6,gy,bz,B.GLOW);world.set(bx,gy,bz,B.WORK);
+ world.batch=false;
+ remeshAll();ensureChunks(true);
+ if(kind==='final-achievements'){
+  const s=stats();
+  Object.assign(s,{broken:128,placed:64,kills:9,deaths:1,crafted:21,
+   distance:340,playSec:754,raidsWon:0,trialsDone:0,glideSec:12,
+   potions:2});
+  s.dims={overworld:true,nether:true};
+  player.hotbar[0]={id:IT.DIAMOND,count:3};player.sel=0;
+  checkAchievements();
+  player.pos.set(bx+.5,gy+2.6,bz-8.5);
+  player.yaw=Math.PI;player.pitch=-.14;player.fly=true;
+  buildHotbar();updateHUD();openAchievements()}
+ else{ /* final-spectator: inside the hill, looking out */
+  setGameMode('spectator',true);
+  player.pos.set(bx+.5,gy+1.2,bz+3.5);
+  player.yaw=Math.PI;player.pitch=-.08;player.fly=true;
+  buildHotbar();updateHUD();
+  toast('Spectator mode: fly through blocks, no interaction')}
+ player.vel.set(0,0,0);
+ window.__shotInfo={mode:currentWorld.mode,
+  achievements:achievementsList().filter(a=>a.unlocked).length};
+ window.__shotReady=true};
+/* ---------- test hooks ---------- */
+window.RockyFinal={
+ version:FINAL.version,
+ stats:()=>stats()?{...stats(),dims:{...stats().dims}}:null,
+ achievements:achievementsList,
+ openAchievements,
+ bumpStat:(k,n)=>bumpStat(k,n),
+ checkAchievements,
+ setGameMode:(m)=>setGameMode(m),
+ mode:()=>mode(),
+ adventureBlocksBreak:()=>{
+  const before=mode();setGameMode('adventure',true);
+  const hit=raycastBlock();let blocked=null;
+  if(hit){const id0=world.get(hit.x,hit.y,hit.z);
+   doBreak(5);blocked=world.get(hit.x,hit.y,hit.z)===id0}
+  setGameMode(before,true);return blocked},
+ spectatorThroughBlock:()=>{
+  const before=mode();setGameMode('spectator',true);
+  const x0=player.pos.x;
+  moveAxis('x',2);const moved=player.pos.x-x0;
+  player.pos.x=x0;setGameMode(before,true);
+  return moved===2},
+ trialChamber:(seed)=>verifyTrialChamber(
+  seed||(currentWorld&&currentWorld.seed)||'rockycraft-final'),
+ spawnCaptain:(x,y,z)=>spawnCaptain(
+  x===undefined?player.pos.x+3:x,
+  y===undefined?player.pos.y:y,
+  z===undefined?player.pos.z+3:z),
+ badOmen:()=>!!(player.effects&&player.effects.badomen),
+ villageNear:()=>!!villageNearPlayer(),
+ badOmenTick:()=>{badOmenTick();
+  const st=finalState();return!!(st&&st.raid)},
+ raidActive:()=>{const st=finalState();return!!(st&&st.raid)},
+ shulkerSlotsAt:(x,y,z)=>shulkerSlotsAt(x,y,z),
+ shulkerBoxes:()=>finalState()?finalState().shulkerBoxes:{},
+ brewVariant:(ingredient,bottleId,cur)=>
+  brewVariant(ingredient,bottleId,cur||null),
+ potionEffectFor,
+ elytraDur:()=>player.armor[1]&&player.armor[1].id===IT.ELYTRA
+  ?(player.armor[1].dur??432):null,
+ drainElytra:(sec)=>drainElytra(sec),
+ repairElytra:()=>repairElytra(player.armor[1]),
+ villagerPhase:(t)=>villagerPhase(t),
+ villagerTarget:(mob,phase)=>villagerTarget(mob,phase),
+ villagerTick:(dt)=>{_villagerT=0;villagerTick(dt||.1);return true},
+ guardianTick:(dt)=>{guardianTick(dt||.1);return true},
+ wardenTick:(dt)=>{wardenTick(dt||.1);return true},
+ snapshot:()=>serializeWorldSnapshot(),
+ snapshotRoundtrip:(snap)=>snapshotRoundtrip(
+  snap||serializeWorldSnapshot()),
+ applySnapshot:(snap)=>applyWorldSnapshot(snap),
+ t:(k)=>t(k),
+ setLang:(lang)=>{S.lang=lang;saveS();applyLang();return S.lang},
+ lang:()=>S.lang,
+ setHighContrast:(on)=>{S.highContrast=!!on;saveS();
+  applyAccessibility();return document.body.classList.contains('hc')},
+ setButtonSize:(v)=>{S.btnSize=v;saveS();applyGui();
+  return getComputedStyle(document.documentElement)
+   .getPropertyValue('--btnsize')},
+ perf:()=>perfReport(),
+ counts:()=>({blocks:Object.keys(BLOCKS).length,
+  items:Object.keys(ITEMS).length,recipes:RECIPES.length,
+  mobs:Object.keys(MOB_DEFS).length,
+  enchants:Object.keys(ENCHANTS).length,
+  achievements:ACHIEVEMENTS.length})};
+applyAccessibility();applyLang();
 
 boot();
 </script></body></html>

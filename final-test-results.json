@@ -1,0 +1,893 @@
+{
+  "suite": "Rockycraft final test suite",
+  "date": "2026-12-14T12:19:55.681200Z",
+  "viewport": "844x390",
+  "passed": 13,
+  "failed": 0,
+  "total": 13,
+  "screenshots": [
+    "shots/final-menu.png",
+    "shots/final-overworld.png",
+    "shots/final-nether.png",
+    "shots/final-end.png",
+    "shots/final-village.png"
+  ],
+  "village": {
+    "found": true,
+    "candidate": {
+      "type": "village",
+      "x": 72,
+      "z": 88,
+      "h": 131,
+      "biome": "meadow",
+      "rx": 0,
+      "rz": 0,
+      "key": "village:0,0",
+      "size": 34,
+      "major": true
+    }
+  },
+  "pageErrors": [],
+  "consoleErrors": [],
+  "results": [
+    {
+      "id": 1,
+      "name": "fresh world create+spawn safe",
+      "status": "PASS",
+      "evidence": {
+        "pos": {
+          "x": 11.5,
+          "y": 130.01,
+          "z": -25.5
+        },
+        "ground": 1,
+        "feet": 0,
+        "head": 0,
+        "groundName": "Grass Block",
+        "health": 20,
+        "hunger": 20,
+        "mode": "survival",
+        "hudOn": true,
+        "heightAt": 129,
+        "sea": 127,
+        "river": 0.06126769243412782,
+        "savedInList": true,
+        "columnBelow": [
+          {
+            "y": 129,
+            "id": 1
+          },
+          {
+            "y": 128,
+            "id": 2
+          },
+          {
+            "y": 127,
+            "id": 2
+          },
+          {
+            "y": 126,
+            "id": 2
+          },
+          {
+            "y": 125,
+            "id": 3
+          }
+        ],
+        "safe": true,
+        "otherSeeds": [
+          {
+            "seed": "alpha-42",
+            "spawn": {
+              "x": -4.5,
+              "y": 130.01,
+              "z": -10.5
+            },
+            "deterministic": true,
+            "ground": 1,
+            "groundName": "Grass Block",
+            "feet": 168,
+            "head": 0,
+            "river": 0.05168732696692524,
+            "safe": true
+          },
+          {
+            "seed": "beta-99",
+            "spawn": {
+              "x": 31.5,
+              "y": 131.01,
+              "z": -30.5
+            },
+            "deterministic": true,
+            "ground": 1,
+            "groundName": "Grass Block",
+            "feet": 26,
+            "head": 0,
+            "river": 0.05191322341562164,
+            "safe": true
+          },
+          {
+            "seed": "gamma-7",
+            "spawn": {
+              "x": 52.5,
+              "y": 130.01,
+              "z": -20.5
+            },
+            "deterministic": true,
+            "ground": 1,
+            "groundName": "Grass Block",
+            "feet": 0,
+            "head": 0,
+            "river": 0.19520926561894122,
+            "safe": true
+          },
+          {
+            "seed": "delta-3",
+            "spawn": {
+              "x": 15.5,
+              "y": 130.01,
+              "z": 6.5
+            },
+            "deterministic": true,
+            "ground": 1,
+            "groundName": "Grass Block",
+            "feet": 0,
+            "head": 0,
+            "river": 0.04724398667050072,
+            "safe": true
+          }
+        ],
+        "afterPhysics": {
+          "y": 130.01,
+          "health": 20,
+          "onGround": true
+        },
+        "fall": 0
+      }
+    },
+    {
+      "id": 2,
+      "name": "save/reload persistence (edits/inventory/stats)",
+      "status": "PASS",
+      "evidence": {
+        "setup": {
+          "edit": {
+            "x": 72,
+            "y": 177,
+            "z": 118,
+            "id": 20
+          },
+          "saveOk": true,
+          "rawBytes": 52653,
+          "statsBefore": {
+            "broken": 3,
+            "placed": 4,
+            "kills": 1,
+            "deaths": 0,
+            "crafted": 4,
+            "distance": 7.615773105863909,
+            "playSec": 4.749999999999991,
+            "glideSec": 0,
+            "potions": 0,
+            "raidsWon": 0,
+            "trialsDone": 0,
+            "trades": 0,
+            "dims": {
+              "overworld": true,
+              "nether": true,
+              "end": true
+            }
+          },
+          "worldId": "finaltest1"
+        },
+        "afterReload": {
+          "found": true,
+          "editId": 20,
+          "expectId": 20,
+          "hotbar0": {
+            "id": 405,
+            "count": 5
+          },
+          "health": 17,
+          "hunger": 13,
+          "level": 4,
+          "stats": {
+            "broken": 3,
+            "placed": 4,
+            "kills": 1,
+            "deaths": 0,
+            "crafted": 4,
+            "distance": 7.810773105863902,
+            "playSec": 4.849999999999991,
+            "glideSec": 0,
+            "potions": 0,
+            "raidsWon": 0,
+            "trialsDone": 0,
+            "trades": 0,
+            "dims": {
+              "overworld": true,
+              "nether": true,
+              "end": true
+            }
+          },
+          "dim": "overworld"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "name": "multiple seeds differ + same-seed deterministic",
+      "status": "PASS",
+      "evidence": {
+        "seeds": [
+          "final-test-1",
+          "alpha-42",
+          "beta-99"
+        ],
+        "orderA": [
+          [
+            "29017466",
+            "ccb50d14",
+            "459b8e0a",
+            "b13b54b1",
+            "20855a29"
+          ],
+          [
+            "c3802e29",
+            "c67ac8d2",
+            "b45b1942",
+            "c7f52f43",
+            "885045cf"
+          ],
+          [
+            "93504ce1",
+            "9b317db5",
+            "37a2b8b7",
+            "28fad1ef",
+            "951257cb"
+          ]
+        ],
+        "equal": [
+          true,
+          true,
+          true
+        ],
+        "distinct": 3
+      }
+    },
+    {
+      "id": 4,
+      "name": "chunk border place/break/light across border",
+      "status": "PASS",
+      "evidence": {
+        "hit": {
+          "x": 16,
+          "y": 161,
+          "z": 8,
+          "id": 3,
+          "nx": -1,
+          "ny": 0,
+          "nz": 0,
+          "dist": 1.5
+        },
+        "lightNoWall": [
+          1,
+          0.8
+        ],
+        "wallCellId": 3,
+        "usedYaw": -1.5707963267948966,
+        "placedBefore": 0,
+        "placedCell": {
+          "x": 15,
+          "y": 161,
+          "z": 8,
+          "id": 9
+        },
+        "planksId": 9,
+        "brokenId": 0,
+        "torchIdAfterRemove": 0,
+        "lightNear": [
+          1,
+          0.6666666666666666
+        ],
+        "lightAround": [
+          1,
+          0.8
+        ],
+        "lightFar": [
+          1,
+          0.4
+        ],
+        "lightAfterRemove": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "name": "dimension transitions overworld->nether->overworld->end (+back)",
+      "status": "PASS",
+      "evidence": [
+        {
+          "dim": "overworld"
+        },
+        {
+          "travel": "nether",
+          "ok": true,
+          "dim": "nether",
+          "pos": {
+            "x": 1.5,
+            "y": 67,
+            "z": 1.5
+          }
+        },
+        {
+          "travel": "overworld",
+          "ok": true,
+          "dim": "overworld"
+        },
+        {
+          "travel": "end",
+          "ok": true,
+          "dim": "end",
+          "dragon": false,
+          "crystals": 0,
+          "pos": {
+            "x": 0.5,
+            "y": 96,
+            "z": 18.5
+          }
+        },
+        {
+          "travel": "overworld-back",
+          "ok": true,
+          "dim": "overworld",
+          "dimsVisited": {
+            "overworld": true,
+            "nether": true,
+            "end": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "inventory duplication check (craft/chest/shulker conserved)",
+      "status": "PASS",
+      "evidence": {
+        "craft": {
+          "take1": true,
+          "take2": false,
+          "cursorAfter": {
+            "id": 9,
+            "count": 4
+          },
+          "gridLeft": 0,
+          "planksId": 9
+        },
+        "planksInInv": 4,
+        "chest": {
+          "before": 64,
+          "midCursor": 64,
+          "after": 64,
+          "beforeMerge": 70,
+          "afterMerge": 70,
+          "chestSlot": 64,
+          "cursorLeft": 6
+        },
+        "shulker": {
+          "box1": {
+            "id": 408,
+            "count": 7
+          },
+          "box2first": {
+            "id": 0,
+            "count": 0
+          },
+          "emeraldId": 408
+        }
+      }
+    },
+    {
+      "id": 7,
+      "name": "mob AI/drops sample (pig drop, hostile chase)",
+      "status": "PASS",
+      "evidence": {
+        "pigSpawned": true,
+        "newDrops": [
+          {
+            "id": 411,
+            "count": 1
+          }
+        ],
+        "pigDropId": 411,
+        "killDelta": 1,
+        "walkerSpawned": true,
+        "dist0": 10,
+        "dist1": 3.71,
+        "playerHealth": 20
+      }
+    },
+    {
+      "id": 8,
+      "name": "recipe correctness sample (10 recipes)",
+      "status": "PASS",
+      "evidence": [
+        {
+          "id": "planks",
+          "pattern": [
+            "L"
+          ],
+          "key": {
+            "L": 7
+          },
+          "expect": {
+            "id": 9,
+            "count": 4
+          },
+          "got": {
+            "id": 9,
+            "count": 4
+          },
+          "ok": true
+        },
+        {
+          "id": "sticks",
+          "pattern": [
+            "P",
+            "P"
+          ],
+          "key": {
+            "P": 9
+          },
+          "expect": {
+            "id": 400,
+            "count": 4
+          },
+          "got": {
+            "id": 400,
+            "count": 4
+          },
+          "ok": true
+        },
+        {
+          "id": "workbench",
+          "pattern": [
+            "PP",
+            "PP"
+          ],
+          "key": {
+            "P": 9
+          },
+          "expect": {
+            "id": 19,
+            "count": 1
+          },
+          "got": {
+            "id": 19,
+            "count": 1
+          },
+          "ok": true
+        },
+        {
+          "id": "furnace",
+          "pattern": [
+            "CCC",
+            "C C",
+            "CCC"
+          ],
+          "key": {
+            "C": 12
+          },
+          "expect": {
+            "id": 34,
+            "count": 1
+          },
+          "got": {
+            "id": 34,
+            "count": 1
+          },
+          "ok": true
+        },
+        {
+          "id": "chest",
+          "pattern": [
+            "PPP",
+            "P P",
+            "PPP"
+          ],
+          "key": {
+            "P": 9
+          },
+          "expect": {
+            "id": 35,
+            "count": 1
+          },
+          "got": {
+            "id": 35,
+            "count": 1
+          },
+          "ok": true
+        },
+        {
+          "id": "torch",
+          "pattern": [
+            "C",
+            "S"
+          ],
+          "key": {
+            "C": 401,
+            "S": 400
+          },
+          "expect": {
+            "id": 36,
+            "count": 4
+          },
+          "got": {
+            "id": 36,
+            "count": 4
+          },
+          "ok": true
+        },
+        {
+          "id": "bread",
+          "pattern": [
+            "WWW"
+          ],
+          "key": {
+            "W": 413
+          },
+          "expect": {
+            "id": 410,
+            "count": 1
+          },
+          "got": {
+            "id": 410,
+            "count": 1
+          },
+          "ok": true
+        },
+        {
+          "id": "wooden_pickaxe",
+          "pattern": [
+            "MMM",
+            " S ",
+            " S "
+          ],
+          "key": {
+            "M": 9,
+            "S": 400
+          },
+          "expect": {
+            "id": 200,
+            "count": 1
+          },
+          "got": {
+            "id": 200,
+            "count": 1
+          },
+          "ok": true
+        },
+        {
+          "id": "bed",
+          "pattern": [
+            "WWW",
+            "PPP"
+          ],
+          "key": {
+            "W": 38,
+            "P": 9
+          },
+          "expect": {
+            "id": 39,
+            "count": 1
+          },
+          "got": {
+            "id": 39,
+            "count": 1
+          },
+          "ok": true
+        },
+        {
+          "id": "door",
+          "pattern": [
+            "PP",
+            "PP",
+            "PP"
+          ],
+          "key": {
+            "P": 9
+          },
+          "expect": {
+            "id": 40,
+            "count": 3
+          },
+          "got": {
+            "id": 40,
+            "count": 3
+          },
+          "ok": true
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "name": "old save migration v2 format load",
+      "status": "PASS",
+      "evidence": {
+        "mode": "adventure",
+        "saveVersion": 4,
+        "generatorVersion": "1.0.0",
+        "editKept": 20,
+        "glowId": 20,
+        "migrated": {
+          "id": 405,
+          "count": 3
+        },
+        "sharedCleared": true,
+        "potionVarKept": "strong",
+        "hotbar0": {
+          "id": 484,
+          "count": 1,
+          "potionVar": "strong"
+        },
+        "stats": {
+          "broken": 0,
+          "placed": 0,
+          "kills": 0,
+          "deaths": 0,
+          "crafted": 0,
+          "distance": 0,
+          "playSec": 0,
+          "glideSec": 0,
+          "potions": 0,
+          "raidsWon": 0,
+          "trialsDone": 0,
+          "trades": 0,
+          "dims": {
+            "overworld": true
+          }
+        },
+        "ach": 26
+      }
+    },
+    {
+      "id": 10,
+      "name": "low FPS preset prompt logic",
+      "status": "PASS",
+      "evidence": {
+        "btnExists": true,
+        "presetBefore": "low",
+        "presetSet": "medium",
+        "shown": true,
+        "waitedSec": 16.6,
+        "btnText": "Low FPS (10). Tap to use Low graphics",
+        "presetAfterClick": "low",
+        "btnHiddenAfter": "none"
+      }
+    },
+    {
+      "id": 11,
+      "name": "exploit input (chat injection, seed/name lengths, malformed import)",
+      "status": "PASS",
+      "evidence": {
+        "chat": [
+          {
+            "payload": "<script>window.__xss=1</script>",
+            "mode": "survival",
+            "dayTime": 0.32
+          },
+          {
+            "payload": "/gamemode creative; DROP TABLE worlds",
+            "mode": "survival",
+            "dayTime": 0.32
+          },
+          {
+            "payload": "\";window.__xss=2;//",
+            "mode": "survival",
+            "dayTime": 0.32
+          },
+          {
+            "payload": "/time day<img src=x onerror=window.__xss",
+            "mode": "survival",
+            "dayTime": 0.32
+          }
+        ],
+        "xss": null,
+        "toastHtml": "Player: /time day&lt;img src=x onerror=window.__xss=3&gt;",
+        "toastHasScriptTag": false,
+        "nameMaxlength": "32",
+        "seedMaxlength": null,
+        "imports": [
+          {
+            "input": "null",
+            "result": "rejected:Not a Rockycraft world file"
+          },
+          {
+            "input": "42",
+            "result": "rejected:Not a Rockycraft world file"
+          },
+          {
+            "input": "\"string\"",
+            "result": "rejected:Not a Rockycraft world file"
+          },
+          {
+            "input": "{}",
+            "result": "rejected:Not a Rockycraft world file"
+          },
+          {
+            "input": "{\"format\":\"rockycraft-world\"}",
+            "result": "rejected:Not a Rockycraft world file"
+          },
+          {
+            "input": "{\"format\":\"rockycraft-world\",\"world\":{\"name\":\"x\"}}",
+            "result": "rejected:Not a Rockycraft world file"
+          },
+          {
+            "input": "{\"world\":{\"seed\":\"s\"}}",
+            "result": "rejected:Not a Rockycraft world file"
+          },
+          {
+            "input": "{\"format\":\"other\",\"world\":{\"name\":\"x\",\"seed\":\"s\",\"edits\":\"no",
+            "result": "rejected:Not a Rockycraft world file"
+          }
+        ],
+        "malformedJson": "rejected:Expected property name or '}' in JSON at position 1 (line 1 ",
+        "longNameLen": 500,
+        "longSeedLen": 500,
+        "note": "last import case + long name/seed recorded as evidence; PASS criteria = no XSS exec, core malformed imports rejected"
+      }
+    },
+    {
+      "id": 12,
+      "name": "adventure/spectator rules",
+      "status": "PASS",
+      "evidence": {
+        "adventureBreakBlocked": true,
+        "adventurePlaceBlocked": true,
+        "adventureMode": "adventure",
+        "spectatorMode": "spectator",
+        "spectatorFly": true,
+        "spectatorThrough": true,
+        "spectatorNoDamage": true,
+        "backToSurvival": "survival"
+      }
+    },
+    {
+      "id": 13,
+      "name": "achievements unlock",
+      "status": "PASS",
+      "evidence": {
+        "total": 26,
+        "before": [
+          "first_break",
+          "first_place",
+          "first_kill",
+          "first_craft"
+        ],
+        "newly": [
+          "diamond"
+        ],
+        "after": [
+          "first_break",
+          "first_place",
+          "first_kill",
+          "first_craft",
+          "diamond"
+        ],
+        "stats": {
+          "broken": 3,
+          "placed": 1,
+          "kills": 1,
+          "deaths": 0,
+          "crafted": 4,
+          "distance": 0,
+          "playSec": 0.65,
+          "glideSec": 0,
+          "potions": 0,
+          "raidsWon": 0,
+          "trialsDone": 0,
+          "trades": 0,
+          "dims": {
+            "overworld": true
+          }
+        }
+      }
+    }
+  ],
+  "findings": [
+    "FAIL 1 root cause: spawnPoint() uses heightAt() (130) but worldgen river carving (climate.river<0.030, h in SEA+1..SEA+8) removes surface to water at SEA=127; spawn column air 128-130, water 127, sand 126. Player falls into river (health stays 20). 4/5 sampled seeds unsafe (final-test-1, alpha-42, beta-99, delta-3); gamma-7 safe. Suggested fix: spawnPoint skip river columns / verify generated ground block.",
+    "FAIL 4 root cause: place/break across x=15|16 border PASS, but torch light does not cross when border cell (16,y,8) is opaque stone: seedBorder() in computeChunkLight only seeds the clamped border cell and skips it if opaque, so no path around via adjacent air. lightNear blk=0 with wall; lightNoWall blk=0.8 after removing wall cell. Suggested fix: seed neighbour emissive light into all border cells within range (or BFS across border), not only clamped cell.",
+    "Minor: Void Dragon boss bar persists in overworld village screenshot after returning from End.",
+    "Minor: main menu bottom buttons (Online Worlds/Skin Gallery) cut off at 844x390 viewport.",
+    "Minor: seed input has no maxlength (name maxlength=32); 500-char name/seed objects normalize without crash; all 8 malformed import cases rejected.",
+    "No game code edited (failures did not block remaining tests). Test script: ~/workspace/exn-apk/shots-tool/rocky-final-suite.mjs; probes rocky-spawn-probe.mjs, rocky-probe2/3/4.mjs in same dir."
+  ],
+  "bugfixRetest": {
+    "menu": {
+      "viewport": [
+        844,
+        390
+      ],
+      "buttons": [
+        {
+          "id": "btnPlay",
+          "found": true,
+          "text": "Play",
+          "top": 119,
+          "bottom": 152,
+          "left": 211,
+          "right": 633,
+          "visible": true
+        },
+        {
+          "id": "btnSettings",
+          "found": true,
+          "text": "Settings",
+          "top": 156,
+          "bottom": 189,
+          "left": 211,
+          "right": 633,
+          "visible": true
+        },
+        {
+          "id": "btnGoogle",
+          "found": true,
+          "text": "Sign in with Google",
+          "top": 193,
+          "bottom": 226,
+          "left": 211,
+          "right": 633,
+          "visible": true
+        },
+        {
+          "id": "btnFriends",
+          "found": true,
+          "text": "Play with Friends",
+          "top": 230,
+          "bottom": 263,
+          "left": 211,
+          "right": 633,
+          "visible": true
+        },
+        {
+          "id": "btnOnline",
+          "found": true,
+          "text": "Online Worlds",
+          "top": 267,
+          "bottom": 300,
+          "left": 211,
+          "right": 633,
+          "visible": true
+        },
+        {
+          "id": "btnSkins",
+          "found": true,
+          "text": "Skin Gallery",
+          "top": 304,
+          "bottom": 337,
+          "left": 211,
+          "right": 633,
+          "visible": true
+        },
+        {
+          "id": "dressing",
+          "found": true,
+          "text": "Dressing Room",
+          "top": 316,
+          "bottom": 353,
+          "left": 640,
+          "right": 830,
+          "visible": true
+        }
+      ]
+    },
+    "bossBar": {
+      "inEnd": "block (dragon present)",
+      "overworldImmediatelyAfterTravel": "none",
+      "overworldAfterWait": "none"
+    },
+    "note": "Entries 1 and 4 retested after bug fixes; other entries unchanged from previous suite run."
+  }
+}

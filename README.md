@@ -447,3 +447,48 @@ single-room structure (placeable/buildable, not yet worldgen-placed); raid
 triggers via ominous bottle/hook, not village bad-omen; boat/cart/horse
 movement is simplified physics; multiplayer remains PeerJS room-code sync,
 not server-authoritative; achievements/statistics unchanged.
+
+## Final gap pass (14 Dec)
+Counts: 569 blocks / 188 items / 407 recipes / 71 mobs / 31 enchantments /
+26 achievements / 3 dimensions. Save stays v4-compatible: all new state is
+under `currentWorld.features`, old saves load unchanged (verified headless,
+including shared-shulker migration into the first opened box).
+
+- Achievements + Statistics: counters (broken/placed/kills/deaths/crafted/
+  distance/play time/dimensions/glide) persisted in the save, 26 achievements
+  with unlock toast, pause menu screen lists locked/unlocked + statistics.
+- Game modes: create-world selector now Survival/Creative/Adventure/Spectator.
+  Adventure cannot break/place blocks but can interact, attack and eat.
+  Spectator flies through blocks, takes no damage/hunger, mobs ignore it,
+  cannot interact. `/gamemode ...` works in cheats worlds. Mode persists.
+- Trial chambers generate underground (seeded region candidate, y=36) with
+  trial spawner, vault, loot chests and an entrance tunnel.
+- Bad Omen raids: raid captains (banner pillagers on patrol) grant Bad Omen;
+  entering a village starts raid waves; winning grants Hero of the Village.
+- Shulker boxes hold per-box 27 slots keyed by position; breaking keeps the
+  contents in the item, placing restores them.
+- Potions: redstone = Extended (double duration), glowstone = Strong
+  (level II) where applicable, with name/badge and real level effects.
+- Elytra: 432 durability, drains while gliding, breaks at 0, repaired with
+  Phantom Membrane in an anvil (+108) or crafting; HUD bar shows durability.
+- Villagers follow schedules: workstation by day, bell/well gathering in the
+  evening, indoors/bed at night, and flee hostiles.
+- Guardians charge a visible beam for 2s then damage on line of sight;
+  elder guardians curse Mining Fatigue. Deep Warden fires a sonic boom
+  through blocks with darkness pulse and cooldown.
+- Friends: on join, the host sends seed + mode + chunkEdits snapshot
+  (capped at 180k chars, honest toast if too large) and the guest loads the
+  same world locally with edits applied.
+- Accessibility/localization: button-size slider + high-contrast toggle +
+  colorblind shape-icon note in Settings > Accessibility; English/Hindi
+  selector for main menu/pause/settings labels with English fallback.
+- Performance: chunk gen ~28-34 ms/chunk, gen+mesh ~160-182 ms/chunk in
+  headless swiftshader (software GL, slower than a phone GPU); in-game PERF
+  averages during the final verify run: gen 10.1 ms, mesh 62.3 ms, light
+  8.3 ms per chunk. Streaming queue is time-sliced by preset
+  (Low 4 / Medium 6 / High 8 / Ultra 10 ms per frame), AO is skipped on Low,
+  and the light lookup cache now uses per-chunk versions instead of a full
+  clear on every remesh.
+- ID List: Recipe Viewer at `id-list/recipes.html` (407 recipes exported from
+  the game registry by `id-list/export-recipes.mjs`, 3x3 grid, used-in
+  reverse lookup), linked from the ID List header. ID List now 1,272 entries.
