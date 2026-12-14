@@ -442,6 +442,25 @@ WOODS.forEach(w=>{addTile(w[0]+'Log',w[1],w[2],'log');addTile(w[0]+'LogTop',w[2]
 COLOR16.forEach(c=>{addTile('terracotta_'+c[0],c[1],c[1],'terracotta');addTile('concrete_'+c[0],c[1],c[1],'concrete');addTile('wool_'+c[0],c[1],c[1],'wool');addTile('glass_'+c[0],c[1],c[1],'glass');addTile('carpet_'+c[0],c[1],c[1],'wool');addTile('bed_'+c[0],c[1],c[1],'bed')});
 ['oak','stone','cobble','brick','sandstone','spruce','birch','deepslate','blackstone','quartz'].forEach(m=>{addTile('slab_'+m,'#9a9a9a','#7d7d7d','noise');addTile('stairs_'+m,'#9a9a9a','#7d7d7d','noise');addTile('fence_'+m,'#a58147','#7a5f33','planks');addTile('wall_'+m,'#8a8a8a','#6b6b6b','brick')});
 
+/* ===== PHASE A TILES: Nether (original procedural) ===== */
+[['netherBricks','#4a2326','#33171a','brick'],['redNetherBricks','#7a2a2a','#5d1f1f','brick'],
+['crackedNetherBricks','#452024','#2c1417','brick'],['chiseledNetherBricks','#52282c','#3a1c20','brick'],
+['soulSoil','#4f3d2e','#382b20','noise'],['magmaBlock','#8a3a14','#f27a1e','noise'],
+['netherQuartzOre','#7a2e2a','#f4f0e6','noise'],['netherGoldOre','#7a2e2a','#f7d038','noise'],
+['ancientDebris','#6b4a3a','#a87a52','noise'],['polishedBasalt','#5d5d63','#43434a','noise'],
+['smoothBasalt','#6b6b72','#55555e','noise'],['polishedBlackstone','#3d3745','#2a2531','brick'],
+['gildedBlackstone','#3a3340','#f7d038','noise'],['crimsonNylium','#a81e3a','#7a1428','noise'],
+['crimsonNyliumSide','#7a2e2a','#a81e3a','noise'],['warpedNylium','#1e8a7a','#14665a','noise'],
+['warpedNyliumSide','#7a2e2a','#1e8a7a','noise'],['crimsonStem','#7a1e2e','#5d1420','log'],
+['crimsonStemTop','#a83a4a','#7a1e2e','rings'],['warpedStem','#2a6b6b','#1e4f4f','log'],
+['warpedStemTop','#4a9a9a','#2a6b6b','rings'],['crimsonPlanks','#8a2a3a','#6b1e2c','planks'],
+['warpedPlanks','#2e7a7a','#225e5e','planks'],['shroomlight','#e8a86b','#c97a3a','noise'],
+['wartBlock','#9e1e2e','#7a1420','noise'],['warpedWartBlock','#1e7a6b','#14665a','noise'],
+['netherSprouts','#2e9a8a','#1e7a6b','plant'],['netherWartCrop','#c83a3a','#8a2424','plant'],
+['weepingVines','#a83a4a','#7a2434','plant'],['twistingVines','#2e9a7a','#1e7a5e','plant'],
+['portalTile','#7a2ae8','#b87af2','noise'],['fireTile','#f27a1e','#ffd23e','plant'],
+['soulFireTile','#2ab8e8','#a8ecff','plant'],['blazeSpawner','#3a3a42','#f27a1e','noise'],
+['netherBrickFence','#4a2326','#33171a','brick']].forEach(a=>addTile(a[0],a[1],a[2],a[3]));
 const tileIdx={};TILES.forEach((t,i)=>tileIdx[t]=i);
 function hash2(x,y,s){let h=Math.sin(x*127.1+y*311.7+s*74.7)*43758.5453;return h-Math.floor(h)}
 ['rose','tulip','dandelion','orchid','sunflower','vine','kelp','seagrass','sugarCane','bambooStalk','lilyPad','caveVines','sporeBlossom','dripleaf','hangingRoots'].forEach(n=>{if(EXTRA_TILES[n])EXTRA_TILES[n][2]='plant'});
@@ -859,7 +878,7 @@ SHAPE_MATS.forEach(m=>{const k=m[0].toUpperCase();
 const BLOCK_COUNT=Object.keys(BLOCKS).length;
 
 const isOpaque=id=>id!==0&&!(BLOCKS[id]&&(BLOCKS[id].transparent||BLOCKS[id].box));
-const isSolid=id=>id!==0&&id!==B.WATER&&id!==B.LAVA&&!(BLOCKS[id]&&BLOCKS[id].plant);
+const isSolid=id=>id!==0&&id!==B.WATER&&id!==B.LAVA&&!(BLOCKS[id]&&(BLOCKS[id].plant||BLOCKS[id].nonsolid));
 /* ============ NOISE / RNG ============ */
 function strSeed(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
 function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -1235,7 +1254,7 @@ function raycastBlock(maxDist=6){const dir=new RC.Vector3();camera.getWorldDirec
      tmZ=((dir.z>0?(z+1-camera.position.z):(camera.position.z-z)))*tdZ;
  let nx=0,ny=0,nz=0,t=0;
  for(let i=0;i<128;i++){const id=world.get(x,y,z);
-  if(id&&id!==B.WATER&&t>0)return{x,y,z,id,nx,ny,nz,dist:t};
+  if(id&&id!==B.WATER&&id!==B.PORTAL_X&&id!==B.PORTAL_Z&&id!==B.FIRE&&id!==B.SOUL_FIRE&&t>0)return{x,y,z,id,nx,ny,nz,dist:t};
   if(tmX<tmY&&tmX<tmZ){x+=stepX;t=tmX;tmX+=tdX;nx=-stepX;ny=0;nz=0}
   else if(tmY<tmZ){y+=stepY;t=tmY;tmY+=tdY;nx=0;ny=-stepY;nz=0}
   else{z+=stepZ;t=tmZ;tmZ+=tdZ;nx=0;ny=0;nz=-stepZ}
@@ -1931,7 +1950,7 @@ COLOR16.forEach(c=>{const n=c[0].toUpperCase();
 ].forEach(r=>recipe(r[0],r[1],r[2],r[3],r[4],r[5]||1));
 setTimeout(()=>Object.assign(SMELTS,{[B.SAND]:B.GLASS,[B.COBBLE]:B.STONE,[B.CLAY]:B.BRICK,[B.GRANITE]:B.POLISHED_GRANITE,
  [B.DIORITE]:B.POLISHED_DIORITE,[B.ANDESITE]:B.POLISHED_ANDESITE,[B.STONE_BRICKS]:B.CRACKED_STONE_BRICKS,
- [B.WET_SPONGE||B.SPONGE]:B.SPONGE,[B.NETHERRACK]:B.BRICK,[B.CACTUS]:B.GREEN_DYE||IT.COAL}),0);
+ [B.WET_SPONGE||B.SPONGE]:B.SPONGE,[B.NETHERRACK]:IT.NETHER_BRICK,[B.CACTUS]:B.GREEN_DYE||IT.COAL}),0);
 const RECIPE_COUNT=RECIPES.length;
 
 function trimPattern(rows){let g=rows.map(r=>r.split(''));
@@ -1990,7 +2009,7 @@ function containerAt(x,y,z,type){if(!currentWorld.containers)currentWorld.contai
  return c}
 const SMELTS={[B.IRON]:IT.IRON_INGOT,[B.GOLD]:IT.GOLD_INGOT,[B.COPPER]:IT.COPPER_INGOT,
  [B.SAND]:B.GLASS,[B.COBBLE]:B.STONE,[IT.RAW_MEAT]:IT.COOKED_MEAT,[B.CLAY]:B.BRICK};
-const fuelTime=id=>id===IT.COAL?80:[B.LOG,B.PLANKS,B.WORK,B.CHEST].includes(id)?15:id===IT.STICK?5:0;
+const fuelTime=id=>id===434?120:id===IT.COAL?80:[B.LOG,B.PLANKS,B.WORK,B.CHEST].includes(id)?15:id===IT.STICK?5:0;
 function tickFurnace(c,now){now=now||Date.now();let dt=Math.min(3600,(now-(c.last||now))/1000);c.last=now;
  let guard=0;
  while(dt>0&&guard++<10000){const out=SMELTS[c.input.id];
@@ -2020,7 +2039,7 @@ function spawnDrop(x,y,z,id,count,dur){if(!id||!count)return;
   const uv=new Float32Array(48);for(let f=0;f<6;f++)for(let v=0;v<4;v++){
    uv[(f*4+v)*2]=((tile%ATLAS.cols)+(v%2))/ATLAS.cols;
    uv[(f*4+v)*2+1]=1-(Math.floor(tile/ATLAS.cols)+1-(v>>1))/ATLAS.rows}
-  const g=new RC.BufferGeometry();const bm=m.babylon();
+  const g=new RC.BufferGeometry();
   /* simple: tint cube by block-ish color via material color */
   m.material.color.set([0,0x5da83c,0x8a5f3c,0x7d7d7d,0xdcd29a,0xffffff,0xa8d8f0,0x6b5230,0x3e7d26,0xb08d4f,0xdff6ff,0x2e6fd8,0x777777,0x333333][id]||0xaaaaaa)}
  m.position.set(x,y,z);scene.add(m);
@@ -2416,7 +2435,7 @@ function explodeAt(x,y,z,power){boomSound();spawnColorParticles(x,y,z,0xf27a1e,4
  for(let bx=Math.floor(x-R);bx<=x+R;bx++)for(let by=Math.floor(y-R);by<=y+R;by++)for(let bz=Math.floor(z-R);bz<=z+R;bz++){
   if(Math.hypot(bx+.5-x,by+.5-y,bz+.5-z)>R)continue;
   const id=world.get(bx,by,bz);
-  if(id&&id!==B.BEDROCK&&id!==B.WATER&&id!==B.LAVA&&Math.random()<.82)world.set(bx,by,bz,0)}
+  if(id&&id!==B.BEDROCK&&id!==B.WATER&&id!==B.LAVA&&id!==B.OBSIDIAN&&id!==B.CRYING_OBSIDIAN&&id!==B.PORTAL_X&&id!==B.PORTAL_Z&&id!==B.ANCIENT_DEBRIS&&id!==B.BLAZE_SPAWNER&&id!==B.NETHERITE_BLOCK&&Math.random()<.82)world.set(bx,by,bz,0)}
  const dp=Math.hypot(player.pos.x-x,player.pos.y+.9-y,player.pos.z-z);
  if(dp<5)damage(Math.round((5-dp)*3.2*(power||1)),'Boom Bug exploded!');
  for(const m of[...mobs]){const d=Math.hypot(m.pos.x-x,m.pos.y-y,m.pos.z-z);
@@ -2732,7 +2751,7 @@ class ChunkMaterial{
    'precision highp float;varying vec2 vUv;varying vec4 vCol;varying vec3 vWp;'+
    'uniform sampler2D tex;uniform vec3 skyTint;uniform vec3 fogColor;uniform vec3 camPos;'+
    'uniform float fogNear;uniform float fogFar;uniform float alphaVal;uniform float cutout;'+
-   'uniform float time;uniform vec4 waterRect;uniform vec4 lavaRect;'+
+   'uniform float time;uniform vec4 waterRect;uniform vec4 lavaRect;uniform vec4 portalRect;'+
    'void main(){vec2 uv=vUv;'+
    'if(uv.x>=waterRect.x&&uv.x<waterRect.z&&uv.y>=waterRect.y&&uv.y<waterRect.w){'+
    ' float w=waterRect.z-waterRect.x,h=waterRect.w-waterRect.y;'+
@@ -2742,6 +2761,10 @@ class ChunkMaterial{
    ' float w2=lavaRect.z-lavaRect.x,h2=lavaRect.w-lavaRect.y;'+
    ' uv.x=lavaRect.x+mod(uv.x-lavaRect.x+sin(vWp.z*1.3+time*.7)*0.003,w2);'+
    ' uv.y=lavaRect.y+mod(uv.y-lavaRect.y+time*0.004,h2);}'+
+   'if(uv.x>=portalRect.x&&uv.x<portalRect.z&&uv.y>=portalRect.y&&uv.y<portalRect.w){'+
+   ' float w3=portalRect.z-portalRect.x,h3=portalRect.w-portalRect.y;'+
+   ' uv.x=portalRect.x+mod(uv.x-portalRect.x+sin(vWp.y*2.1+time*1.4)*0.006,w3);'+
+   ' uv.y=portalRect.y+mod(uv.y-portalRect.y-time*0.03,h3);}'+
    'vec4 t=texture2D(tex,uv);if(cutout>0.5&&t.a<0.35)discard;'+
    'vec3 light=skyTint*pow(max(vCol.r,0.0),1.5)+vec3(0.86,0.62,0.38)*pow(max(vCol.g,0.0),1.65);'+
    'vec3 col=t.rgb*vCol.b*light;'+
@@ -2751,11 +2774,12 @@ class ChunkMaterial{
   const m=new BABYLON.ShaderMaterial('chunk'+(this.trans?'Tr':'Op'),BScene,
    {vertex:'chunk',fragment:'chunk'},
    {attributes:['position','uv','color'],
-    uniforms:['worldViewProjection','world','skyTint','fogColor','camPos','fogNear','fogFar','alphaVal','cutout','time','waterRect','lavaRect']});
+    uniforms:['worldViewProjection','world','skyTint','fogColor','camPos','fogNear','fogFar','alphaVal','cutout','time','waterRect','lavaRect','portalRect']});
   m.setTexture('tex',ATLAS.tex.babylon());
   m.setColor3('skyTint',new BABYLON.Color3(1,1,1));
   m.setColor3('fogColor',new BABYLON.Color3(.53,.81,.92));
   const lt=tileIdx.lava;m.setVector4('lavaRect',new BABYLON.Vector4((lt%ATLAS.cols)/ATLAS.cols,1-(Math.floor(lt/ATLAS.cols)+1)/ATLAS.rows,((lt%ATLAS.cols)+1)/ATLAS.cols,1-Math.floor(lt/ATLAS.cols)/ATLAS.rows));
+  const pt=tileIdx.portalTile;m.setVector4('portalRect',new BABYLON.Vector4((pt%ATLAS.cols)/ATLAS.cols,1-(Math.floor(pt/ATLAS.cols)+1)/ATLAS.rows,((pt%ATLAS.cols)+1)/ATLAS.cols,1-Math.floor(pt/ATLAS.cols)/ATLAS.rows));
   m.setVector3('camPos',new BABYLON.Vector3(0,140,0));
   m.setFloat('fogNear',40);m.setFloat('fogFar',110);
   m.setFloat('alphaVal',this.trans?.78:1);
@@ -4470,6 +4494,1035 @@ setInterval(()=>{if(!inGame||!world||playerDead)return;
 window.RockyStep6={exportWorldData,importWorldData,normalizeWorld,editsToChunks,
  chunksToEdits,perfReport,PERF,scheduleRemesh,mergeLiquidTops,
  saveNow:()=>saveCurrentWorld(),worlds:()=>worldsData()};
+
+
+/* ================================================================
+   PHASE A: NETHER DIMENSION + PORTAL (original Rockycraft work)
+   Dimension system, nether terrain/biomes, portal linking 8:1,
+   nether mobs, fortress/bastion/ruined portal, netherite.
+   ================================================================ */
+let currentDimension='overworld';
+const DIM_NAMES={overworld:'Overworld',nether:'Nether'};
+/* ---------- items ---------- */
+Object.assign(IT,{FLINT:430,FLINT_STEEL:431,QUARTZ:432,GOLD_NUGGET:433,BLAZE_ROD:434,
+ BLAZE_POWDER:435,GHAST_TEAR:436,MAGMA_CREAM:437,NETHER_WART:438,NETHERITE_SCRAP:439,
+ NETHERITE_INGOT:440,FIRE_CHARGE:441,GLOWSTONE_DUST:442,ENDER_PEARL:443,NETHER_BRICK:444});
+defI(IT.FLINT,'Flint',{color:'#4a4a4a'});defI(IT.FLINT_STEEL,'Flint and Steel',{stack:1,maxDur:64,color:'#8a8a8a'});
+defI(IT.QUARTZ,'Nether Quartz',{color:'#f4f0e6'});defI(IT.GOLD_NUGGET,'Gold Nugget',{color:'#f7d038'});
+defI(IT.BLAZE_ROD,'Blaze Rod',{color:'#f2a81e',fuel:120});defI(IT.BLAZE_POWDER,'Blaze Powder',{color:'#e8871e'});
+defI(IT.GHAST_TEAR,'Ghast Tear',{color:'#e8f4f8'});defI(IT.MAGMA_CREAM,'Magma Cream',{color:'#e85a10'});
+defI(IT.NETHER_WART,'Nether Wart',{color:'#c83a3a'});defI(IT.NETHERITE_SCRAP,'Netherite Scrap',{color:'#7a5a4a'});
+defI(IT.NETHERITE_INGOT,'Netherite Ingot',{color:'#4a3a3a'});defI(IT.FIRE_CHARGE,'Fire Charge',{color:'#f27a1e'});
+defI(IT.GLOWSTONE_DUST,'Glowstone Dust',{color:'#f2d83a'});defI(IT.ENDER_PEARL,'Ender Pearl',{color:'#1e9a7a'});
+defI(IT.NETHER_BRICK,'Nether Brick',{color:'#4a2326'});
+/* netherite tools 250-253 + hoe 254, armor 340-343 */
+TOOL_TYPES.forEach((type,ty)=>defI(250+ty,'Netherite '+type[0].toUpperCase()+type.slice(1),
+ {tool:type,tier:5,speed:6.5,maxDur:2031,level:4,color:'#4a3a3a',stack:1,
+  damage:type==='sword'?11:3}));
+defI(254,'Netherite Hoe',{tool:'hoe',tier:5,speed:6.5,maxDur:2031,level:4,color:'#4a3a3a',stack:1,damage:3});
+ARMOR_PARTS.forEach((p,pi)=>defI(340+pi,'Netherite '+p,
+ {armor:pi,color:'#4a3a3a',defense:[3,9,7,3][pi],stack:1}));
+const _itemCanvasN=itemCanvas;
+itemCanvas=function(id,size){size=size||48;const def=ITEMS[id];
+ if(!def||id<250&&id<430||BLOCKS[id])return _itemCanvasN(id,size);
+ if(def.tool||def.armor!==undefined)return _itemCanvasN(id,size);
+ const c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d'),u=size/16;
+ const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x*u,y*u,w*u,h*u)};
+ const col=def.color||'#aaaaaa';
+ if(id===IT.FLINT_STEEL){R(3,9,6,4,'#6b6b6b');R(9,5,4,6,'#3a3a3a');R(10,3,2,3,'#f27a1e');R(11,2,1,2,'#ffd23e')}
+ else if(id===IT.BLAZE_ROD){g.strokeStyle='#f2a81e';g.lineWidth=2.6*u;g.beginPath();g.moveTo(4*u,13*u);g.lineTo(12*u,3*u);g.stroke();
+  R(11,2,2,2,'#ffd23e');R(6,8,2,2,'#e8871e')}
+ else if(id===IT.ENDER_PEARL||id===IT.GHAST_TEAR){g.fillStyle=col;g.beginPath();g.arc(8*u,8*u,4.6*u,0,7);g.fill();
+  R(6,5,2,2,'#ffffff')}
+ else if(id===IT.NETHER_WART){for(let i=0;i<6;i++){R(3+i*2,6+(i%3),2,6,'#8a2424');R(3+i*2,4+(i%3),2,3,'#c83a3a')}}
+ else if(id===IT.FIRE_CHARGE){g.fillStyle='#e85a10';g.beginPath();g.arc(8*u,9*u,4.6*u,0,7);g.fill();
+  R(7,2,2,4,'#ffd23e');R(6,5,4,3,'#f27a1e')}
+ else{R(4,6,8,6,col);R(5,5,6,2,col);R(6,7,2,2,'rgba(255,255,255,.55)')}
+ return c};
+/* ---------- blocks ---------- */
+const NB=(key,name,tile,hard,opts)=>defNew(key,name,tile,hard,opts);
+NB('NETHER_BRICKS','Nether Bricks','netherBricks',2);
+NB('RED_NETHER_BRICKS','Red Nether Bricks','redNetherBricks',2);
+NB('CRACKED_NETHER_BRICKS','Cracked Nether Bricks','crackedNetherBricks',2);
+NB('CHISELED_NETHER_BRICKS','Chiseled Nether Bricks','chiseledNetherBricks',2);
+NB('SOUL_SOIL','Soul Soil','soulSoil',.5);
+NB('MAGMA_BLOCK','Magma Block','magmaBlock',.5,{glow:true});
+NB('NETHER_QUARTZ_ORE','Nether Quartz Ore','netherQuartzOre',2.6);
+NB('NETHER_GOLD_ORE','Nether Gold Ore','netherGoldOre',2.6);
+NB('ANCIENT_DEBRIS','Ancient Debris','ancientDebris',8);
+NB('POLISHED_BASALT','Polished Basalt','polishedBasalt',1.6);
+NB('SMOOTH_BASALT','Smooth Basalt','smoothBasalt',1.6);
+NB('POLISHED_BLACKSTONE','Polished Blackstone','polishedBlackstone',1.8);
+NB('GILDED_BLACKSTONE','Gilded Blackstone','gildedBlackstone',1.8);
+NB('CRIMSON_NYLIUM','Crimson Nylium','crimsonNyliumSide',.6,{top:'crimsonNylium',bottom:'netherrack'});
+NB('WARPED_NYLIUM','Warped Nylium','warpedNyliumSide',.6,{top:'warpedNylium',bottom:'netherrack'});
+NB('CRIMSON_STEM','Crimson Stem','crimsonStem',1.2,{top:'crimsonStemTop'});
+NB('WARPED_STEM','Warped Stem','warpedStem',1.2,{top:'warpedStemTop'});
+NB('CRIMSON_PLANKS','Crimson Planks','crimsonPlanks',1.2);
+NB('WARPED_PLANKS','Warped Planks','warpedPlanks',1.2);
+NB('SHROOMLIGHT','Shroomlight','shroomlight',.8,{glow:true});
+NB('WART_BLOCK','Nether Wart Block','wartBlock',.8);
+NB('WARPED_WART_BLOCK','Warped Wart Block','warpedWartBlock',.8);
+NB('NETHER_SPROUTS','Nether Sprouts','netherSprouts',.05,{transparent:true,plant:true});
+NB('WART_CROP','Nether Wart','netherWartCrop',.05,{transparent:true,plant:true});
+NB('WEEPING_VINES','Weeping Vines','weepingVines',.05,{transparent:true,plant:true});
+NB('TWISTING_VINES','Twisting Vines','twistingVines',.05,{transparent:true,plant:true});
+NB('PORTAL_X','Nether Portal','portalTile',999,{transparent:true,nonsolid:true,glow:true,box:[0,0,.38,1,1,.62]});
+NB('PORTAL_Z','Nether Portal','portalTile',999,{transparent:true,nonsolid:true,glow:true,box:[.38,0,0,.62,1,1]});
+NB('FIRE','Fire','fireTile',999,{transparent:true,nonsolid:true,glow:true,plant:true});
+NB('SOUL_FIRE','Soul Fire','soulFireTile',999,{transparent:true,nonsolid:true,glow:true,plant:true});
+NB('BLAZE_SPAWNER','Blaze Spawner','blazeSpawner',5,{transparent:true,glow:true});
+[['NB','Nether Brick','netherBricks'],['PB','Polished Blackstone','polishedBlackstone'],
+ ['CR','Crimson','crimsonPlanks'],['WR','Warped','warpedPlanks']].forEach(m=>{
+ defNew(m[0]+'_SLAB',m[1]+' Slab',m[2],1.4,{transparent:true,box:[0,0,0,1,.5,1]});
+ defNew(m[0]+'_STAIRS',m[1]+' Stairs',m[2],1.4,{transparent:true,box:[0,0,0,1,.55,1],stairs:true});
+ defNew(m[0]+'_FENCE',m[1]+' Fence',m[2],1.4,{transparent:true,box:[.38,0,.38,.62,1,.62]});
+ defNew(m[0]+'_WALL',m[1]+' Wall',m[2],1.6,{transparent:true,box:[.25,0,.25,.75,1,.75]})});
+/* ---------- recipes / smelting / drops / tools ---------- */
+recipe('flint_steel','Flint and Steel',['I ',' F'],{I:IT.IRON_INGOT,F:IT.FLINT},IT.FLINT_STEEL);
+recipe('nether_bricks','Nether Bricks',['BB','BB'],{B:IT.NETHER_BRICK},B.NETHER_BRICKS);
+recipe('red_nether_bricks','Red Nether Bricks',['BW','WB'],{B:B.NETHER_BRICKS,W:B.WART_BLOCK},B.RED_NETHER_BRICKS,2);
+recipe('chiseled_nether','Chiseled Nether Bricks',['S','S'],{S:B.NB_SLAB},B.CHISELED_NETHER_BRICKS);
+recipe('polished_basalt','Polished Basalt',['BB','BB'],{B:B.BASALT},B.POLISHED_BASALT,4);
+recipe('polished_blackstone','Polished Blackstone',['BB','BB'],{B:B.BLACKSTONE},B.POLISHED_BLACKSTONE,4);
+recipe('quartz_block2','Block of Quartz',['QQ','QQ'],{Q:IT.QUARTZ},B.QUARTZ_BLOCK);
+recipe('glowstone2','Glowstone',['GG','GG'],{G:IT.GLOWSTONE_DUST},B.GLOWSTONE);
+recipe('magma_block','Magma Block',['CC','CC'],{C:IT.MAGMA_CREAM},B.MAGMA_BLOCK);
+recipe('crimson_planks','Crimson Planks',['L'],{L:B.CRIMSON_STEM},B.CRIMSON_PLANKS,4);
+recipe('warped_planks','Warped Planks',['L'],{L:B.WARPED_STEM},B.WARPED_PLANKS,4);
+recipe('blaze_powder','Blaze Powder',['R'],{R:IT.BLAZE_ROD},IT.BLAZE_POWDER,2);
+recipe('magma_cream','Magma Cream',['BS'],{B:IT.BLAZE_POWDER,S:B.SLIME_BLOCK},IT.MAGMA_CREAM);
+recipe('fire_charge','Fire Charge',['GC','CC'],{G:IT.GUNPOWDER,C:IT.BLAZE_POWDER},IT.FIRE_CHARGE,3);
+recipe('gold_nuggets','Gold Nuggets',['G'],{G:IT.GOLD_INGOT},IT.GOLD_NUGGET,9);
+recipe('gold_ingot_nug','Gold Ingot',['NNN','NNN','NNN'],{N:IT.GOLD_NUGGET},IT.GOLD_INGOT);
+recipe('netherite_ingot','Netherite Ingot',['SGS','GSG','SG '],{S:IT.NETHERITE_SCRAP,G:IT.GOLD_INGOT},IT.NETHERITE_INGOT);
+recipe('netherite_block2','Block of Netherite',['III','III','III'],{I:IT.NETHERITE_INGOT},B.NETHERITE_BLOCK);
+[['NB','Nether Brick',B.NETHER_BRICKS],['PB','Polished Blackstone',B.POLISHED_BLACKSTONE],
+ ['CR','Crimson',B.CRIMSON_PLANKS],['WR','Warped',B.WARPED_PLANKS]].forEach(m=>{
+ recipe(m[0].toLowerCase()+'_slab',m[1]+' Slab',['MMM'],{M:m[2]},B[m[0]+'_SLAB'],6);
+ recipe(m[0].toLowerCase()+'_stairs',m[1]+' Stairs',['M  ','MM ','MMM'],{M:m[2]},B[m[0]+'_STAIRS'],4);
+ recipe(m[0].toLowerCase()+'_fence',m[1]+' Fence',['MSM','MSM'],{M:m[2],S:IT.STICK},B[m[0]+'_FENCE'],3);
+ recipe(m[0].toLowerCase()+'_wall',m[1]+' Wall',['MMM','MMM'],{M:m[2]},B[m[0]+'_WALL'],6)});
+Object.assign(SMELTS,{[B.ANCIENT_DEBRIS]:IT.NETHERITE_SCRAP,[B.NETHERRACK]:IT.NETHER_BRICK,
+ [B.BASALT]:B.SMOOTH_BASALT,[B.NETHER_BRICKS]:B.CRACKED_NETHER_BRICKS,
+ [B.CRIMSON_STEM]:IT.COAL,[B.WARPED_STEM]:IT.COAL});
+const _blockToolN=blockTool;
+blockTool=function(id){
+ if([B.NETHERRACK,B.NETHER_BRICKS,B.RED_NETHER_BRICKS,B.CRACKED_NETHER_BRICKS,B.CHISELED_NETHER_BRICKS,
+  B.MAGMA_BLOCK,B.NETHER_QUARTZ_ORE,B.NETHER_GOLD_ORE,B.ANCIENT_DEBRIS,B.BASALT,B.POLISHED_BASALT,
+  B.SMOOTH_BASALT,B.BLACKSTONE,B.POLISHED_BLACKSTONE,B.GILDED_BLACKSTONE,B.BLAZE_SPAWNER,
+  B.GLOWSTONE,B.BONE_BLOCK].includes(id))return'pickaxe';
+ if([B.CRIMSON_STEM,B.WARPED_STEM,B.CRIMSON_PLANKS,B.WARPED_PLANKS].includes(id))return'axe';
+ if([B.SOUL_SAND,B.SOUL_SOIL,B.CRIMSON_NYLIUM,B.WARPED_NYLIUM].includes(id))return'shovel';
+ return _blockToolN(id)};
+const _dropForN=dropFor;
+dropFor=function(id,tool){const lvl=tool?tool.level:-1;
+ switch(id){
+  case B.NETHER_QUARTZ_ORE:return lvl>=0?[[IT.QUARTZ,1]]:[];
+  case B.NETHER_GOLD_ORE:return lvl>=0?[[IT.GOLD_NUGGET,2+Math.floor(Math.random()*4)]]:[];
+  case B.ANCIENT_DEBRIS:return lvl>=3?[[B.ANCIENT_DEBRIS,1]]:[];
+  case B.GLOWSTONE:return[[IT.GLOWSTONE_DUST,2+Math.floor(Math.random()*3)]];
+  case B.GRAVEL:return Math.random()<.14?[[IT.FLINT,1]]:[[B.GRAVEL,1]];
+  case B.WART_CROP:return[[IT.NETHER_WART,2+Math.floor(Math.random()*3)]];
+  case B.GILDED_BLACKSTONE:return Math.random()<.1?[[IT.GOLD_NUGGET,2+Math.floor(Math.random()*4)]]:[[B.GILDED_BLACKSTONE,1]];
+  case B.PORTAL_X:case B.PORTAL_Z:case B.FIRE:case B.SOUL_FIRE:return[];
+  default:return _dropForN(id,tool)}};
+
+/* ---------- nether biomes ---------- */
+Object.assign(BIOME_INFO,{
+ nether_wastes:{name:'Nether Wastes',story:'Lava oceans, fire and Ember Blazes. Watch your step.',sky:[.25,.06,.05],water:'#e85a10',mob:'blaze'},
+ soul_valley:{name:'Soul Sand Valley',story:'Soul sand slows your feet. Ash Skeletons roam the bones.',sky:[.12,.16,.20],water:'#5dd8f2',mob:'ashskeleton'},
+ crimson_forest:{name:'Crimson Forest',story:'Red stems and Tusk Hogs. Gold Piglins trade here.',sky:[.35,.08,.10],water:'#e85a10',mob:'piglin'},
+ warped_forest:{name:'Warped Forest',story:'Teal stems and quiet Void Walkers. The safest nether woods.',sky:[.05,.22,.22],water:'#2ab8a8',mob:'voidwalker'},
+ basalt_deltas:{name:'Basalt Deltas',story:'Black basalt columns and Magma Cubes bouncing in ash.',sky:[.18,.16,.18],water:'#e85a10',mob:'magmacube'}});
+World.prototype.netherBiomeAt=function(x,z){
+ const t=this.noise2.fbm(x*.0028+900,z*.0028-600,3);
+ const m=this.noise2.fbm(x*.0031-1200,z*.0031+800,3);
+ if(t>.30)return m>0?'crimson_forest':'basalt_deltas';
+ if(t<-.30)return m>0?'warped_forest':'soul_valley';
+ if(m>.42)return'soul_valley';
+ if(m<-.42)return'basalt_deltas';
+ return'nether_wastes'};
+World.prototype.netherHeight=function(x,z){
+ const n=this.noise;
+ const base=66+n.fbm(x*.012+300,z*.012-300,4)*20;
+ const ridge=Math.max(0,n.fbm(x*.006-500,z*.006+500,3)-.05);
+ return clamp(Math.floor(base+ridge*ridge*90),34,118)};
+const _biomeAtN=World.prototype.biomeAt;
+World.prototype.biomeAt=function(x,z){
+ if(this.cfg.dimension==='nether')return this.netherBiomeAt(x,z);
+ return _biomeAtN.call(this,x,z)};
+const _heightAtN=World.prototype.heightAt;
+World.prototype.heightAt=function(x,z){
+ if(this.cfg.dimension==='nether')return this.netherHeight(x,z);
+ return _heightAtN.call(this,x,z)};
+const _spawnPointN=World.prototype.spawnPoint;
+World.prototype.spawnPoint=function(){
+ if(this.cfg.dimension!=='nether')return _spawnPointN.call(this);
+ for(let r=0;r<200;r+=3)for(let a=0;a<12;a++){
+  const x=Math.round(Math.cos(a/12*6.283)*r),z=Math.round(Math.sin(a/12*6.283)*r);
+  const h=this.netherHeight(x,z);
+  if(h>46&&h<104)return{x:x+.5,y:h+1.01,z:z+.5}}
+ return{x:.5,y:this.netherHeight(0,0)+1.01,z:.5}};
+/* ---------- structures (deterministic, stamped per chunk slice) ---------- */
+function structOrigin(seed,cx,cz,cell,salt,chance){
+ const gx=Math.floor(cx/cell),gz=Math.floor(cz/cell);
+ if(hash2(gx*7+salt,gz*7-salt,seed%7919)>chance)return null;
+ const ocx=gx*cell+1+Math.floor(hash2(gx,gz+salt,seed%104729)*(cell-2));
+ const ocz=gz*cell+1+Math.floor(hash2(gz,gx-salt,seed%1299709)*(cell-2));
+ return{ox:ocx*CH+8,oz:ocz*CH+8,gx,gz}}
+function stampBox(w,data,idx,cx,cz,x0,y0,z0,x1,y1,z1,id,hollow){
+ for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++){
+  if(hollow&&x>x0&&x<x1&&y>y0&&y<y1&&z>z0&&z<z1)continue;
+  const lx=x-cx*CH,lz=z-cz*CH;
+  if(lx>=0&&lx<16&&lz>=0&&lz<16&&y>0&&y<H)data[idx(lx,y,lz)]=id}}
+function stampChest(w,data,idx,cx,cz,x,y,z,loot){
+ const lx=x-cx*CH,lz=z-cz*CH;
+ if(lx<0||lx>15||lz<0||lz>15)return;
+ data[idx(lx,y,lz)]=B.CHEST;
+ if(w.cfg.containers&&!w.cfg.menu){
+  const k=x+','+y+','+z;
+  if(!w.cfg.containers[k]){
+   const slots=normArr(null,27);
+   loot.forEach((it,i)=>{if(it)slots[i*3]={id:it[0],count:it[1]}});
+   w.cfg.containers[k]={type:'chest',slots}}}}
+function stampFortress(w,data,idx,cx,cz){
+ const o=structOrigin(w.seed,cx,cz,24,11,.6);if(!o)return;
+ const y=96,ox=o.ox,oz=o.oz;
+ if(Math.abs(cx*CH+8-ox)>56||Math.abs(cz*CH+8-oz)>32)return;
+ /* main bridge */
+ stampBox(w,data,idx,cx,cz,ox-34,y,oz-2,ox+34,y,oz+2,B.NETHER_BRICKS);
+ stampBox(w,data,idx,cx,cz,ox-34,y+1,oz-2,ox+34,y+1,oz-2,B.NB_FENCE);
+ stampBox(w,data,idx,cx,cz,ox-34,y+1,oz+2,ox+34,y+1,oz+2,B.NB_FENCE);
+ for(let px=ox-30;px<=ox+30;px+=10)
+  stampBox(w,data,idx,cx,cz,px,y-14,oz-1,px+1,y-1,oz+1,B.NETHER_BRICKS);
+ /* towers with blaze spawner */
+ [-24,0,24].forEach(tx=>{
+  stampBox(w,data,idx,cx,cz,ox+tx-3,y+1,oz-3,ox+tx+3,y+9,oz+3,B.NETHER_BRICKS,true);
+  stampBox(w,data,idx,cx,cz,ox+tx-4,y+10,oz-4,ox+tx+4,y+10,oz+4,B.NETHER_BRICKS);
+  stampBox(w,data,idx,cx,cz,ox+tx,y+1,oz-3,ox+tx,y+3,oz-3,0);
+  stampBox(w,data,idx,cx,cz,ox+tx,y+1,oz+3,ox+tx,y+3,oz+3,0);
+  const lx=ox+tx-cx*CH,lz=oz-cz*CH;
+  if(lx>=0&&lx<16&&lz>=0&&lz<16)data[idx(lx,y+5,lz)]=B.BLAZE_SPAWNER});
+ /* corridor + wart room */
+ stampBox(w,data,idx,cx,cz,ox+8,y+1,oz-7,ox+20,y+6,oz-3,B.NETHER_BRICKS,true);
+ stampBox(w,data,idx,cx,cz,ox+9,y+1,oz-6,ox+19,y+1,oz-4,B.SOUL_SAND);
+ for(let x=ox+10;x<=ox+18;x+=2)stampBox(w,data,idx,cx,cz,x,y+2,oz-5,x,y+2,oz-5,B.WART_CROP);
+ stampBox(w,data,idx,cx,cz,ox+14,y+1,oz-3,ox+14,y+3,oz-3,0);
+ stampChest(w,data,idx,cx,cz,ox-24,y+1,oz,
+  [[IT.BLAZE_ROD,2],[IT.NETHER_WART,4],[IT.GOLD_INGOT,3],[B.SADDLE||IT.LEATHER,1],[IT.DIAMOND,1]]);
+ stampChest(w,data,idx,cx,cz,ox+19,y+2,oz-6,
+  [[IT.NETHER_WART,6],[IT.GLOWSTONE_DUST,4],[IT.IRON_INGOT,4]])}
+function stampBastion(w,data,idx,cx,cz){
+ const o=structOrigin(w.seed,cx,cz,28,23,.55);if(!o)return;
+ const ox=o.ox,oz=o.oz,y=72;
+ if(Math.abs(cx*CH+8-ox)>40||Math.abs(cz*CH+8-oz)>40)return;
+ stampBox(w,data,idx,cx,cz,ox-12,y,oz-12,ox+12,y,oz+12,B.POLISHED_BLACKSTONE);
+ stampBox(w,data,idx,cx,cz,ox-12,y+1,oz-12,ox+12,y+13,oz+12,B.BLACKSTONE,true);
+ stampBox(w,data,idx,cx,cz,ox-13,y+14,oz-13,ox+13,y+14,oz+13,B.POLISHED_BLACKSTONE);
+ stampBox(w,data,idx,cx,cz,ox-1,y+1,oz+12,ox+1,y+4,oz+12,0);
+ [[-9,-9],[9,-9],[-9,9],[9,9],[0,0]].forEach(p=>{
+  stampBox(w,data,idx,cx,cz,ox+p[0],y+1,oz+p[1],ox+p[0],y+5,oz+p[1],B.BLACKSTONE);
+  stampBox(w,data,idx,cx,cz,ox+p[0],y+6,oz+p[1],ox+p[0],y+6,oz+p[1],B.GOLD_BLOCK)});
+ stampBox(w,data,idx,cx,cz,ox-6,y+1,oz-6,ox+6,y+1,oz+6,B.GILDED_BLACKSTONE);
+ stampChest(w,data,idx,cx,cz,ox,y+2,oz-9,
+  [[IT.GOLD_INGOT,6],[B.ANCIENT_DEBRIS,1],[IT.NETHERITE_SCRAP,1],[IT.GOLD_NUGGET,9],[IT.DIAMOND,2]]);
+ stampChest(w,data,idx,cx,cz,ox-9,y+1,oz+9,
+  [[IT.GOLD_INGOT,4],[IT.BLAZE_POWDER,2],[B.GLOWSTONE,2]])}
+function stampRuinedPortal(w,data,idx,cx,cz,nether){
+ const o=structOrigin(w.seed,cx,cz,nether?16:18,nether?37:41,.55);if(!o)return;
+ const ox=o.ox,oz=o.oz;
+ if(Math.abs(cx*CH+8-ox)>24||Math.abs(cz*CH+8-oz)>24)return;
+ const gy=nether?w.netherHeight(ox,oz):w.heightAt(ox,oz);
+ if(!nether&&(gy<=SEA+1||gy>=H-20))return;
+ const y=gy+1,rng=mulberry(w.seed^(ox*31)^(oz*17)^0x9e37);
+ stampBox(w,data,idx,cx,cz,ox-3,gy,oz-2,ox+3,gy,oz+2,B.NETHERRACK);
+ /* broken 4x5 frame along x, some blocks missing / crying */
+ for(let dx=-1;dx<=2;dx++)for(let dy=0;dy<5;dy++){
+  const edge=dx===-1||dx===2||dy===0||dy===4;if(!edge)continue;
+  if(rng()<.22)continue;
+  stampBox(w,data,idx,cx,cz,ox+dx,y+dy,oz,ox+dx,y+dy,oz,
+   rng()<.25?B.CRYING_OBSIDIAN:B.OBSIDIAN)}
+ stampBox(w,data,idx,cx,cz,ox-2,y,oz+1,ox-2,y,oz+1,B.MAGMA_BLOCK);
+ stampBox(w,data,idx,cx,cz,ox+3,y,oz-1,ox+3,y,oz-1,B.GOLD_BLOCK);
+ stampChest(w,data,idx,cx,cz,ox+2,y,oz+2,
+  [[IT.FLINT_STEEL,1],[IT.GOLD_NUGGET,5],[B.OBSIDIAN,2],[IT.FIRE_CHARGE,1]])}
+function findFortress(w){
+ for(let gx=-3;gx<=3;gx++)for(let gz=-3;gz<=3;gz++){
+  const cx=gx*24+8,cz=gz*24+8;
+  const o=structOrigin(w.seed,cx,cz,24,11,.6);
+  if(o)return{x:o.ox,y:97,z:o.oz}}
+ return null}
+/* ---------- nether chunk generation ---------- */
+const NETHER_LAVA=44;
+function genNetherChunk(w,cx,cz){
+ const data=new Uint16Array(CH*H*CH),idx=(x,y,z)=>x+CH*(z+CH*y);
+ const rng=mulberry(w.seed^(cx*374761393)^(cz*668265263)^0x4e455448);
+ for(let x=0;x<CH;x++)for(let z=0;z<CH;z++){
+  const wx=cx*CH+x,wz=cz*CH+z,biome=w.netherBiomeAt(wx,wz);
+  const h=w.netherHeight(wx,wz);
+  const ceil=148+Math.floor(w.noise.fbm(wx*.01-800,wz*.01+800,3)*16);
+  const patch=hash2(Math.floor(wx/5),Math.floor(wz/5),w.seed%613);
+  for(let y=0;y<H;y++){
+   let id=0;
+   if(y<=1||(y===2&&hash2(wx,wz,w.seed%89)<.6))id=B.BEDROCK;
+   else if(y>=H-2||(y===H-3&&hash2(wx*2,wz*2,w.seed%97)<.6))id=B.BEDROCK;
+   else if(y>=ceil)id=B.NETHERRACK;
+   else if(y<=h){
+    id=B.NETHERRACK;
+    const depth=h-y;
+    if(depth===0){
+     if(biome==='soul_valley')id=patch<.55?B.SOUL_SAND:B.SOUL_SOIL;
+     else if(biome==='crimson_forest')id=B.CRIMSON_NYLIUM;
+     else if(biome==='warped_forest')id=B.WARPED_NYLIUM;
+     else if(biome==='basalt_deltas')id=patch<.6?B.BASALT:patch<.85?B.BLACKSTONE:B.MAGMA_BLOCK;
+     else id=patch<.12?B.GRAVEL:patch<.2?B.MAGMA_BLOCK:B.NETHERRACK;
+     if(h<=NETHER_LAVA+1)id=patch<.4?B.MAGMA_BLOCK:B.NETHERRACK}
+    else if(depth<4){
+     if(biome==='soul_valley')id=B.SOUL_SOIL;
+     else if(biome==='basalt_deltas')id=patch<.5?B.BASALT:B.BLACKSTONE}
+    /* cavern carving inside terrain */
+    if(y>10&&y<h-2&&w.noise.fbm3(wx*.028,y*.045,wz*.028,2)>.42)id=0}
+   data[idx(x,y,z)]=id}
+  /* lava ocean / lakes */
+  for(let y=h+1;y<=NETHER_LAVA;y++)data[idx(x,y,z)]=B.LAVA;
+  if(h<=NETHER_LAVA)continue;
+  const surf=data[idx(x,h,z)];if(!surf)continue;
+  const r=rng();
+  /* biome decoration */
+  if(biome==='crimson_forest'||biome==='warped_forest'){
+   const crimson=biome==='crimson_forest';
+   if(w.treeSpot(wx,wz,6,.65)&&x>2&&x<13&&z>2&&z<13){
+    const tall=5+Math.floor(rng()*4);
+    for(let dy=1;dy<=tall;dy++)data[idx(x,h+dy,z)]=crimson?B.CRIMSON_STEM:B.WARPED_STEM;
+    for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++){
+     if(Math.abs(dx)===2&&Math.abs(dz)===2)continue;
+     if(rng()<.82)data[idx(x+dx,h+tall+1,z+dz)]=crimson?B.WART_BLOCK:B.WARPED_WART_BLOCK;
+     if(rng()<.3)data[idx(x+dx,h+tall,z+dz)]=crimson?B.WART_BLOCK:B.WARPED_WART_BLOCK}
+    data[idx(x,h+tall+2,z)]=B.SHROOMLIGHT;
+    if(rng()<.6)for(let dy=1;dy<3;dy++)if(x+1<16)data[idx(x+1,h+tall-dy,z)]=crimson?B.WEEPING_VINES:B.TWISTING_VINES}
+   else if(r<.05)data[idx(x,h+1,z)]=B.NETHER_SPROUTS;
+   else if(r<.07)data[idx(x,h+1,z)]=crimson?B.WEEPING_VINES:B.TWISTING_VINES}
+  else if(biome==='soul_valley'){
+   if(r<.006&&x>1&&x<14&&z>1&&z<14){
+    const tall=3+Math.floor(rng()*4);
+    for(let dy=1;dy<=tall;dy++)data[idx(x,h+dy,z)]=B.BONE_BLOCK;
+    data[idx(x+1,h+tall,z)]=B.BONE_BLOCK;data[idx(x-1,h+tall,z)]=B.BONE_BLOCK}
+   else if(r<.02)data[idx(x,h+1,z)]=B.SOUL_FIRE}
+  else if(biome==='basalt_deltas'){
+   if(r<.03&&x>0&&x<15&&z>0&&z<15){
+    const tall=2+Math.floor(rng()*6);
+    for(let dy=1;dy<=tall;dy++)data[idx(x,h+dy,z)]=B.BASALT}
+   else if(r<.045)data[idx(x,h+1,z)]=B.MAGMA_BLOCK}
+  else{ /* wastes */
+   if(r<.012)data[idx(x,h+1,z)]=B.FIRE;
+   else if(r<.02)data[idx(x,h+1,z)]=B.MAGMA_BLOCK;
+   else if(r<.026&&x>1&&x<14&&z>1&&z<14){
+    for(let dy=1;dy<=3;dy++)data[idx(x,h+dy,z)]=B.BASALT}}}
+ /* glowstone clusters on ceiling */
+ for(let i=0;i<3;i++){
+  if(rng()>.55)continue;
+  const gx=2+Math.floor(rng()*12),gz=2+Math.floor(rng()*12);
+  const gy=146+Math.floor(rng()*10);
+  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=0;dy++)for(let dz=-1;dz<=1;dz++)
+   if(rng()<.75)data[idx(gx+dx,gy+dy,gz+dz)]=B.GLOWSTONE}
+ /* lava falls */
+ if(rng()<.16){const fx=2+Math.floor(rng()*12),fz=2+Math.floor(rng()*12);
+  const fh=w.netherHeight(cx*CH+fx,cz*CH+fz);
+  for(let y=Math.max(fh+1,NETHER_LAVA+1);y<150;y++)
+   if(data[idx(fx,y,fz)]===0)data[idx(fx,y,fz)]=B.LAVA}
+ /* ores: quartz + gold veins, rare ancient debris deep */
+ const vein=(id,attempts,yLo,yHi,size)=>{
+  for(let i=0;i<attempts;i++){
+   const x=Math.floor(rng()*CH),z=Math.floor(rng()*CH);
+   const y=yLo+Math.floor(rng()*(yHi-yLo));
+   if(data[idx(x,y,z)]!==B.NETHERRACK)continue;
+   for(let n=0;n<size;n++){
+    const px=clamp(x+Math.floor(rng()*3)-1,0,15),
+          py=clamp(y+Math.floor(rng()*3)-1,2,H-3),
+          pz=clamp(z+Math.floor(rng()*3)-1,0,15);
+    if(data[idx(px,py,pz)]===B.NETHERRACK)data[idx(px,py,pz)]=id}}};
+ vein(B.NETHER_QUARTZ_ORE,14,12,140,5);
+ vein(B.NETHER_GOLD_ORE,9,12,120,5);
+ if(rng()<.4)vein(B.ANCIENT_DEBRIS,1,8,30,2);
+ stampFortress(w,data,idx,cx,cz);
+ stampBastion(w,data,idx,cx,cz);
+ stampRuinedPortal(w,data,idx,cx,cz,true);
+ const ce=w.chunkEdits[w.key(cx,cz)];
+ if(ce)for(const lk in ce){const[x,y,z]=lk.split(',').map(Number);
+  if(y>=0&&y<H)data[idx(x,y,z)]=ce[lk]}
+ let top=0;for(let y=H-1;y>=0;y--){let any=false;
+  for(let i=0;i<CH*CH;i++)if(data[i+CH*CH*y]){any=true;break}
+  if(any){top=y;break}}
+ w.chunkTop.set(w.key(cx,cz),top);
+ w.chunks.set(w.key(cx,cz),data);
+ return data}
+const _genChunkN=World.prototype.genChunk;
+World.prototype.genChunk=function(cx,cz){
+ const had=this.chunks.has(this.key(cx,cz));
+ if(this.cfg.dimension==='nether'){
+  if(had)return this.chunks.get(this.key(cx,cz));
+  return genNetherChunk(this,cx,cz)}
+ const data=_genChunkN.call(this,cx,cz);
+ if(!had&&!this.cfg.flat&&!this.cfg.menu){
+  const idx=(x,y,z)=>x+CH*(z+CH*y);
+  stampRuinedPortal(this,data,idx,cx,cz,false);
+  const ce=this.chunkEdits[this.key(cx,cz)];
+  if(ce)for(const lk in ce){const[x,y,z]=lk.split(',').map(Number);
+   if(y>=0&&y<H)data[idx(x,y,z)]=ce[lk]}}
+ return data};
+
+/* ---------- save v3: per-dimension state ---------- */
+function dimState(w,dim){
+ if(!w.dims)w.dims={};
+ if(!w.dims[dim])w.dims[dim]={edits:{},containers:{},doors:{},crops:{},pos:null};
+ const d=w.dims[dim];
+ if(!d.edits)d.edits={};if(!d.containers)d.containers={};
+ if(!d.doors)d.doors={};if(!d.crops)d.crops={};
+ return d}
+const _normalizeN=normalizeWorld;
+normalizeWorld=function(w){
+ w=_normalizeN(w);if(!w||typeof w!=='object')return w;
+ if(!w.dimension)w.dimension='overworld';
+ if(!w.dims||!w.dims.overworld){
+  /* v2 -> v3 migration: existing edits belong to the overworld */
+  w.dims={overworld:{edits:w.edits||{},containers:w.containers||{},
+    doors:w.doors||{},crops:w.crops||{},
+    pos:w.player?{x:w.player.x,y:w.player.y,z:w.player.z,yaw:w.player.yaw,pitch:w.player.pitch}:null},
+   nether:{edits:{},containers:{},doors:{},crops:{},pos:null}}}
+ dimState(w,'overworld');dimState(w,'nether');
+ if(!w.portals)w.portals={overworld:[],nether:[]};
+ /* active dimension mirrors into top-level fields for old code paths */
+ const d=dimState(w,w.dimension);
+ w.edits=d.edits;w.containers=d.containers;w.doors=d.doors;w.crops=d.crops;
+ w.chunkEdits=editsToChunks(w.edits);
+ w.saveVersion=3;
+ return w};
+function syncActiveDim(){
+ if(!currentWorld||!world)return;
+ const d=dimState(currentWorld,currentDimension);
+ d.edits=world.edits;d.containers=currentWorld.containers;
+ d.doors=currentWorld.doors;d.crops=currentWorld.crops;
+ d.pos={x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,pitch:player.pitch};
+ currentWorld.dimension=currentDimension}
+const _saveCurrentN=saveCurrentWorld;
+saveCurrentWorld=function(){
+ syncActiveDim();
+ const ok=_saveCurrentN();
+ if(currentWorld)currentWorld.saveVersion=3;
+ return ok};
+const _openWorldN=openWorld;
+openWorld=async function(w,isNew){
+ w=normalizeWorld(w);
+ currentDimension=w.dimension||'overworld';
+ const d=dimState(w,currentDimension);
+ w.edits=d.edits;w.containers=d.containers;w.doors=d.doors;w.crops=d.crops;
+ if(d.pos)w.player={x:d.pos.x,y:d.pos.y,z:d.pos.z,yaw:d.pos.yaw||0,pitch:d.pos.pitch||0};
+ await _openWorldN(w,isNew);
+ _lastBiome='';
+ if(currentDimension==='nether')toast('Nether — dark red skies, lava below. Find your portal to return.')};
+/* ---------- portal construction / ignition ---------- */
+function portalSound(){try{const ac=audio(),t=ac.currentTime;
+ const o=ac.createOscillator(),g=ac.createGain();
+ o.type='sine';o.frequency.setValueAtTime(180,t);
+ o.frequency.exponentialRampToValueAtTime(720,t+.5);
+ g.gain.value=(S.volMaster/100)*(S.volSound/100)*.22;
+ g.gain.exponentialRampToValueAtTime(.0001,t+.7);
+ o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.72)}catch(e){}
+ hissSound(.6)}
+function tryIgnitePortal(cx,cy,cz){
+ /* search frames containing the clicked interior cell */
+ for(const axis of['x','z']){
+  for(let iw=2;iw<=8;iw++)for(let ih=3;ih<=8;ih++)
+   for(let ox=0;ox<iw;ox++)for(let oy=0;oy<ih;oy++){
+    const x0=axis==='x'?cx-ox:cx, z0=axis==='z'?cz-ox:cz, y0=cy-oy;
+    let ok=true;
+    const at=(i,j)=>axis==='x'?world.get(x0+i,y0+j,cz):world.get(cx,y0+j,z0+i);
+    for(let i=-1;i<=iw&&ok;i++)for(let j=-1;j<=ih&&ok;j++){
+     const border=i===-1||i===iw||j===-1||j===ih;
+     const id=at(i,j);
+     if(border){if(id!==B.OBSIDIAN)ok=false}
+     else if(id!==0&&id!==B.FIRE&&id!==B.SOUL_FIRE)ok=false}
+    if(!ok)continue;
+    const pid=axis==='x'?B.PORTAL_X:B.PORTAL_Z;
+    world.batch=true;
+    for(let i=0;i<iw;i++)for(let j=0;j<ih;j++){
+     if(axis==='x')world.set(x0+i,y0+j,cz,pid);
+     else world.set(cx,y0+j,z0+i,pid)}
+    world.batch=false;
+    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)
+     remeshChunk(Math.floor(cx/CH)+dx,Math.floor(cz/CH)+dz);
+    recordPortal(currentDimension,axis==='x'?x0+iw/2:cx+.5,y0,
+     axis==='z'?z0+iw/2:cz+.5,axis);
+    portalSound();
+    spawnColorParticles(cx+.5,cy+.5,cz+.5,0x9a4ae8,30);
+    toast('Nether Portal lit! Walk in to travel.');
+    saveCurrentWorld();
+    return true}}
+ return false}
+function recordPortal(dim,x,y,z,axis){
+ if(!currentWorld.portals)currentWorld.portals={overworld:[],nether:[]};
+ const list=currentWorld.portals[dim];
+ if(!list.some(p=>Math.abs(p.x-x)<3&&Math.abs(p.z-z)<3&&Math.abs(p.y-y)<4))
+  list.push({x,y,z,axis:axis||'x'})}
+function findPortalNear(dim,tx,tz,radius){
+ const list=(currentWorld.portals&&currentWorld.portals[dim])||[];
+ let best=null,bd=1e9;
+ for(const p of list){const d=Math.hypot(p.x-tx,p.z-tz);
+  if(d<bd){bd=d;best=p}}
+ return bd<=radius?best:null}
+function buildReturnPortal(dim,tx,tz){
+ /* safe ground search around target */
+ let bx=Math.floor(tx),bz=Math.floor(tz),by=null;
+ for(let r=0;r<48&&by===null;r+=2)for(let a=0;a<12;a++){
+  const x=Math.floor(tx+Math.cos(a/12*6.283)*r),
+        z=Math.floor(tz+Math.sin(a/12*6.283)*r);
+  const h=dim==='nether'?world.netherHeight(x,z):world.heightAt(x,z);
+  const minY=dim==='nether'?NETHER_LAVA+2:SEA+1;
+  if(h>=minY&&h<H-16){bx=x;bz=z;by=h+1;break}}
+ if(by===null){bx=Math.floor(tx);bz=Math.floor(tz);
+  by=(dim==='nether'?world.netherHeight(bx,bz):world.heightAt(bx,bz))+1;
+  if(by<=NETHER_LAVA+1&&dim==='nether')by=NETHER_LAVA+6}
+ world.batch=true;
+ /* platform + 4x5 frame along x */
+ for(let dx=-2;dx<=3;dx++)for(let dz=-2;dz<=2;dz++)
+  world.set(bx+dx,by-1,bz+dz,B.OBSIDIAN);
+ for(let dx=-1;dx<=2;dx++)for(let dy=0;dy<5;dy++){
+  const edge=dx===-1||dx===2||dy===0||dy===4;
+  world.set(bx+dx,by+dy,bz,edge?B.OBSIDIAN:B.PORTAL_X)}
+ for(let dx=0;dx<=1;dx++)for(let dy=0;dy<3;dy++)
+  for(const dz of[-1,1])if(world.get(bx+dx,by+dy,bz+dz)!==0)
+   world.set(bx+dx,by+dy,bz+dz,0);
+ world.batch=false;
+ recordPortal(dim,bx+.5,by,bz+.5,'x');
+ return{x:bx+.5,y:by,z:bz+.5,axis:'x'}}
+/* ---------- dimension travel ---------- */
+let portalCooldown=0,portalTimer=0,traveling=false;
+const portalOverlay=document.createElement('div');
+portalOverlay.style.cssText='position:absolute;inset:0;z-index:40;pointer-events:none;'+
+ 'background:radial-gradient(circle,rgba(122,42,232,.35),rgba(60,10,120,.85));opacity:0;transition:opacity .25s';
+document.getElementById('hud').appendChild(portalOverlay);
+function travelTo(dest,tx,tz,exactPos){
+ if(traveling||!currentWorld||dest===currentDimension&&!exactPos)return false;
+ traveling=true;
+ syncActiveDim();
+ const from=currentDimension;
+ clearWorldMeshes();clearMobs();
+ drops.splice(0).forEach(d=>scene.remove(d.mesh));
+ fireballs.splice(0).forEach(f=>scene.remove(f.mesh));
+ currentDimension=dest;currentWorld.dimension=dest;
+ const d=dimState(currentWorld,dest);
+ currentWorld.edits=d.edits;currentWorld.containers=d.containers;
+ currentWorld.doors=d.doors;currentWorld.crops=d.crops;
+ const cfg=Object.assign({},currentWorld,{dimension:dest,edits:d.edits,
+  containers:d.containers,doors:d.doors,crops:d.crops,menu:false});
+ world=new World(cfg);
+ world.chunkEdits=editsToChunks(d.edits);
+ chunkQueue=[];lastChunkX=999;lastChunkZ=999;_lastBiome='';
+ if(_lightCache6)_lightCache6.clear();
+ let landing=exactPos;
+ if(!landing){
+  landing=findPortalNear(dest,tx,tz,96);
+  if(!landing){
+   /* generate target chunks so ground height is real, then build */
+   const pcx=Math.floor(tx/CH),pcz=Math.floor(tz/CH);
+   for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)world.genChunk(pcx+dx,pcz+dz);
+   landing=buildReturnPortal(dest,tx,tz)}}
+ player.pos.set(landing.x,landing.y+.01,landing.z);
+ player.vel.set(0,0,0);player.fly=player.fly&&currentWorld.mode==='creative';
+ portalCooldown=4;portalTimer=0;
+ ensureChunks(true);
+ buildHotbar();updateHUD();
+ portalSound();
+ spawnColorParticles(player.pos.x,player.pos.y+1,player.pos.z,0x9a4ae8,36);
+ toast(dest==='nether'?'Nether':'Overworld');
+ saveCurrentWorld();
+ traveling=false;
+ return true}
+function portalTravel(){
+ const dest=currentDimension==='nether'?'overworld':'nether';
+ const scale=currentDimension==='nether'?8:1/8;
+ travelTo(dest,player.pos.x*scale,player.pos.z*scale)}
+
+/* ---------- nether mobs ---------- */
+Object.assign(MOB_DEFS,{
+ blaze:{name:'Ember Blaze',hostile:true,fly:true,lavaProof:true,hp:20,speed:2.2,r:.35,h:1.7,xp:10,damage:5,voice:[800,500],
+  drops:[[IT.BLAZE_ROD,1,2]],
+  parts:[[.55,.55,.55,0,1.25,0,0xf2c832,'body'],[.5,.5,.5,0,1.85,0,0xf7d038,'head'],
+   [.1,.12,.06,-.13,1.9,-.27,0x3a1a08],[.1,.12,.06,.13,1.9,-.27,0x3a1a08],
+   [.16,.7,.16,-.5,.85,.2,0xe8871e,'armL'],[.16,.7,.16,.5,.85,.2,0xe8871e,'armR'],
+   [.16,.7,.16,-.5,.85,-.25,0xf27a1e],[.16,.7,.16,.5,.85,-.25,0xf27a1e],
+   [.3,.3,.3,0,.55,0,0xe85a10,'fuseCore']]},
+ ghast:{name:'Wail Ghast',hostile:true,fly:true,lavaProof:true,hp:10,speed:1.6,r:.95,h:2.2,xp:8,damage:6,voice:[900,1400],
+  drops:[[IT.GHAST_TEAR,1,1],[IT.GUNPOWDER,0,2]],
+  parts:[1.7,1.7,1.7,0,1.35,0,0xf2f0e8,'body'].length?[ [1.7,1.7,1.7,0,1.35,0,0xf2f0e8,'body'],
+   [.18,.3,.06,-.4,1.55,-.87,0x2a2a2a],[.18,.3,.06,.4,1.55,-.87,0x2a2a2a],
+   [.3,.42,.06,0,1.05,-.87,0x4a4a4a],
+   [.16,.9,.16,-.6,.25,.4,0xe8e4d4],[.16,.9,.16,.6,.25,.4,0xe8e4d4],
+   [.16,.9,.16,-.6,.25,-.4,0xe8e4d4],[.16,.9,.16,.6,.25,-.4,0xe8e4d4] ]:[]},
+ magmacube:{name:'Magma Cube',hostile:true,lavaProof:true,hp:16,speed:2.0,r:.55,h:.8,xp:6,damage:4,voice:[300,180],
+  drops:[[IT.MAGMA_CREAM,1,2]],
+  parts:[[.95,.8,.95,0,.45,0,0x8a2a14,'body'],[.7,.5,.7,0,.95,0,0xe85a10,'head'],
+   [.12,.12,.06,-.18,.5,-.5,0xffd23e],[.12,.12,.06,.18,.5,-.5,0xffd23e],
+   [.4,.1,.06,0,.28,-.5,0x3a1408]]},
+ ashskeleton:{name:'Ash Skeleton',hostile:true,hp:24,speed:2.4,r:.35,h:1.95,xp:8,damage:5,voice:[700,900],
+  drops:[[IT.COAL,1,2],[IT.BONE,1,2]],
+  parts:[[.56,.76,.3,0,1.14,0,0x3a3a3a,'body'],[.5,.5,.5,0,1.82,0,0x4a4a4a,'head'],
+   [.13,.15,.06,-.13,1.88,-.27,0x0c0c0c],[.13,.15,.06,.13,1.88,-.27,0x0c0c0c],
+   [.17,.7,.17,-.4,1.16,-.3,0x3a3a3a,'armL'],[.17,.7,.17,.4,1.16,-.3,0x3a3a3a,'armR'],
+   [.07,.85,.07,.62,1.2,-.5,0x8a8a8a,'bow']]},
+ piglin:{name:'Gold Piglin',hostile:false,neutral:true,hp:16,speed:2.3,r:.38,h:1.9,xp:6,damage:4,voice:[240,170],
+  drops:[[IT.GOLD_NUGGET,1,3],[IT.ROTTEN,0,1]],
+  parts:[[.62,.78,.36,0,1.12,0,0x8a5a3a,'body'],[.55,.55,.52,0,1.8,0,0xd89a7a,'head'],
+   [.34,.26,.14,0,1.7,-.32,0xc9826a,'snout'],[.1,.12,.06,-.15,1.9,-.28,0xffffff],
+   [.1,.12,.06,.15,1.9,-.28,0xffffff],[.12,.3,.12,-.3,2.12,0,0xd89a7a],
+   [.12,.3,.12,.3,2.12,0,0xd89a7a],[.2,.7,.2,-.43,1.16,-.25,0xc9826a,'armL'],
+   [.2,.7,.2,.43,1.16,-.25,0xc9826a,'armR'],[.5,.3,.4,0,.78,0,0x5d3a24]]},
+ goldwalker:{name:'Gold Walker',hostile:false,neutral:true,hp:20,speed:2.2,r:.38,h:1.9,xp:7,damage:5,voice:[150,100],
+  drops:[[IT.GOLD_NUGGET,1,2],[IT.ROTTEN,1,2]],
+  parts:[[.62,.78,.36,0,1.12,0,0x6b7a4a,'body'],[.55,.55,.52,0,1.8,0,0x9ab87a,'head'],
+   [.34,.26,.14,0,1.7,-.32,0x8aa86a,'snout'],[.1,.12,.06,-.15,1.9,-.28,0x1a1a1a],
+   [.1,.12,.06,.15,1.9,-.28,0x1a1a1a],[.2,.7,.2,-.43,1.16,-.38,0x8aa86a,'armL'],
+   [.2,.7,.2,.43,1.16,-.38,0x8aa86a,'armR']]},
+ piglinbrute:{name:'Gold Brute',hostile:true,hp:34,speed:2.6,r:.42,h:2.0,xp:14,damage:8,voice:[180,120],
+  drops:[[IT.GOLD_INGOT,1,1],[IT.GOLD_NUGGET,2,4]],
+  parts:[[.72,.86,.42,0,1.16,0,0x5d3a24,'body'],[.58,.58,.55,0,1.88,0,0xc9826a,'head'],
+   [.36,.28,.14,0,1.78,-.34,0xb87a5d,'snout'],[.1,.12,.06,-.16,1.98,-.3,0xffffff],
+   [.1,.12,.06,.16,1.98,-.3,0xffffff],[.22,.76,.22,-.5,1.2,-.3,0xb87a5d,'armL'],
+   [.22,.76,.22,.5,1.2,-.3,0xb87a5d,'armR'],[.08,.9,.08,.72,1.25,-.45,0xf7d038,'bow']]},
+ tuskhog:{name:'Tusk Hog',hostile:true,hp:28,speed:2.8,r:.55,h:1.35,xp:8,damage:6,voice:[130,90],
+  drops:[[IT.RAW_MEAT,2,3],[IT.LEATHER,0,1]],
+  parts:[[.95,.8,1.25,0,.92,0,0x9a5a4a,'body'],[.62,.58,.55,0,1.05,-.85,0xb87a62,'head'],
+   [.4,.28,.16,0,.92,-1.18,0xd89a8a,'snout'],[.09,.34,.09,-.34,.92,-1.05,0xf2ead8],
+   [.09,.34,.09,.34,.92,-1.05,0xf2ead8],[.1,.1,.06,-.18,1.18,-1.14,0x1a1a1a],
+   [.1,.1,.06,.18,1.18,-1.14,0x1a1a1a],[.5,.45,.4,0,1.42,.2,0x7a4234]]},
+ strider:{name:'Lava Strider',hostile:false,lavaProof:true,hp:20,speed:1.8,r:.45,h:1.5,xp:4,voice:[500,650],
+  drops:[[IT.STRING,2,4]],
+  parts:[[.8,.75,1.0,0,1.0,0,0xc93a3a,'body'],[.55,.5,.5,0,1.35,-.68,0xe85a4a,'head'],
+   [.3,.2,.14,0,1.22,-.98,0x8a5a6b,'snout'],[.1,.1,.06,-.16,1.46,-.95,0x2a1a2a],
+   [.1,.1,.06,.16,1.46,-.95,0x2a1a2a],[.6,.25,.7,0,1.5,.1,0x7a2a8a]]},
+ voidwalker:{name:'Void Walker',hostile:false,neutral:true,hp:40,speed:2.6,r:.35,h:2.7,xp:12,damage:7,voice:[220,90],
+  drops:[[IT.ENDER_PEARL,1,1]],
+  parts:[[.55,1.0,.32,0,1.75,0,0x1c1c26,'body'],[.5,.5,.5,0,2.55,0,0x24242f,'head'],
+   [.16,.07,.06,-.14,2.6,-.27,0xc86bf2],[.16,.07,.06,.14,2.6,-.27,0xc86bf2],
+   [.16,1.05,.16,-.4,1.7,-.1,0x1c1c26,'armL'],[.16,1.05,.16,.4,1.7,-.1,0x1c1c26,'armR']]}
+});
+Object.assign(LEG_LAYOUT,{ashskeleton:[[-.17,0],[.17,0]],piglin:[[-.18,0],[.18,0]],
+ goldwalker:[[-.18,0],[.18,0]],piglinbrute:[[-.2,0],[.2,0]],
+ tuskhog:[[-.32,.45],[.32,.45],[-.32,-.45],[.32,-.45]],
+ strider:[[-.26,0],[.26,0]],voidwalker:[[-.16,0],[.16,0]],blaze:[],ghast:[],magmacube:[]});
+Object.assign(LEG_STYLE,{ashskeleton:[.19,.78,0x2e2e2e],piglin:[.22,.75,0x7a4a34],
+ goldwalker:[.22,.75,0x5d6b42],piglinbrute:[.24,.8,0x4a2e1c],
+ tuskhog:[.24,.55,0x7a4234],strider:[.16,.75,0x8a4a8a],voidwalker:[.18,1.25,0x14141c]});
+const NETHER_MOB_TABLE={
+ nether_wastes:[['piglin',3],['goldwalker',3],['magmacube',2],['ghast',1],['strider',1]],
+ soul_valley:[['ashskeleton',4],['ghast',2],['magmacube',1]],
+ crimson_forest:[['piglin',4],['tuskhog',3],['goldwalker',1],['piglinbrute',1]],
+ warped_forest:[['voidwalker',3],['piglin',1]],
+ basalt_deltas:[['magmacube',5],['ghast',1]]};
+function pickWeighted(table){
+ let total=0;for(const e of table)total+=e[1];
+ let r=Math.random()*total;
+ for(const e of table){r-=e[1];if(r<=0)return e[0]}
+ return table[0][0]}
+function trySpawnNetherMobs(){
+ if(currentWorld.mobSpawning===false)return;
+ const caps={low:6,medium:10,high:14,ultra:18},cap=caps[activePreset]||10;
+ if(mobs.length>=cap)return;
+ const diff=currentWorld.difficulty;
+ const hostileCap=diff==='peaceful'?0:diff==='easy'?4:diff==='hard'?10:7;
+ for(let tries=0;tries<10;tries++){
+  const ang=Math.random()*6.28,dist=13+Math.random()*15;
+  const x=Math.floor(player.pos.x+Math.cos(ang)*dist)+.5,
+        z=Math.floor(player.pos.z+Math.sin(ang)*dist)+.5;
+  if(!world.chunks.has(world.key(Math.floor(x/CH),Math.floor(z/CH))))continue;
+  const biome=world.netherBiomeAt(Math.floor(x),Math.floor(z));
+  let type=pickWeighted(NETHER_MOB_TABLE[biome]);
+  if(diff==='peaceful'&&MOB_DEFS[type].hostile)type='strider';
+  if(MOB_DEFS[type].hostile&&mobs.filter(m=>m.hostile).length>=hostileCap)return;
+  /* find ground near player height */
+  let y=null;
+  for(let yy=Math.min(H-4,Math.floor(player.pos.y)+14);yy>4;yy--){
+   const below=world.get(Math.floor(x),yy-1,Math.floor(z));
+   const here=world.get(Math.floor(x),yy,Math.floor(z));
+   const above=world.get(Math.floor(x),yy+1,Math.floor(z));
+   if(type==='strider'&&below===B.LAVA&&here===0){y=yy;break}
+   if(isSolid(below)&&here===0&&above===0&&below!==B.LAVA){y=yy;break}}
+  if(y===null)continue;
+  if(MOB_DEFS[type].fly)y+=3;
+  if(mobCollides({x,y,z},MOB_DEFS[type].r,MOB_DEFS[type].h))continue;
+  spawnMob(type,x,y+.01,z);return}}
+const _trySpawnN=trySpawnMobs;
+trySpawnMobs=function(dt){
+ if(currentDimension==='nether'){
+  mobSpawnT-=dt;if(mobSpawnT>0||!inGame||!world||playerDead)return;
+  mobSpawnT=2.4;trySpawnNetherMobs();return}
+ _trySpawnN(dt)};
+/* fireballs (blaze / ghast / fire charge) */
+const fireballs=[];
+function shootFireball(from,dir,speed,damageAmt,explosive,fromPlayer){
+ const m=new RC.Mesh(new RC.BoxGeometry(.32,.32,.32),
+  new RC.MeshBasicMaterial({color:explosive?0xf2f0e8:0xf27a1e}));
+ m.position.set(from.x,from.y,from.z);scene.add(m);
+ fireballs.push({mesh:m,pos:new RC.Vector3(from.x,from.y,from.z),
+  vel:new RC.Vector3(dir.x*speed,dir.y*speed,dir.z*speed),
+  damage:damageAmt,explosive:!!explosive,fromPlayer:!!fromPlayer,age:0});
+ hissSound(.35)}
+function updateFireballs(dt){
+ for(let i=fireballs.length-1;i>=0;i--){const f=fireballs[i];f.age+=dt;
+  f.pos.addScaledVector(f.vel,dt);
+  f.mesh.position.set(f.pos.x,f.pos.y,f.pos.z);
+  f.mesh.rotation.y+=dt*9;f.mesh.rotation.x+=dt*7;
+  if(Math.random()<dt*30)spawnColorParticles(f.pos.x,f.pos.y,f.pos.z,0xf27a1e,2);
+  let hit=isSolid(world.get(Math.floor(f.pos.x),Math.floor(f.pos.y),Math.floor(f.pos.z)));
+  if(!hit&&f.fromPlayer)for(const m of[...mobs]){
+   if(Math.abs(f.pos.x-m.pos.x)<m.def.r+.3&&Math.abs(f.pos.z-m.pos.z)<m.def.r+.3&&
+      f.pos.y>m.pos.y&&f.pos.y<m.pos.y+m.def.h+.3){
+    damageMob(m,f.damage,{x:f.vel.x,z:f.vel.z});hit=true;break}}
+  if(!hit&&!f.fromPlayer&&currentWorld.mode==='survival'&&!playerDead){
+   if(Math.abs(f.pos.x-player.pos.x)<.55&&Math.abs(f.pos.z-player.pos.z)<.55&&
+      f.pos.y>player.pos.y&&f.pos.y<player.pos.y+2){
+    damage(f.damage,'A fireball hit you!');player.fireT=3;hit=true}}
+  if(hit||f.age>7){
+   if(f.explosive)explodeAt(f.pos.x,f.pos.y,f.pos.z,.7);
+   else spawnColorParticles(f.pos.x,f.pos.y,f.pos.z,0xf27a1e,14);
+   scene.remove(f.mesh);fireballs.splice(i,1)}}}
+function wearingGoldArmor(){return player.armor.some(s=>s.id>=320&&s.id<=323)}
+const _damageMobN=damageMob;
+damageMob=function(mob,n,dir){
+ if(mob.type==='piglin'||mob.type==='goldwalker'||mob.type==='voidwalker'){
+  if(!mob.hostile){mob.hostile=true;
+   toast(mob.name+' is angry!');
+   if(mob.type==='voidwalker'){
+    spawnColorParticles(mob.pos.x,mob.pos.y+1.4,mob.pos.z,0x9a4ae8,20);
+    mob.pos.x+=(Math.random()-.5)*10;mob.pos.z+=(Math.random()-.5)*10}}}
+ _damageMobN(mob,n,dir)};
+const _killMobN=killMob;
+killMob=function(mob){
+ const wasMagma=mob.type==='magmacube',size=mob.cubeSize||3;
+ const px=mob.pos.x,py=mob.pos.y,pz=mob.pos.z;
+ _killMobN(mob);
+ if(wasMagma&&size>1&&currentWorld.mode==='survival'){
+  const n=2+Math.floor(Math.random()*3);
+  for(let i=0;i<n;i++){
+   const c=spawnMob('magmacube',px+(Math.random()-.5)*1.4,py+.2,pz+(Math.random()-.5)*1.4);
+   if(c){c.cubeSize=size-1;c.hp=c.maxHp=size===3?8:3;
+    c.model.root._n.scaling.setScalar(size===3?.62:.38);
+    c.vel.y=5;c.vel.x=(Math.random()-.5)*4;c.vel.z=(Math.random()-.5)*4}}}};
+const BARTER_LOOT=[[IT.ENDER_PEARL,1],[IT.IRON_INGOT,3],[IT.GLOWSTONE_DUST,5],
+ [B.GRAVEL,6],[IT.NETHER_BRICK,4],[IT.FIRE_CHARGE,2],[B.OBSIDIAN,1],
+ [IT.QUARTZ,5],[B.SOUL_SAND,4],[IT.MAGMA_CREAM,1]];
+function barterPiglin(mob){
+ if(countItem(IT.GOLD_INGOT)<=0){toast('Gold Piglin wants a Gold Ingot');return false}
+ consumePlayerItem(IT.GOLD_INGOT,1);
+ const loot=BARTER_LOOT[Math.floor(Math.random()*BARTER_LOOT.length)];
+ spawnDrop(mob.pos.x,mob.pos.y+1.2,mob.pos.z,loot[0],loot[1]);
+ mob.hostile=false;mob.aggroT=0;
+ spawnColorParticles(mob.pos.x,mob.pos.y+1.8,mob.pos.z,0xf7d038,14);
+ toast('Gold Piglin bartered: '+itemName(loot[0])+' x'+loot[1]);
+ buildHotbar();return true}
+const _updateMobsN=updateMobs;
+updateMobs=function(dt){
+ _updateMobsN(dt);
+ if(!world||!inGame)return;
+ for(const mob of[...mobs]){
+  const dx=player.pos.x-mob.pos.x,dz=player.pos.z-mob.pos.z;
+  const dist=Math.hypot(dx,dz);
+  /* lava immunity counteracts generic lava damage */
+  if(mob.def.lavaProof){
+   const feet=world.get(Math.floor(mob.pos.x),Math.floor(mob.pos.y+.3),Math.floor(mob.pos.z));
+   if(feet===B.LAVA)mob.hp=Math.min(mob.maxHp,mob.hp+dt*7)}
+  if(mob.type==='blaze'||mob.type==='ghast'){
+   const groundY=groundYAt(mob.pos.x,mob.pos.y+2,mob.pos.z);
+   const hoverY=clamp(Math.max(groundY+2.6,player.pos.y+1.6),8,150);
+   mob.pos.y=lerp(mob.pos.y,hoverY,clamp(dt*1.6,0,1));
+   mob.vel.y=0;mob.onGround=false;
+   mob.model.root.position.set(mob.pos.x,mob.pos.y+Math.sin(mob.age*3)*.14,mob.pos.z);
+   if(currentWorld.mode==='survival'&&!playerDead&&dist<26&&
+      currentWorld.difficulty!=='peaceful'){
+    mob.fireCd=(mob.fireCd||1.5)-dt;
+    if(mob.fireCd<=0){
+     mob.fireCd=mob.type==='ghast'?3.2:2.0;
+     const from={x:mob.pos.x,y:mob.pos.y+1.4,z:mob.pos.z};
+     const tx=player.pos.x-from.x,ty=player.pos.y+1.1-from.y,tz=player.pos.z-from.z;
+     const tl=Math.hypot(tx,ty,tz)||1;
+     shootFireball(from,{x:tx/tl,y:ty/tl,z:tz/tl},
+      mob.type==='ghast'?13:16,mob.type==='ghast'?7:5,mob.type==='ghast',false);
+     mobSound(mob.type,.8)}}}
+  else if(mob.type==='magmacube'){
+   mob.hopT=(mob.hopT||0)-dt;
+   if(mob.onGround&&mob.hopT<=0&&dist<22){
+    mob.hopT=.8+Math.random()*.7;mob.vel.y=7.5;
+    mob.vel.x=dx/(dist||1)*3.4;mob.vel.z=dz/(dist||1)*3.4}
+   const sq=mob.onGround?.78:1.12;
+   const base=(mob.cubeSize||3)===3?1:(mob.cubeSize===2?.62:.38);
+   mob.model.root._n.scaling.set(base,base*sq,base)}
+  else if(mob.type==='piglin'){
+   if(currentWorld.mode==='survival'&&!playerDead&&dist<13&&!wearingGoldArmor()){
+    if(!mob.hostile){mob.hostile=true;toast('Gold Piglin is angry! Wear gold armor or barter.')}
+   }else if(wearingGoldArmor()&&dist>3)mob.hostile=false}
+  else if(mob.type==='ashskeleton'){
+   if(dist<1.9&&Math.abs(player.pos.y-mob.pos.y)<1.8&&currentWorld.mode==='survival')
+    player.witherT=Math.max(player.witherT||0,4)}
+  else if(mob.type==='tuskhog'){
+   if(dist>3.5&&dist<11&&currentWorld.mode==='survival'){
+    mob.vel.x=dx/(dist||1)*6.4;mob.vel.z=dz/(dist||1)*6.4}}
+  else if(mob.type==='strider'){
+   const below=world.get(Math.floor(mob.pos.x),Math.floor(mob.pos.y-.2),Math.floor(mob.pos.z));
+   if(below===B.LAVA){mob.vel.y=0;mob.onGround=true;
+    mob.pos.y=Math.floor(mob.pos.y-.2)+1.02}}
+  else if(mob.type==='voidwalker'){
+   if(Math.random()<dt*2)
+    spawnColorParticles(mob.pos.x,mob.pos.y+1.6,mob.pos.z,0x9a4ae8,3)}}};
+
+/* ---------- environment: sky, fog, light, weather ---------- */
+const _updateSkyN=updateSky;
+updateSky=function(dt){
+ const savedDay=dayTime;
+ _updateSkyN(dt);
+ if(currentDimension!=='nether'||!inGame){
+  if(inGame)BScene.clearColor=new BABYLON.Color4(.53,.81,.92,1);return}
+ BScene.clearColor=new BABYLON.Color4(.32,.08,.06,1);
+ dayTime=savedDay; /* no day cycle in the nether */
+ skyDayFactor=.55;
+ setSkyColors([.16,.03,.03],[.38,.09,.06],[.25,.05,.04]);
+ scene.fog.color.setRGB(.32,.08,.06);
+ const rd=S.renderDist*CH;
+ scene.fog.near=rd*.14;scene.fog.far=rd*.62;
+ sunMesh.visible=false;moonMesh.visible=false;
+ cloudGroup.visible=false;
+ if(typeof starDome!=='undefined'&&starDome)starDome.material.alpha=0;
+ const tint=[.62,.34,.28];
+ if(matOpaque.setSkyTint){matOpaque.setSkyTint(tint);matTrans.setSkyTint(tint)}};
+const _updateWeatherN=updateWeather;
+updateWeather=function(dt){
+ if(currentDimension==='nether'){weatherState='clear';stopRainSound();return}
+ _updateWeatherN(dt)};
+const _emissiveN=emissiveLevel;
+emissiveLevel=function(id,x,y,z){
+ if(id===B.GLOWSTONE||id===B.SHROOMLIGHT)return 15;
+ if(id===B.MAGMA_BLOCK||id===B.FIRE)return 12;
+ if(id===B.SOUL_FIRE)return 10;
+ if(id===B.PORTAL_X||id===B.PORTAL_Z)return 11;
+ if(id===B.BLAZE_SPAWNER)return 9;
+ if(id===B.CRYING_OBSIDIAN)return 7;
+ return _emissiveN(id,x,y,z)};
+const _lightAtN=lightAt;
+lightAt=function(x,y,z){
+ const v=_lightAtN(x,y,z);
+ if(currentDimension==='nether'&&world&&world.cfg.dimension==='nether')
+  return[Math.max(v[0],.5),v[1]];
+ return v};
+/* ---------- player interactions ---------- */
+const _doPlaceN=doPlace;
+doPlace=function(){
+ if(placeCooldown>0||invMode)return;
+ const hit=raycastBlock(),slot=player.hotbar[player.sel];
+ /* barter: gold ingot + piglin in front */
+ if(slot&&slot.id===IT.GOLD_INGOT){
+  const dir=new RC.Vector3();camera.getWorldDirection(dir);
+  for(const mob of mobs){
+   if(mob.type!=='piglin')continue;
+   const dx=mob.pos.x-player.pos.x,dz=mob.pos.z-player.pos.z;
+   const d=Math.hypot(dx,dz);
+   if(d<4.5&&(dx*dir.x+dz*dir.z)/(d||1)>.55){
+    if(barterPiglin(mob)){placeCooldown=.5;swing()}return}}}
+ if(hit&&slot&&slot.id===IT.FLINT_STEEL){
+  const cx=hit.x+hit.nx,cy=hit.y+hit.ny,cz=hit.z+hit.nz;
+  swing();placeCooldown=.35;
+  if(tryIgnitePortal(cx,cy,cz)||tryIgnitePortal(hit.x,hit.y+1,hit.z)){
+   if(currentWorld.mode==='survival'){
+    slot.dur=(slot.dur??64)-1;
+    if(slot.dur<=0){slot.id=0;slot.count=0;delete slot.dur;toast('Flint and Steel broke')}
+    buildHotbar()}
+   return}
+  if(world.get(cx,cy,cz)===0&&isSolid(world.get(cx,cy-1,cz))){
+   const below=world.get(cx,cy-1,cz);
+   world.set(cx,cy,cz,(below===B.SOUL_SAND||below===B.SOUL_SOIL)?B.SOUL_FIRE:B.FIRE);
+   hissSound(.4);
+   if(currentWorld.mode==='survival'){
+    slot.dur=(slot.dur??64)-1;
+    if(slot.dur<=0){slot.id=0;slot.count=0;delete slot.dur}
+    buildHotbar()}
+   return}
+  toast('Build an obsidian frame, then light the inside.');
+  return}
+ if(slot&&slot.id===IT.FIRE_CHARGE){
+  const dir=new RC.Vector3();camera.getWorldDirection(dir);
+  shootFireball({x:player.pos.x,y:player.pos.y+1.5,z:player.pos.z},dir,22,6,false,true);
+  swing();placeCooldown=.4;
+  if(currentWorld.mode==='survival'){slot.count--;if(!slot.count)slot.id=0;buildHotbar()}
+  return}
+ if(hit&&slot&&slot.id===IT.NETHER_WART&&hit.id===B.SOUL_SAND&&hit.ny===1){
+  if(world.get(hit.x,hit.y+1,hit.z)===0){
+   world.set(hit.x,hit.y+1,hit.z,B.WART_CROP);
+   if(!currentWorld.crops)currentWorld.crops={};
+   currentWorld.crops[hit.x+','+(hit.y+1)+','+hit.z]={stage:1,at:Date.now(),wart:true};
+   swing();placeCooldown=.3;sPlace(B.WART_CROP);
+   if(currentWorld.mode==='survival'){slot.count--;if(!slot.count)slot.id=0;buildHotbar()}
+   return}}
+ if(hit&&hit.id===B.SMITHING&&!btnState.sneak){
+  openSmithing();placeCooldown=.4;swing();return}
+ if(hit&&(hit.id===B.BED||(BLOCKS[hit.id]&&/^.+ Bed$/.test(BLOCKS[hit.id].name)))&&
+    currentDimension==='nether'){
+  toast('Beds explode in the Nether!');
+  explodeAt(hit.x+.5,hit.y+.5,hit.z+.5,1.2);
+  placeCooldown=.5;return}
+ _doPlaceN()};
+const _doBreakN=doBreak;
+doBreak=function(dt){
+ const hit=raycastBlock();
+ _doBreakN(dt);
+ if(hit&&hit.id===B.OBSIDIAN&&world.get(hit.x,hit.y,hit.z)===0){
+  /* frame broken: extinguish connected portal */
+  let removed=0;
+  for(let dx=-8;dx<=8;dx++)for(let dy=-8;dy<=8;dy++)for(let dz=-8;dz<=8;dz++){
+   const id=world.get(hit.x+dx,hit.y+dy,hit.z+dz);
+   if(id===B.PORTAL_X||id===B.PORTAL_Z){
+    world.set(hit.x+dx,hit.y+dy,hit.z+dz,0);removed++}}
+  if(removed)toast('The portal went out.')}};
+const _updatePlayerN=updatePlayer;
+updatePlayer=function(dt){
+ if(world&&inGame){
+  const ground=world.get(Math.floor(player.pos.x),Math.floor(player.pos.y-.1),Math.floor(player.pos.z));
+  if(ground===B.SOUL_SAND&&player.onGround&&!player.fly)dt*=.45}
+ _updatePlayerN(dt);
+ if(world&&inGame){
+  const feet=world.get(Math.floor(player.pos.x),Math.floor(player.pos.y+.4),Math.floor(player.pos.z));
+  if((feet===B.WEEPING_VINES||feet===B.TWISTING_VINES||feet===B.VINE)&&
+     (btnState.jump||keysDown[S.keys.jump])){
+   player.vel.y=3.4;player.onGround=false}}};
+/* ---------- smithing: diamond -> netherite ---------- */
+const SMITH_MAP={240:250,241:251,242:252,243:253,244:254,330:340,331:341,332:342,333:343};
+function openSmithing(){
+ const gear=[];
+ player.hotbar.forEach((s,i)=>{if(SMITH_MAP[s.id])gear.push({arr:'hotbar',i,s})});
+ player.inventory.forEach((s,i)=>{if(SMITH_MAP[s.id])gear.push({arr:'inventory',i,s})});
+ player.armor.forEach((s,i)=>{if(SMITH_MAP[s.id])gear.push({arr:'armor',i,s})});
+ const ingots=countItem(IT.NETHERITE_INGOT);
+ showModal('<h3>Smithing Table</h3>'+
+  '<p style="text-align:center;line-height:1.55">Upgrade diamond gear with a Netherite Ingot.<br>'+
+  'Netherite Ingots: <b>'+ingots+'</b></p>'+
+  (gear.length?gear.map((g,gi)=>
+   '<button class="mcbtn" data-smith="'+gi+'">Upgrade '+itemName(g.s.id)+
+   ' to '+itemName(SMITH_MAP[g.s.id])+'</button>').join('')
+   :'<p style="text-align:center">No diamond gear found. Bring diamond tools or armor.</p>')+
+  '<button class="mcbtn green" onclick="closeModal()">Close</button>');
+ document.querySelectorAll('[data-smith]').forEach(btn=>{
+  btn.onclick=()=>{
+   if(countItem(IT.NETHERITE_INGOT)<=0){toast('You need a Netherite Ingot');return}
+   const g=gear[+btn.dataset.smith];
+   const oldDef=ITEMS[g.s.id],newId=SMITH_MAP[g.s.id],newDef=ITEMS[newId];
+   const ratio=oldDef.maxDur?(g.s.dur??oldDef.maxDur)/oldDef.maxDur:1;
+   consumePlayerItem(IT.NETHERITE_INGOT,1);
+   g.s.id=newId;
+   if(newDef.maxDur)g.s.dur=Math.max(1,Math.round(newDef.maxDur*ratio));
+   toast('Upgraded to '+itemName(newId)+'!');
+   sPop();buildHotbar();updateHUD();saveCurrentWorld();
+   openSmithing()}})}
+/* ---------- dimension tick ---------- */
+let dimTickT=0,spawnerT=0,ambientT=0,magmaT=0,witherTickT=0,rumbleNodes=null;
+function startRumble(){
+ if(rumbleNodes)return;
+ try{const ac=audio(),o=ac.createOscillator(),g=ac.createGain(),f=ac.createBiquadFilter();
+  o.type='sawtooth';o.frequency.value=42;f.type='lowpass';f.frequency.value=130;
+  g.gain.value=(S.volMaster/100)*(S.volSound/100)*.05;
+  o.connect(f).connect(g).connect(ac.destination);o.start();
+  rumbleNodes={o,g}}catch(e){}}
+function stopRumble(){
+ if(rumbleNodes){try{rumbleNodes.o.stop()}catch(e){}rumbleNodes=null}}
+function dimensionTick(dt){
+ if(!inGame||!world||!currentWorld)return;
+ portalCooldown=Math.max(0,portalCooldown-dt);
+ updateFireballs(dt);
+ /* portal standing check */
+ const feetId=world.get(Math.floor(player.pos.x),Math.floor(player.pos.y+.4),Math.floor(player.pos.z));
+ const headId=world.get(Math.floor(player.pos.x),Math.floor(player.pos.y+1.4),Math.floor(player.pos.z));
+ const inPortal=feetId===B.PORTAL_X||feetId===B.PORTAL_Z||
+                headId===B.PORTAL_X||headId===B.PORTAL_Z;
+ if(inPortal&&portalCooldown<=0&&!playerDead){
+  portalTimer+=dt;
+  portalOverlay.style.opacity=Math.min(1,portalTimer/1.1);
+  if(Math.random()<dt*14)
+   spawnColorParticles(player.pos.x,player.pos.y+1,player.pos.z,0x9a4ae8,3);
+  if(portalTimer>=(currentWorld.mode==='creative'?.35:1.15)){
+   portalTimer=0;portalOverlay.style.opacity=0;portalTravel()}}
+ else{portalTimer=Math.max(0,portalTimer-dt*2);
+  portalOverlay.style.opacity=Math.min(1,portalTimer/1.1)}
+ if(currentDimension!=='nether'){stopRumble();return}
+ startRumble();
+ /* magma + fire + wither damage */
+ const ground=world.get(Math.floor(player.pos.x),Math.floor(player.pos.y-.1),Math.floor(player.pos.z));
+ magmaT-=dt;
+ if(ground===B.MAGMA_BLOCK&&player.onGround&&currentWorld.mode==='survival'&&magmaT<=0){
+  magmaT=.7;damage(1,'The magma block burns your feet!')}
+ if((feetId===B.FIRE||feetId===B.SOUL_FIRE)&&currentWorld.mode==='survival'){
+  player.fireT=Math.max(player.fireT||0,2)}
+ if(player.witherT>0){player.witherT-=dt;witherTickT-=dt;
+  if(witherTickT<=0){witherTickT=1;
+   if(currentWorld.mode==='survival')damage(1,'Wither is draining you!')}}
+ /* ambient ash + ember particles */
+ ambientT-=dt;
+ if(ambientT<=0){ambientT=.22;
+  spawnColorParticles(player.pos.x+(Math.random()-.5)*14,
+   player.pos.y+Math.random()*5,player.pos.z+(Math.random()-.5)*14,
+   Math.random()<.5?0xf27a1e:0x8a8a8a,2)}
+ /* blaze spawner blocks near player */
+ spawnerT-=dt;
+ if(spawnerT<=0){spawnerT=3;
+  const px=Math.floor(player.pos.x),py=Math.floor(player.pos.y),pz=Math.floor(player.pos.z);
+  outer:for(let dx=-12;dx<=12;dx++)for(let dy=-6;dy<=8;dy++)for(let dz=-12;dz<=12;dz++){
+   if(world.get(px+dx,py+dy,pz+dz)===B.BLAZE_SPAWNER){
+    if(mobs.filter(m=>m.type==='blaze').length<3&&
+       currentWorld.difficulty!=='peaceful'&&currentWorld.mobSpawning!==false){
+     spawnMob('blaze',px+dx+.5,py+dy+1.2,pz+dz+.5);
+     spawnColorParticles(px+dx+.5,py+dy+1,pz+dz+.5,0xf27a1e,16)}
+    break outer}}}
+ /* wart growth + fire burnout (sampled) */
+ dimTickT-=dt;
+ if(dimTickT<=0){dimTickT=2;
+  if(currentWorld.crops)for(const k of Object.keys(currentWorld.crops)){
+   const c=currentWorld.crops[k];if(!c.wart)continue;
+   const[x,y,z]=k.split(',').map(Number);
+   if(world.get(x,y,z)!==B.WART_CROP){delete currentWorld.crops[k];continue}
+   if(c.stage<3&&Date.now()-c.at>45000){c.stage++;c.at=Date.now()}}
+  /* fire burnout: fire only lasts on netherrack/soul soil/magma */
+  for(let i=0;i<24;i++){
+   const fx=Math.floor(player.pos.x)+(Math.random()*33|0)-16,
+         fy=Math.floor(player.pos.y)+(Math.random()*13|0)-6,
+         fz=Math.floor(player.pos.z)+(Math.random()*33|0)-16;
+   const fid=world.get(fx,fy,fz);
+   if(fid===B.FIRE||fid===B.SOUL_FIRE){
+    const below=world.get(fx,fy-1,fz);
+    if(below!==B.NETHERRACK&&below!==B.SOUL_SOIL&&below!==B.MAGMA_BLOCK&&Math.random()<.4)
+     world.set(fx,fy,fz,0)}}}}
+const _updateStep5N=updateStep5;
+updateStep5=function(dt){_updateStep5N(dt);dimensionTick(dt)};
+const _respawnN=respawnPlayer;
+respawnPlayer=function(){
+ if(currentDimension==='nether'){
+  const sp=currentWorld.spawn;
+  travelTo('overworld',sp?sp.x:0,sp?sp.z:0,
+   sp?{x:sp.x,y:sp.y,z:sp.z}:null);
+  if(!sp){const s2=world.spawnPoint();player.pos.set(s2.x,s2.y,s2.z)}}
+ _respawnN()};
+/* pause menu dimension line */
+const _pauseBtnN=$('pauseBtn').onclick;
+$('pauseBtn').onclick=function(ev){
+ _pauseBtnN.call(this,ev);
+ const box=$('modalBox');
+ if(box&&currentWorld){
+  const p=document.createElement('p');
+  p.style.cssText='text-align:center;opacity:.85';
+  p.textContent='Dimension: '+DIM_NAMES[currentDimension];
+  box.insertBefore(p,box.children[1]||null)}};
+window.RockyNether={
+ get dimension(){return currentDimension},get _dbg(){return{timer:portalTimer,cd:portalCooldown,dead:playerDead,mode:currentWorld&&currentWorld.mode,feet:world?world.get(Math.floor(player.pos.x),Math.floor(player.pos.y+.4),Math.floor(player.pos.z)):0,px:B.PORTAL_X}},
+ travelTo,portalTravel,tryIgnitePortal,buildReturnPortal,findFortress:()=>findFortress(world),
+ barterPiglin,openSmithing,shootFireball,
+ netherBiomeAt:(x,z)=>world?world.netherBiomeAt(x,z):null,
+ counts:()=>({blocks:Object.keys(BLOCKS).length,recipes:RECIPES.length,
+  mobs:Object.keys(MOB_DEFS).length})};
 
 boot();
 </script></body></html>

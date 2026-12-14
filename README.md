@@ -272,3 +272,64 @@ not bundled in dist; default shipped skin stays original Rocky), synthetic
 labelled-face 64x64 skin proving front/back/left/right/top mapping
 (shots/skin-uv-test.png), legacy 64x32 load with mirrored left limbs, slim
 arms, dressing-room preview/import UI, and skin persistence across reload.
+
+## Dimension Phase A — Nether + Portal (2026-12-14)
+
+Save format v3: per-dimension edits/containers/doors/crops/player position
+(`dims.overworld` / `dims.nether`), v2 saves migrate automatically.
+Inventory, armor and XP carry across travel. Counts after Phase A:
+383 blocks, 252 recipes, 25 mob types.
+
+Portal: obsidian frame minimum 4x5 (2x3 interior, up to 8 wide / 8 tall),
+lit with Flint and Steel (iron + flint; flint drops from gravel). Animated
+purple portal blocks, particles, generated sound, purple screen overlay,
+stand-in delay (survival 1.15s, creative 0.35s), 8:1 coordinate scale,
+safe-landing search, return portal auto-built if none recorded within 96
+blocks, 4s cooldown, portal positions saved per dimension. Breaking the
+frame puts the portal out. Beds explode in the Nether.
+
+Nether terrain (seeded): cavern world with bedrock floor and ceiling,
+netherrack terrain, lava ocean at low Y, glowstone ceiling clusters, lava
+falls, quartz/gold ore veins, rare deep ancient debris. Five noise biomes:
+Nether Wastes, Soul Sand Valley (soul sand/soil, bone pillars, soul fire),
+Crimson Forest (nylium, stems, wart canopy, vines), Warped Forest (warped
+variants), Basalt Deltas (basalt columns, blackstone, magma). Dark-red fog,
+no day cycle, ember particles, generated ambient rumble.
+
+Blocks/items: nether bricks + red/cracked/chiseled, soul sand (slow walk),
+soul soil, glowstone/shroomlight (light 15), magma block (standing damage),
+quartz ore -> quartz, gold ore -> nuggets, ancient debris -> smelt
+netherite scrap, basalt/polished/smooth, blackstone/polished/gilded,
+crimson/warped nylium/stem/planks, wart blocks, bone block, nether wart
+crop on soul sand, climbable vines, slab/stairs/fence/wall variants,
+flint, flint and steel, blaze rod/powder, ghast tear, magma cream, fire
+charge, glowstone dust, ender pearl. Recipes + creative list included.
+
+Mobs: Ember Blaze (flies, fireballs, blaze rod), Wail Ghast (flies,
+explosive fireball, ghast tear), Magma Cube (hops, splits, magma cream),
+Ash Skeleton (wither touch, coal/bone), Gold Piglin (neutral; gold ingot
+barter for random loot; hostile if attacked or no gold armor worn),
+Gold Walker, Gold Brute, Tusk Hog (charges), Lava Strider (walks on lava),
+Void Walker (teleports when hurt, ender pearl). Biome spawn tables + caps.
+
+Structures (seeded): Nether Fortress (nether-brick bridges, towers, blaze
+spawners, wart room, loot chests), Bastion (blackstone, gold blocks, loot),
+Ruined Portal in both dimensions (broken frame, crying obsidian, loot).
+
+Netherite: 4 scrap + 4 gold ingots = netherite ingot; smithing table UI
+upgrades diamond tools/armor/hoe to netherite (better stats/durability).
+
+Verified headless (844x390, zero page errors): portal lit, travel to
+Nether with inventory preserved, return portal auto-created at 8:1,
+fortress generated (1420 nether bricks, 2 spawners, 2 chests in scan),
+barter consumed gold, netherite ingot recipe matches, save v3 reload
+stays in Nether, travel back at 8:1. Screenshots: shots/portal.png,
+shots/nether.png, shots/nether-fortress.png.
+
+Honest gaps: crimson/warped wood has no fire-spread system to be
+fireproof against (fire only persists on netherrack/soul soil/magma and
+burns out elsewhere); wart crop growth is timer-based with one visual
+stage; Ash Skeleton wither is a close-range aura, not only on hit;
+bastion piglin guards come from biome spawning, not structure-placed;
+real-phone FPS still unconfirmed. End dimension and brewing are the next
+phase, not built yet.
