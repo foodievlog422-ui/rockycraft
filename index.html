@@ -461,6 +461,17 @@ COLOR16.forEach(c=>{addTile('terracotta_'+c[0],c[1],c[1],'terracotta');addTile('
 ['portalTile','#7a2ae8','#b87af2','noise'],['fireTile','#f27a1e','#ffd23e','plant'],
 ['soulFireTile','#2ab8e8','#a8ecff','plant'],['blazeSpawner','#3a3a42','#f27a1e','noise'],
 ['netherBrickFence','#4a2326','#33171a','brick']].forEach(a=>addTile(a[0],a[1],a[2],a[3]));
+
+/* ===== PHASE B+C TILES: brewing / stronghold / End (original) ===== */
+[['brewingStand','#8a6a3c','#e8871e','noise'],['cauldron','#3a3a42','#1e1e26','noise'],
+['endBricks','#e0dcb0','#b8b284','brick'],['purpurPillar','#c49ad4','#9a6bab','noise'],
+['endRod','#f2f2f8','#d8d8e8','noise'],['chorusPlant','#8a7a9e','#6b5a82','noise'],
+['chorusFlower','#d8c8e8','#b89ad8','plant'],['dragonEgg','#24242f','#c86bf2','noise'],
+['enderChest','#1c2a2e','#2ee6a8','noise'],['endFrame','#5d7a6b','#3a5a4a','noise'],
+['endFrameFilled','#5d7a6b','#2ee6a8','noise'],['endPortalTile','#0a0a1e','#7a2ae8','noise'],
+['gatewayTile','#0a0a1e','#e84ad8','noise'],['silverSpawner','#6b6b72','#cfcfd8','noise'],
+['ironBars','#c8c8d0','#8a8a92','noise'],['dragonHeadTile','#24242f','#c86bf2','noise']
+].forEach(a=>addTile(a[0],a[1],a[2],a[3]));
 const tileIdx={};TILES.forEach((t,i)=>tileIdx[t]=i);
 function hash2(x,y,s){let h=Math.sin(x*127.1+y*311.7+s*74.7)*43758.5453;return h-Math.floor(h)}
 ['rose','tulip','dandelion','orchid','sunflower','vine','kelp','seagrass','sugarCane','bambooStalk','lilyPad','caveVines','sporeBlossom','dripleaf','hangingRoots'].forEach(n=>{if(EXTRA_TILES[n])EXTRA_TILES[n][2]='plant'});
@@ -5523,6 +5534,1279 @@ window.RockyNether={
  netherBiomeAt:(x,z)=>world?world.netherBiomeAt(x,z):null,
  counts:()=>({blocks:Object.keys(BLOCKS).length,recipes:RECIPES.length,
   mobs:Object.keys(MOB_DEFS).length})};
+
+
+/* ================================================================
+   PHASE B+C: BREWING + STRONGHOLD + END + VOID DRAGON BOSS
+   Original Rockycraft work. Void naming: Void Pearl, Eye of Void,
+   Void Walker, Void Mite, Void Dragon.
+   ================================================================ */
+DIM_NAMES.end='The End';
+/* ---------- items ---------- */
+Object.assign(IT,{GLASS_BOTTLE:450,WATER_BOTTLE:451,SUGAR:452,SPIDER_EYE:453,
+ FERMENTED_EYE:454,GOLDEN_CARROT:455,RABBIT_FOOT:456,PUFFERFISH:457,
+ GLISTERING_MELON:458,EYE_OF_VOID:459,ELYTRA:461,DRAGON_HEAD:462,
+ SHULKER_SHELL:463,CHORUS_FRUIT:464,POPPED_CHORUS:465,END_CRYSTAL:466,
+ FIREWORK:467,CARROT:470,MELON_SLICE:471,VOID_PEARL:443});
+ITEMS[IT.ENDER_PEARL].name='Void Pearl';
+defI(IT.GLASS_BOTTLE,'Glass Bottle',{color:'#cfe8f2'});
+defI(IT.WATER_BOTTLE,'Water Bottle',{color:'#3a7ae8'});
+defI(IT.SUGAR,'Sugar',{color:'#ffffff'});
+defI(IT.SPIDER_EYE,'Spider Eye',{color:'#c83a3a',food:2});
+defI(IT.FERMENTED_EYE,'Fermented Spider Eye',{color:'#7a4a6b'});
+defI(IT.GOLDEN_CARROT,'Golden Carrot',{color:'#f2b83a',food:6});
+defI(IT.RABBIT_FOOT,'Rabbit Foot',{color:'#d8b8a0'});
+defI(IT.PUFFERFISH,'Pufferfish',{color:'#e8c83a',food:1});
+defI(IT.GLISTERING_MELON,'Glistering Melon Slice',{color:'#f2d83a'});
+defI(IT.EYE_OF_VOID,'Eye of Void',{color:'#2ee6a8'});
+defI(IT.ELYTRA,'Elytra',{color:'#b8b8c8',armor:1,defense:0,stack:1,maxDur:432});
+defI(IT.DRAGON_HEAD,'Void Dragon Head',{color:'#24242f',stack:1});
+defI(IT.SHULKER_SHELL,'Shulker Shell',{color:'#b88ac8'});
+defI(IT.CHORUS_FRUIT,'Chorus Fruit',{color:'#b88ac8',food:4});
+defI(IT.POPPED_CHORUS,'Popped Chorus Fruit',{color:'#d8b8e8'});
+defI(IT.END_CRYSTAL,'End Crystal',{color:'#f2a8d8',stack:16});
+defI(IT.FIREWORK,'Firework Rocket',{color:'#e83a3a'});
+defI(IT.CARROT,'Carrot',{color:'#e87a2a',food:3});
+defI(IT.MELON_SLICE,'Melon Slice',{color:'#e84a6b',food:2});
+/* potions: [key,name,color,effect,durationSec] */
+const POTION_DEFS=[
+ ['awkward','Awkward Potion','#8a7ae8',null,0],
+ ['healing','Potion of Healing','#f24a6b','healing',0],
+ ['regen','Potion of Regeneration','#f28ab8','regen',45],
+ ['fireres','Potion of Fire Resistance','#f27a1e','fireres',180],
+ ['strength','Potion of Strength','#c83a3a','strength',180],
+ ['swiftness','Potion of Swiftness','#6db3e8','swiftness',180],
+ ['nightvision','Potion of Night Vision','#2a4a9e','nightvision',180],
+ ['invisibility','Potion of Invisibility','#d8d8e8','invisibility',180],
+ ['waterbreathing','Potion of Water Breathing','#2a9ad8','waterbreathing',180],
+ ['slowfalling','Potion of Slow Falling','#e8e8f2','slowfalling',90],
+ ['leaping','Potion of Leaping','#7ac83a','leaping',180],
+ ['poison','Potion of Poison','#4a8a2a','poison',45],
+ ['weakness','Potion of Weakness','#6b6b7a','weakness',90],
+ ['slowness','Potion of Slowness','#8aa8b8','slowness',90]];
+const POTION_ID={},SPLASH_ID={};
+POTION_DEFS.forEach((p,i)=>{const id=480+i;POTION_ID[p[0]]=id;
+ defI(id,p[1],{color:p[2],potion:p[0],stack:1});
+ const sid=520+i;SPLASH_ID[p[0]]=sid;
+ defI(sid,'Splash '+p[1],{color:p[2],splash:p[0],stack:1})});
+const POTION_BY_KEY={};POTION_DEFS.forEach(p=>POTION_BY_KEY[p[0]]=p);
+/* brewing chains: ingredient -> {fromPotionKey: toPotionKey} */
+const BREW_CHAINS={
+ [IT.NETHER_WART]:{water:'awkward'},
+ [IT.GLISTERING_MELON]:{awkward:'healing'},
+ [IT.GHAST_TEAR]:{awkward:'regen'},
+ [IT.MAGMA_CREAM]:{awkward:'fireres'},
+ [IT.BLAZE_POWDER]:{awkward:'strength'},
+ [IT.SUGAR]:{awkward:'swiftness'},
+ [IT.GOLDEN_CARROT]:{awkward:'nightvision'},
+ [IT.PUFFERFISH]:{awkward:'waterbreathing'},
+ [IT.RABBIT_FOOT]:{awkward:'leaping'},
+ [IT.SPIDER_EYE]:{awkward:'poison'},
+ [IT.FEATHER]:{awkward:'slowfalling'},
+ [IT.FERMENTED_EYE]:{water:'weakness',nightvision:'invisibility',
+   swiftness:'slowness',healing:'poison',leaping:'slowness'},
+ [IT.REDSTONE]:{},[IT.GLOWSTONE_DUST]:{},[IT.GUNPOWDER]:{}};
+const BREW_INGREDIENTS=Object.keys(BREW_CHAINS).map(Number);
+/* ---------- blocks ---------- */
+const EB=(key,name,tile,hard,opts)=>defNew(key,name,tile,hard,opts);
+EB('BREWING_STAND','Brewing Stand','brewingStand',1.2,{transparent:true,box:[.15,0,.15,.85,1,.85]});
+EB('CAULDRON','Cauldron','cauldron',2.2,{transparent:true,box:[.05,0,.05,.95,.95,.95]});
+EB('END_BRICKS','End Stone Bricks','endBricks',1.8);
+EB('PURPUR_PILLAR','Purpur Pillar','purpurPillar',1.5);
+EB('PURPUR_SLAB','Purpur Slab','purpur',1.4,{transparent:true,box:[0,0,0,1,.5,1]});
+EB('PURPUR_STAIRS','Purpur Stairs','purpur',1.4,{transparent:true,box:[0,0,0,1,.55,1],stairs:true});
+EB('END_ROD','End Rod','endRod',.4,{transparent:true,glow:true,box:[.38,0,.38,.62,1,.62]});
+EB('CHORUS_PLANT','Chorus Plant','chorusPlant',.6);
+EB('CHORUS_FLOWER','Chorus Flower','chorusFlower',.4,{transparent:true,plant:true});
+EB('DRAGON_EGG','Void Dragon Egg','dragonEgg',3,{transparent:true,box:[.12,0,.12,.88,.9,.88]});
+EB('ENDER_CHEST','Ender Chest','enderChest',3,{glow:true});
+EB('END_FRAME','End Portal Frame','endFrame',999);
+EB('END_FRAME_FILLED','End Portal Frame','endFrameFilled',999,{glow:true});
+EB('END_PORTAL','End Portal','endPortalTile',999,{transparent:true,nonsolid:true,glow:true});
+EB('EXIT_PORTAL','Exit Portal','endPortalTile',999,{transparent:true,nonsolid:true,glow:true});
+EB('END_GATEWAY','End Gateway','gatewayTile',999,{transparent:true,nonsolid:true,glow:true});
+EB('SILVER_SPAWNER','Silverfish Spawner','silverSpawner',5,{transparent:true});
+EB('IRON_BARS','Iron Bars','ironBars',1.6,{transparent:true,box:[.4,0,.4,.6,1,.6]});
+EB('DRAGON_HEAD_BLOCK','Void Dragon Head','dragonHeadTile',1.2,{transparent:true,box:[.1,0,.1,.9,.85,.9]});
+/* ---------- recipes ---------- */
+recipe('glass_bottle','Glass Bottle',['G G',' G '],{G:B.GLASS},IT.GLASS_BOTTLE,3);
+recipe('brewing_stand','Brewing Stand',[' R ','CCC'],{R:IT.BLAZE_ROD,C:B.COBBLE},B.BREWING_STAND);
+recipe('cauldron','Cauldron',['I I','I I','III'],{I:IT.IRON_INGOT},B.CAULDRON);
+recipe('sugar','Sugar',['C'],{C:B.SUGAR_CANE},IT.SUGAR);
+recipe('fermented_eye','Fermented Spider Eye',['ESM'],{E:IT.SPIDER_EYE,S:IT.SUGAR,M:B.MUSHROOM_BROWN},IT.FERMENTED_EYE);
+recipe('golden_carrot','Golden Carrot',['NNN','NCN','NNN'],{N:IT.GOLD_NUGGET,C:IT.CARROT},IT.GOLDEN_CARROT);
+recipe('glistering_melon','Glistering Melon Slice',['NNN','NMN','NNN'],{N:IT.GOLD_NUGGET,M:IT.MELON_SLICE},IT.GLISTERING_MELON);
+recipe('eye_of_void','Eye of Void',['P','B'],{P:IT.ENDER_PEARL,B:IT.BLAZE_POWDER},IT.EYE_OF_VOID);
+recipe('end_bricks','End Stone Bricks',['EE','EE'],{E:B.END_STONE},B.END_BRICKS,4);
+recipe('purpur_block2','Purpur Block',['CC','CC'],{C:IT.POPPED_CHORUS},B.PURPUR,4);
+recipe('purpur_pillar','Purpur Pillar',['P','P'],{P:B.PURPUR},B.PURPUR_PILLAR,2);
+recipe('purpur_slab','Purpur Slab',['PPP'],{P:B.PURPUR},B.PURPUR_SLAB,6);
+recipe('purpur_stairs','Purpur Stairs',['P  ','PP ','PPP'],{P:B.PURPUR},B.PURPUR_STAIRS,4);
+recipe('end_rod','End Rod',['C','P'],{C:IT.POPPED_CHORUS,P:IT.BLAZE_ROD},B.END_ROD,4);
+recipe('ender_chest','Ender Chest',['OOO','OEO','OOO'],{O:B.OBSIDIAN,E:IT.EYE_OF_VOID},B.ENDER_CHEST);
+recipe('end_crystal','End Crystal',['GGG','GEG','GTG'],{G:B.GLASS,E:IT.EYE_OF_VOID,T:IT.GHAST_TEAR},IT.END_CRYSTAL);
+recipe('shulker_box2','Shulker Box',['S','C','S'],{S:IT.SHULKER_SHELL,C:B.CHEST},B.SHULKER_BOX);
+recipe('firework','Firework Rocket',['G','P'],{G:IT.GUNPOWDER,P:B.PAPER||IT.FEATHER},IT.FIREWORK,3);
+Object.assign(SMELTS,{[IT.CHORUS_FRUIT]:IT.POPPED_CHORUS});
+const _dropForE=dropFor;
+dropFor=function(id,tool){
+ switch(id){
+  case B.CHORUS_FLOWER:return[[B.CHORUS_FLOWER,1]];
+  case B.CHORUS_PLANT:return Math.random()<.6?[[IT.CHORUS_FRUIT,1]]:[];
+  case B.MELON:return[[IT.MELON_SLICE,3+Math.floor(Math.random()*4)]];
+  case B.END_PORTAL:case B.EXIT_PORTAL:case B.END_GATEWAY:
+  case B.END_FRAME:case B.END_FRAME_FILLED:return[];
+  case B.DRAGON_EGG:return[[B.DRAGON_EGG,1]];
+  default:return _dropForE(id,tool)}};
+/* mob drops: spider eye, pufferfish, carrot */
+['spider','cavespider'].forEach(t=>{if(MOB_DEFS[t])MOB_DEFS[t].drops.push([IT.SPIDER_EYE,0,1])});
+if(MOB_DEFS.fish)MOB_DEFS.fish.drops.push([IT.PUFFERFISH,0,1]);
+if(MOB_DEFS.walker)MOB_DEFS.walker.drops.push([IT.CARROT,0,1]);
+/* rabbit mob (rabbit foot source) */
+MOB_DEFS.rabbit={name:'Rabbit',hostile:false,hp:6,speed:2.6,r:.3,h:.55,xp:2,
+ voice:[700,900],drops:[[IT.RABBIT_FOOT,0,1],[IT.RAW_MEAT,1,1]],
+ parts:[[.45,.42,.62,0,.36,0,0xb8a08a,'body'],[.4,.38,.4,0,.58,-.42,0xc8b096,'head'],
+  [.09,.5,.05,-.11,1.0,-.4,0xc8b096],[.09,.5,.05,.11,1.0,-.4,0xc8b096],
+  [.07,.07,.05,-.11,.62,-.64,0x222222],[.07,.07,.05,.11,.62,-.64,0x222222],
+  [.14,.12,.14,0,.48,.36,0xffffff,'tail']]};
+LEG_LAYOUT.rabbit=[[-.14,.2],[.14,.2],[-.14,-.2],[.14,-.2]];
+LEG_STYLE.rabbit=[.11,.2,0xa89074];
+/* item icons */
+const _itemCanvasE=itemCanvas;
+itemCanvas=function(id,size){size=size||48;const def=ITEMS[id];
+ if(!def||(!def.potion&&!def.splash&&id<450))return _itemCanvasE(id,size);
+ const c=document.createElement('canvas');c.width=c.height=size;
+ const g=c.getContext('2d'),u=size/16;
+ const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x*u,y*u,w*u,h*u)};
+ const col=def.color||'#aaaaaa';
+ if(def.potion||def.splash){
+  R(7,1,2,3,'#c9a86a');R(6,4,4,2,'rgba(220,240,250,.85)');
+  g.fillStyle=col;g.beginPath();g.arc(8*u,10.5*u,4.4*u,0,7);g.fill();
+  R(5.6,7.6,1.6,2.4,'rgba(255,255,255,.65)');
+  if(def.splash){R(6,4,4,1.4,'#e83a3a');R(7.4,2.6,1.2,1.6,'#e83a3a')}
+  return c}
+ if(id===IT.GLASS_BOTTLE||id===IT.WATER_BOTTLE){
+  R(7,1,2,3,'#c9a86a');R(6,4,4,2,'rgba(220,240,250,.8)');
+  g.strokeStyle='rgba(190,225,240,.95)';g.lineWidth=1.6*u;
+  g.beginPath();g.arc(8*u,10.5*u,4.4*u,0,7);g.stroke();
+  if(id===IT.WATER_BOTTLE){g.fillStyle='#3a7ae8';
+   g.beginPath();g.arc(8*u,11*u,3.8*u,.15,Math.PI-.15);g.fill();
+   R(4.4,10.4,7.2,1,'#3a7ae8')}
+  return c}
+ if(id===IT.EYE_OF_VOID||id===IT.ENDER_PEARL){
+  g.fillStyle=id===IT.EYE_OF_VOID?'#1e9a7a':'#1e9a7a';
+  g.beginPath();g.arc(8*u,8*u,4.8*u,0,7);g.fill();
+  g.fillStyle='#123a2e';g.beginPath();g.arc(8*u,8*u,2.2*u,0,7);g.fill();
+  R(6,5,2,2,'#b8ffe8');return c}
+ if(id===IT.ELYTRA){R(3,3,4,10,'#b8b8c8');R(9,3,4,10,'#a8a8bc');
+  R(4,5,2,6,'#8a8aa2');R(10,5,2,6,'#7a7a92');R(7,2,2,3,'#6b6b7a');return c}
+ if(id===IT.DRAGON_HEAD){R(4,4,8,7,'#24242f');R(5,10,6,3,'#1a1a22');
+  R(5.4,6.4,1.6,1,'#c86bf2');R(9,6.4,1.6,1,'#c86bf2');
+  R(4,2,1.6,2.4,'#3a3a4a');R(10.4,2,1.6,2.4,'#3a3a4a');
+  R(6,12,1,1.6,'#f2f2f2');R(9,12,1,1.6,'#f2f2f2');return c}
+ if(id===IT.END_CRYSTAL){R(6,3,4,4,'#f2a8d8');R(5,6,6,4,'#e87ac8');
+  R(6,9,4,4,'#c84ab8');R(7,5,2,2,'#ffffff');return c}
+ if(id===IT.CHORUS_FRUIT||id===IT.POPPED_CHORUS){
+  g.fillStyle=col;g.beginPath();g.arc(8*u,9*u,4.2*u,0,7);g.fill();
+  R(7.4,3,1.2,3,'#7a5a8a');R(6,7,1.6,1.6,'rgba(255,255,255,.5)');return c}
+ if(id===IT.CARROT||id===IT.GOLDEN_CARROT){
+  R(6,2,1.4,4,'#3a8a2a');R(8.4,2,1.4,4,'#4aa83a');
+  g.fillStyle=col;g.beginPath();g.moveTo(5*u,6*u);g.lineTo(11*u,6*u);
+  g.lineTo(8*u,15*u);g.closePath();g.fill();return c}
+ if(id===IT.FIREWORK){R(7,5,2.4,7,'#e83a3a');R(6.6,3,3.2,2.6,'#f2d83a');
+  R(7.8,12,1,3,'#8a6f3c');return c}
+ R(4,6,8,6,col);R(5,5,6,2,col);R(6,7,2,2,'rgba(255,255,255,.55)');
+ return c};
+/* ---------- status effects ---------- */
+player.effects=player.effects||{};
+const effectsHud=document.createElement('div');
+effectsHud.style.cssText='position:absolute;left:10px;top:118px;z-index:12;'+
+ 'display:flex;flex-direction:column;gap:4px;pointer-events:none';
+document.getElementById('hud').appendChild(effectsHud);
+const EFFECT_NAMES={regen:'Regeneration',fireres:'Fire Resistance',
+ strength:'Strength',swiftness:'Swiftness',nightvision:'Night Vision',
+ invisibility:'Invisibility',waterbreathing:'Water Breathing',
+ slowfalling:'Slow Falling',leaping:'Leaping',poison:'Poison',
+ weakness:'Weakness',slowness:'Slowness',levitation:'Levitation'};
+function applyEffect(key,dur){
+ if(key==='healing'){player.health=clamp(player.health+8,0,20);
+  spawnColorParticles(player.pos.x,player.pos.y+1.2,player.pos.z,0xf24a6b,18);
+  updateHUD();return}
+ if(!EFFECT_NAMES[key])return;
+ player.effects[key]={t:dur,dur};
+ toast(EFFECT_NAMES[key]+' ('+Math.round(dur)+'s)');renderEffectsHud()}
+function renderEffectsHud(){
+ const keys=Object.keys(player.effects);
+ effectsHud.innerHTML=keys.map(k=>{
+  const e=player.effects[k],p=POTION_DEFS.find(d=>d[3]===k);
+  const col=p?p[2]:'#c86bf2';
+  return '<div style="background:rgba(10,14,24,.72);border:2px solid '+col+
+   ';border-radius:6px;color:#fff;font:600 12px system-ui;padding:3px 8px">'+
+   EFFECT_NAMES[k]+' '+Math.ceil(e.t)+'s</div>'}).join('')}
+/* ---------- brewing ---------- */
+let brewState=null; /* {pos,bottles:[id,id,id],ingredient,fuel,progress} */
+function brewResult(ingredient,bottleId){
+ const chain=BREW_CHAINS[ingredient];if(!chain)return 0;
+ let from=null;
+ if(bottleId===IT.WATER_BOTTLE)from='water';
+ else if(ITEMS[bottleId]&&ITEMS[bottleId].potion)from=ITEMS[bottleId].potion;
+ else if(ITEMS[bottleId]&&ITEMS[bottleId].splash)return 0;
+ if(!from)return 0;
+ if(ingredient===IT.GUNPOWDER){
+  return from==='water'?0:SPLASH_ID[from]||0}
+ if(ingredient===IT.REDSTONE||ingredient===IT.GLOWSTONE_DUST)
+  return from==='water'||from==='awkward'?0:bottleId; /* extended/strong: same potion, longer */
+ const to=chain[from];
+ return to?POTION_ID[to]:0}
+function openBrewing(x,y,z){
+ if(!currentWorld.brewing)currentWorld.brewing={};
+ const k=x+','+y+','+z;
+ if(!currentWorld.brewing[k])currentWorld.brewing[k]=
+  {bottles:[0,0,0],ingredient:0,fuel:0,progress:0};
+ brewState=currentWorld.brewing[k];brewState.pos=[x,y,z];
+ renderBrewing()}
+function renderBrewing(){
+ const b=brewState;if(!b)return;
+ const bottleBtns=b.bottles.map((id,i)=>
+  '<button class="mcbtn" data-bottle="'+i+'">Bottle '+(i+1)+': '+
+  (id?itemName(id):'Empty')+'</button>').join('');
+ const ingBtns=BREW_INGREDIENTS.map(id=>
+  '<button class="mcbtn" data-ing="'+id+'" style="width:auto;padding:7px 10px">'+
+  itemName(id)+' ('+countItem(id)+')</button>').join(' ');
+ showModal('<h3>Brewing Stand</h3>'+
+  '<p style="text-align:center;line-height:1.55">Put Water Bottles in, add Blaze Powder fuel, then an ingredient.<br>'+
+  'Fuel: <b>'+b.fuel+'</b> &nbsp; Ingredient: <b>'+
+  (b.ingredient?itemName(b.ingredient):'None')+'</b>'+
+  (b.progress>0?'<br>Brewing... '+Math.round(b.progress*100)+'%':'')+'</p>'+
+  bottleBtns+
+  '<button class="mcbtn" id="brewFuel">Add Blaze Powder Fuel ('+
+  countItem(IT.BLAZE_POWDER)+')</button>'+
+  '<p style="text-align:center;margin:8px 0 4px"><b>Ingredients</b></p>'+
+  '<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center">'+
+  ingBtns+'</div>'+
+  '<button class="mcbtn green" id="brewClose">Close</button>');
+ document.querySelectorAll('[data-bottle]').forEach(btn=>{
+  btn.onclick=()=>{
+   const i=+btn.dataset.bottle;
+   if(b.bottles[i]){addItem(b.bottles[i],1);b.bottles[i]=0}
+   else{
+    const cand=[IT.WATER_BOTTLE,...Object.values(POTION_ID)]
+     .find(id=>countItem(id)>0);
+    if(cand){consumePlayerItem(cand,1);b.bottles[i]=cand}
+    else toast('You need a Water Bottle or potion')}
+   buildHotbar();renderBrewing();saveCurrentWorld()}});
+ document.querySelectorAll('[data-ing]').forEach(btn=>{
+  btn.onclick=()=>{
+   const id=+btn.dataset.ing;
+   if(b.ingredient){addItem(b.ingredient,1);b.ingredient=0}
+   if(countItem(id)<=0){toast('No '+itemName(id));renderBrewing();return}
+   consumePlayerItem(id,1);b.ingredient=id;b.progress=0;
+   buildHotbar();renderBrewing();saveCurrentWorld()}});
+ $('brewFuel').onclick=()=>{
+  if(countItem(IT.BLAZE_POWDER)<=0){toast('No Blaze Powder');return}
+  consumePlayerItem(IT.BLAZE_POWDER,1);b.fuel+=20;
+  buildHotbar();renderBrewing();saveCurrentWorld()};
+ $('brewClose').onclick=()=>{closeModal();saveCurrentWorld()}}
+function tickBrewing(dt){
+ if(!currentWorld||!currentWorld.brewing)return;
+ for(const k in currentWorld.brewing){
+  const b=currentWorld.brewing[k];
+  if(!b.ingredient||b.fuel<=0)continue;
+  const results=b.bottles.map(id=>id?brewResult(b.ingredient,id):0);
+  if(!results.some(r=>r))continue;
+  b.progress+=dt/6;
+  if(b.progress>=1){
+   b.progress=0;b.fuel=Math.max(0,b.fuel-1);
+   const ing=b.ingredient;b.ingredient=0;
+   b.bottles=b.bottles.map((id,i)=>results[i]||id);
+   const[x,y,z]=k.split(',').map(Number);
+   spawnColorParticles(x+.5,y+1.1,z+.5,0xc86bf2,18);
+   beep(880,.18,'sine');
+   toast('Brewing complete: '+itemName(b.bottles.find(id=>id)||0));
+   if(brewState===b)renderBrewing();
+   saveCurrentWorld()}}}
+/* drink / splash / chorus / eye throw / elytra boost: use button path */
+const splashProjectiles=[];
+function drinkPotion(slot){
+ const def=ITEMS[slot.id];if(!def||!def.potion)return false;
+ const p=POTION_BY_KEY[def.potion];
+ if(p[3])applyEffect(p[3],p[4]);
+ else toast('Awkward Potion — brew it with an ingredient.');
+ if(currentWorld.mode==='survival'){slot.id=IT.GLASS_BOTTLE;slot.count=1}
+ swing();beep(520,.15,'sine');buildHotbar();return true}
+function throwSplash(slot){
+ const def=ITEMS[slot.id];if(!def||!def.splash)return false;
+ const dir=new RC.Vector3();camera.getWorldDirection(dir);
+ const m=new RC.Mesh(new RC.BoxGeometry(.22,.22,.22),
+  new RC.MeshBasicMaterial({color:parseInt(def.color.slice(1),16)}));
+ m.position.set(player.pos.x,player.pos.y+1.5,player.pos.z);scene.add(m);
+ splashProjectiles.push({mesh:m,key:def.splash,
+  pos:new RC.Vector3(player.pos.x,player.pos.y+1.5,player.pos.z),
+  vel:new RC.Vector3(dir.x*16,dir.y*16+3,dir.z*16),age:0});
+ if(currentWorld.mode==='survival'){slot.count--;if(!slot.count)slot.id=0}
+ swing();placeCooldown=.4;buildHotbar();return true}
+function updateSplash(dt){
+ for(let i=splashProjectiles.length-1;i>=0;i--){const s=splashProjectiles[i];
+  s.age+=dt;s.vel.y-=18*dt;s.pos.addScaledVector(s.vel,dt);
+  s.mesh.position.set(s.pos.x,s.pos.y,s.pos.z);
+  const hit=isSolid(world.get(Math.floor(s.pos.x),Math.floor(s.pos.y),Math.floor(s.pos.z)));
+  if(hit||s.age>5){
+   const p=POTION_BY_KEY[s.key];
+   spawnColorParticles(s.pos.x,s.pos.y,s.pos.z,
+    parseInt(p[2].slice(1),16),30);
+   hissSound(.4);
+   const dp=Math.hypot(player.pos.x-s.pos.x,player.pos.y-s.pos.y,player.pos.z-s.pos.z);
+   if(dp<4&&p[3])applyEffect(p[3],Math.max(5,p[4]*.75));
+   for(const m of[...mobs]){
+    const d=Math.hypot(m.pos.x-s.pos.x,m.pos.y-s.pos.y,m.pos.z-s.pos.z);
+    if(d<4){
+     if(s.key==='poison'||s.key==='weakness')damageMob(m,4,{x:0,z:0});
+     else if(s.key==='healing')damageMob(m,6,{x:0,z:0});
+     else if(s.key==='slowness')m.slowT=8}}
+   scene.remove(s.mesh);splashProjectiles.splice(i,1)}}}
+/* ---------- stronghold ---------- */
+function strongholdAt(seed){
+ const rng=mulberry(seed^0x57a09);
+ const ang=rng()*Math.PI*2,radius=150+rng()*70;
+ return{x:Math.round(Math.cos(ang)*radius),z:Math.round(Math.sin(ang)*radius),
+  y:42,ang,radius}}
+function stampStronghold(w,data,idx,cx,cz){
+ if(w.cfg.flat||w.cfg.menu)return;
+ const s=strongholdAt(w.seed);
+ if(Math.abs(cx*CH+8-s.x)>44||Math.abs(cz*CH+8-s.z)>44)return;
+ const ox=s.x,oz=s.z,y=s.y,SB=B.STONE_BRICKS,MSB=B.MOSSY_STONE_BRICKS;
+ /* main hall + corridors (hollow stone brick) */
+ stampBox(w,data,idx,cx,cz,ox-16,y,oz-5,ox+16,y+6,oz+5,SB,true);
+ stampBox(w,data,idx,cx,cz,ox-5,y,oz-18,ox+5,y+6,oz+18,SB,true);
+ /* floor variation */
+ for(let x=ox-15;x<=ox+15;x++)for(let z=oz-4;z<=oz+4;z++)
+  if(hash2(x,z,w.seed%331)<.25)
+   stampBox(w,data,idx,cx,cz,x,y,z,x,y,z,MSB);
+ /* library room west */
+ stampBox(w,data,idx,cx,cz,ox-26,y,oz-8,ox-17,y+7,oz+8,SB,true);
+ for(let x=ox-25;x<=ox-18;x+=2){
+  stampBox(w,data,idx,cx,cz,x,y+1,oz-7,x,y+3,oz-7,B.BOOKSHELF);
+  stampBox(w,data,idx,cx,cz,x,y+1,oz+7,x,y+3,oz+7,B.BOOKSHELF)}
+ stampBox(w,data,idx,cx,cz,ox-17,y+1,oz-1,ox-17,y+3,oz+1,0);
+ stampChest(w,data,idx,cx,cz,ox-25,y+1,oz,
+  [[IT.BOOK||IT.PAPER||IT.FEATHER,2],[IT.ENDER_PEARL,1],[IT.GOLD_INGOT,3],[IT.DIAMOND,1]]);
+ /* storage room east */
+ stampBox(w,data,idx,cx,cz,ox+17,y,oz-7,ox+25,y+6,oz+7,SB,true);
+ stampBox(w,data,idx,cx,cz,ox+17,y+1,oz-1,ox+17,y+3,oz+1,0);
+ stampChest(w,data,idx,cx,cz,ox+24,y+1,oz-5,
+  [[IT.IRON_INGOT,5],[IT.COAL,6],[IT.BREAD,3],[IT.ENDER_PEARL,1]]);
+ stampChest(w,data,idx,cx,cz,ox+24,y+1,oz+5,
+  [[IT.GOLD_INGOT,4],[IT.REDSTONE,6],[IT.BONE,4]]);
+ /* torches along corridors */
+ for(let x=ox-14;x<=ox+14;x+=7){
+  stampBox(w,data,idx,cx,cz,x,y+3,oz-4,x,y+3,oz-4,B.TORCH);
+  stampBox(w,data,idx,cx,cz,x,y+3,oz+4,x,y+3,oz+4,B.TORCH)}
+ /* portal room south: 13x13, frames ring, silverfish spawner */
+ const pz=oz+24;
+ stampBox(w,data,idx,cx,cz,ox-6,y,pz-6,ox+6,y+7,pz+6,SB,true);
+ stampBox(w,data,idx,cx,cz,ox-1,y+1,pz-6,ox+1,y+3,pz-6,0);
+ stampBox(w,data,idx,cx,cz,ox-5,y+1,pz-5,ox+5,y+1,pz+5,B.STONE_BRICKS);
+ /* lava pools either side of portal platform */
+ stampBox(w,data,idx,cx,cz,ox-5,y+1,pz-2,ox-4,y+1,pz+2,B.LAVA);
+ stampBox(w,data,idx,cx,cz,ox+4,y+1,pz-2,ox+5,y+1,pz+2,B.LAVA);
+ /* 12 frame blocks: perimeter of 5x5 minus corners, at y+2 */
+ const frames=endFramePositions(s);
+ frames.forEach(f=>stampBox(w,data,idx,cx,cz,f.x,y+2,f.z,f.x,y+2,f.z,B.END_FRAME));
+ stampBox(w,data,idx,cx,cz,ox,y+2,pz-4,ox,y+2,pz-4,B.SILVER_SPAWNER);
+ stampBox(w,data,idx,cx,cz,ox,y+3,pz-6,ox,y+3,pz-6,B.TORCH);
+ stampChest(w,data,idx,cx,cz,ox-5,y+2,pz+5,
+  [[IT.EYE_OF_VOID,1],[IT.ENDER_PEARL,2],[IT.DIAMOND,2]])}
+function endFramePositions(s){
+ const pz=s.z+24,out=[];
+ for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++){
+  if(Math.abs(dx)===2&&Math.abs(dz)===2)continue;
+  if(Math.abs(dx)!==2&&Math.abs(dz)!==2)continue;
+  out.push({x:s.x+dx,z:pz+dz})}
+ return out}
+function endPortalCenter(s){return{x:s.x,y:s.y+2,z:s.z+24}}
+/* eye of void flight */
+const flyingEyes=[];
+function throwEyeOfVoid(){
+ const s=strongholdAt(world.seed);
+ const dx=s.x-player.pos.x,dz=s.z+24-player.pos.z;
+ const d=Math.hypot(dx,dz)||1;
+ const m=new RC.Mesh(new RC.BoxGeometry(.26,.26,.26),
+  new RC.MeshBasicMaterial({color:0x2ee6a8}));
+ m.position.set(player.pos.x,player.pos.y+1.6,player.pos.z);scene.add(m);
+ flyingEyes.push({mesh:m,age:0,
+  pos:new RC.Vector3(player.pos.x,player.pos.y+1.6,player.pos.z),
+  vel:new RC.Vector3(dx/d*7,3.2,dz/d*7)});
+ toast('The Eye of Void flies toward the Stronghold ('+Math.round(d)+' blocks).');
+ beep(660,.2,'sine');swing()}
+function updateFlyingEyes(dt){
+ for(let i=flyingEyes.length-1;i>=0;i--){const e=flyingEyes[i];e.age+=dt;
+  e.vel.y+=dt*(e.age<1.2?2.5:-6);
+  e.pos.addScaledVector(e.vel,dt);
+  e.mesh.position.set(e.pos.x,e.pos.y,e.pos.z);
+  e.mesh.rotation.y+=dt*7;
+  if(Math.random()<dt*20)
+   spawnColorParticles(e.pos.x,e.pos.y,e.pos.z,0x2ee6a8,2);
+  if(e.age>3.2){
+   scene.remove(e.mesh);flyingEyes.splice(i,1);
+   if(Math.random()<.8)
+    spawnDrop(e.pos.x,e.pos.y,e.pos.z,IT.EYE_OF_VOID,1);
+   else toast('The Eye of Void shattered!')}}}
+/* ---------- End dimension ---------- */
+const END_Y=96;
+function endIslandHeight(w,x,z){
+ const d=Math.hypot(x,z);
+ if(d<46){const n=w.noise.fbm(x*.03+700,z*.03-700,3);
+  return END_Y+Math.floor(n*3)-(d>36?Math.floor((d-36)*.7):0)}
+ if(d<150)return -999;
+ const m=w.noise.fbm(x*.008+1400,z*.008-1400,3);
+ const m2=w.noise2.fbm(x*.02-900,z*.02+900,2);
+ if(m<.08)return -999;
+ return END_Y+Math.floor((m-.08)*36+m2*4)}
+function endPillars(){
+ const out=[];
+ for(let i=0;i<10;i++){const a=i/10*Math.PI*2;
+  out.push({x:Math.round(Math.cos(a)*28),z:Math.round(Math.sin(a)*28),
+   h:14+((i*37)%18)})}
+ return out}
+function stampEndCity(w,data,idx,cx,cz){
+ const o=structOrigin(w.seed,cx,cz,30,53,.55);if(!o)return;
+ const ox=o.ox,oz=o.oz;
+ if(Math.hypot(ox,oz)<170)return;
+ if(Math.abs(cx*CH+8-ox)>36||Math.abs(cz*CH+8-oz)>36)return;
+ const gy=endIslandHeight(w,ox,oz);if(gy<0)return;
+ const y=gy+1;
+ /* purpur tower */
+ stampBox(w,data,idx,cx,cz,ox-4,y,oz-4,ox+4,y+16,oz+4,B.PURPUR,true);
+ stampBox(w,data,idx,cx,cz,ox-5,y+17,oz-5,ox+5,y+17,oz+5,B.PURPUR_SLAB);
+ stampBox(w,data,idx,cx,cz,ox,y+1,oz-4,ox,y+3,oz-4,0);
+ for(let fy=y+4;fy<y+16;fy+=4)
+  stampBox(w,data,idx,cx,cz,ox-3,fy,oz-3,ox+3,fy,oz+3,B.PURPUR_SLAB);
+ stampBox(w,data,idx,cx,cz,ox+3,y+2,oz+3,ox+3,y+2,oz+3,B.END_ROD);
+ stampBox(w,data,idx,cx,cz,ox-3,y+6,oz-3,ox-3,y+6,oz-3,B.END_ROD);
+ stampChest(w,data,idx,cx,cz,ox+3,y+13,oz+3,
+  [[IT.DIAMOND,3],[IT.GOLD_INGOT,5],[IT.ENDER_PEARL,2],[IT.SHULKER_SHELL,1]]);
+ stampChest(w,data,idx,cx,cz,ox-3,y+9,oz+3,
+  [[IT.IRON_INGOT,6],[IT.EMERALD,2],[IT.CHORUS_FRUIT,4]]);
+ /* bridge to small tower */
+ stampBox(w,data,idx,cx,cz,ox+5,y+12,oz-1,ox+18,y+12,oz+1,B.PURPUR);
+ stampBox(w,data,idx,cx,cz,ox+19,y+8,oz-3,ox+25,y+15,oz+3,B.PURPUR,true);
+ stampBox(w,data,idx,cx,cz,ox+18,y+16,oz-4,ox+26,y+16,oz+4,B.PURPUR_SLAB);
+ /* end ship (rare): hull + elytra chest + dragon head */
+ if(hash2(o.gx,o.gz,w.seed%977)<.45){
+  const sx=ox+30,sz=oz,sy=y+18;
+  stampBox(w,data,idx,cx,cz,sx-7,sy,sz-2,sx+7,sy,sz+2,B.PURPUR);
+  stampBox(w,data,idx,cx,cz,sx-7,sy+1,sz-2,sx+7,sy+3,sz+2,B.PURPUR,true);
+  stampBox(w,data,idx,cx,cz,sx,sy+1,sz,sx,sy+9,sz,B.OBSIDIAN);
+  stampBox(w,data,idx,cx,cz,sx-3,sy+6,sz,sx+3,sy+8,sz,B.WOOL);
+  stampBox(w,data,idx,cx,cz,sx+8,sy+2,sz,sx+8,sy+2,sz,B.DRAGON_HEAD_BLOCK);
+  stampChest(w,data,idx,cx,cz,sx-5,sy+1,sz,
+   [[IT.ELYTRA,1],[IT.DIAMOND,2],[IT.GOLD_INGOT,4]])}}
+function genEndChunk(w,cx,cz){
+ const data=new Uint16Array(CH*H*CH),idx=(x,y,z)=>x+CH*(z+CH*y);
+ const rng=mulberry(w.seed^(cx*374761393)^(cz*668265263)^0x454e44);
+ for(let x=0;x<CH;x++)for(let z=0;z<CH;z++){
+  const wx=cx*CH+x,wz=cz*CH+z;
+  const top=endIslandHeight(w,wx,wz);
+  if(top<0)continue;
+  const thick=4+Math.floor(hash2(wx,wz,w.seed%613)*6)+
+   Math.max(0,Math.floor((46-Math.hypot(wx,wz))*.25));
+  for(let y=Math.max(2,top-thick);y<=top;y++){
+   let id=B.END_STONE;
+   if(y===top&&hash2(wx*3,wz*3,w.seed%389)<.06)id=B.OBSIDIAN;
+   data[idx(x,y,z)]=id}
+  /* chorus plants on outer islands */
+  if(Math.hypot(wx,wz)>150&&rng()<.012&&x>1&&x<14&&z>1&&z<14){
+   const tall=3+Math.floor(rng()*4);
+   for(let dy=1;dy<=tall;dy++)data[idx(x,top+dy,z)]=B.CHORUS_PLANT;
+   data[idx(x,top+tall+1,z)]=B.CHORUS_FLOWER;
+   if(rng()<.6)data[idx(x+1,top+tall,z)]=B.CHORUS_FLOWER;
+   if(rng()<.6)data[idx(x-1,top+tall-1,z)]=B.CHORUS_FLOWER}}
+ /* central island: pillars + exit fountain + gateway */
+ const pillars=endPillars();
+ pillars.forEach(p=>{
+  if(Math.abs(cx*CH+8-p.x)>20||Math.abs(cz*CH+8-p.z)>20)return;
+  const gy=endIslandHeight(w,p.x,p.z);
+  stampBox(w,data,idx,cx,cz,p.x-1,gy,p.z-1,p.x+1,gy+p.h,p.z+1,B.OBSIDIAN);
+  stampBox(w,data,idx,cx,cz,p.x,gy+p.h+1,p.z,p.x,gy+p.h+1,p.z,B.BEDROCK)});
+ if(Math.abs(cx*CH+8)<20&&Math.abs(cz*CH+8)<20){
+  const gy=endIslandHeight(w,0,0);
+  /* exit portal fountain: bedrock ring, portal fills after victory */
+  for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++){
+   const edge=Math.abs(dx)===2||Math.abs(dz)===2;
+   stampBox(w,data,idx,cx,cz,dx,gy+1,dz,dx,gy+1,dz,
+    edge?B.BEDROCK:(w.cfg.dragonDefeated?B.EXIT_PORTAL:B.END_STONE))}
+  stampBox(w,data,idx,cx,cz,0,gy+2,0,0,gy+5,0,B.BEDROCK);
+  if(w.cfg.dragonDefeated)
+   stampBox(w,data,idx,cx,cz,0,gy+6,0,0,gy+6,0,B.DRAGON_EGG);
+  /* gateway east of center, active after victory */
+  stampBox(w,data,idx,cx,cz,16,gy+3,0,16,gy+3,0,
+   w.cfg.dragonDefeated?B.END_GATEWAY:B.BEDROCK);
+  stampBox(w,data,idx,cx,cz,15,gy+2,0,17,gy+2,0,B.BEDROCK);
+  stampBox(w,data,idx,cx,cz,15,gy+4,0,17,gy+4,0,B.BEDROCK)}
+ stampEndCity(w,data,idx,cx,cz);
+ const ce=w.chunkEdits[w.key(cx,cz)];
+ if(ce)for(const lk in ce){const[x,y,z]=lk.split(',').map(Number);
+  if(y>=0&&y<H)data[idx(x,y,z)]=ce[lk]}
+ let top=0;for(let y=H-1;y>=0;y--){let any=false;
+  for(let i=0;i<CH*CH;i++)if(data[i+CH*CH*y]){any=true;break}
+  if(any){top=y;break}}
+ w.chunkTop.set(w.key(cx,cz),top);w.chunks.set(w.key(cx,cz),data);
+ return data}
+const _genChunkE=World.prototype.genChunk;
+World.prototype.genChunk=function(cx,cz){
+ if(this.cfg.dimension==='end'){
+  if(this.chunks.has(this.key(cx,cz)))return this.chunks.get(this.key(cx,cz));
+  return genEndChunk(this,cx,cz)}
+ const had=this.chunks.has(this.key(cx,cz));
+ const data=_genChunkE.call(this,cx,cz);
+ if(!had&&this.cfg.dimension==='overworld'&&!this.cfg.flat&&!this.cfg.menu){
+  const idx=(x,y,z)=>x+CH*(z+CH*y);
+  stampStronghold(this,data,idx,cx,cz);
+  const ce=this.chunkEdits[this.key(cx,cz)];
+  if(ce)for(const lk in ce){const[x,y,z]=lk.split(',').map(Number);
+   if(y>=0&&y<H)data[idx(x,y,z)]=ce[lk]}}
+ return data};
+const _biomeAtE=World.prototype.biomeAt;
+World.prototype.biomeAt=function(x,z){
+ if(this.cfg.dimension==='end')
+  return Math.hypot(x,z)<46?'end_central':
+   Math.hypot(x,z)<150?'end_void':'end_highlands';
+ return _biomeAtE.call(this,x,z)};
+Object.assign(BIOME_INFO,{
+ end_central:{name:'The End',story:'Floating island in the void. The Void Dragon circles above.',sky:[.05,.03,.10],water:'#7a2ae8',mob:'voidwalker'},
+ end_void:{name:'End Void',story:'Nothing but stars below. Do not fall.',sky:[.03,.02,.07],water:'#7a2ae8',mob:'voidwalker'},
+ end_highlands:{name:'End Highlands',story:'Chorus plants and purpur cities on floating islands.',sky:[.07,.04,.13],water:'#9a4ae8',mob:'shulker'}});
+const _heightAtE=World.prototype.heightAt;
+World.prototype.heightAt=function(x,z){
+ if(this.cfg.dimension==='end'){
+  const h=endIslandHeight(this,x,z);return h<0?END_Y:h}
+ return _heightAtE.call(this,x,z)};
+const _spawnPointE=World.prototype.spawnPoint;
+World.prototype.spawnPoint=function(){
+ if(this.cfg.dimension==='end')
+  return{x:.5,y:endIslandHeight(this,0,18)+1.01,z:18.5};
+ return _spawnPointE.call(this)};
+/* ---------- save v4 ---------- */
+const _normalizeE=normalizeWorld;
+normalizeWorld=function(w){
+ w=_normalizeE(w);if(!w||typeof w!=='object')return w;
+ dimState(w,'end');
+ if(!w.portals.end)w.portals.end=[];
+ if(!w.endPortalEyes)w.endPortalEyes=Array(12).fill(false);
+ if(w.dragonDefeated===undefined)w.dragonDefeated=false;
+ if(!w.enderChest)w.enderChest={type:'chest',slots:normArr(null,27)};
+ else w.enderChest.slots=normArr(w.enderChest.slots,27);
+ if(!w.shulkerContents)w.shulkerContents=normArr(null,27);
+ else w.shulkerContents=normArr(w.shulkerContents,27);
+ const d=dimState(w,w.dimension);
+ w.edits=d.edits;w.containers=d.containers;w.doors=d.doors;w.crops=d.crops;
+ w.chunkEdits=editsToChunks(w.edits);
+ w.saveVersion=4;
+ return w};
+const _saveCurrentE=saveCurrentWorld;
+saveCurrentWorld=function(){
+ const ok=_saveCurrentE();
+ if(currentWorld)currentWorld.saveVersion=4;
+ return ok};
+const _openWorldE=openWorld;
+openWorld=async function(w,isNew){
+ await _openWorldE(w,isNew);
+ portalCooldown=5;endPortalCd=5;
+ if(currentDimension==='end')
+  toast('The End — defeat the Void Dragon, or find the exit portal.');
+ if(currentDimension==='end')ensureDragon()};
+/* travel: end landing / exit / gateway handled in tick; patch toast+dragon */
+const _travelToE=travelTo;
+travelTo=function(dest,tx,tz,exactPos){
+ if(dest==='end'&&!exactPos)
+  exactPos={x:.5,y:endIslandHeight(world,0,18)+1.01,z:18.5};
+ const ok=_travelToE(dest,tx,tz,exactPos);
+ if(ok&&dest==='end'){toast('The End');ensureDragon();ensureCrystals()}
+ if(ok&&dest==='overworld'&&exactPos)toast('Overworld');
+ return ok};
+/* ---------- end mobs ---------- */
+MOB_DEFS.voidmite={name:'Void Mite',hostile:true,hp:8,speed:2.8,r:.25,h:.4,xp:4,
+ damage:2,voice:[900,1200],drops:[],
+ parts:[[.5,.35,.7,0,.28,0,0x5d4a7a,'body'],[.36,.3,.36,0,.34,-.48,0x7a62a0,'head'],
+  [.08,.08,.05,-.1,.38,-.68,0xc86bf2],[.08,.08,.05,.1,.38,-.68,0xc86bf2]]};
+LEG_LAYOUT.voidmite=[[-.18,.22],[.18,.22],[-.18,-.22],[.18,-.22]];
+LEG_STYLE.voidmite=[.09,.16,0x4a3a63];
+MOB_DEFS.shulker={name:'Shulker',hostile:true,hp:30,speed:0,r:.45,h:.9,xp:8,
+ damage:3,voice:[420,300],drops:[[IT.SHULKER_SHELL,1,2]],
+ parts:[[.9,.55,.9,0,.3,0,0x9a7ab8,'body'],[.7,.45,.7,0,.78,0,0xb88ac8,'head'],
+  [.12,.1,.06,-.15,.82,-.37,0x2a1a3a],[.12,.1,.06,.15,.82,-.37,0x2a1a3a]]};
+LEG_LAYOUT.shulker=[];LEG_STYLE.shulker=[.1,.1,0x9a7ab8];
+MOB_DEFS.silverfish={name:'Silverfish',hostile:true,hp:8,speed:3.0,r:.25,h:.35,
+ xp:5,damage:2,voice:[1000,1300],drops:[],
+ parts:[[.42,.3,.8,0,.24,0,0xb8b8c0,'body'],[.34,.26,.34,0,.28,-.52,0xcfcfd8,'head'],
+  [.07,.07,.05,-.09,.32,-.7,0x222228],[.07,.07,.05,.09,.32,-.7,0x222228]]};
+LEG_LAYOUT.silverfish=[[-.16,.26],[.16,.26],[-.16,-.26],[.16,-.26]];
+LEG_STYLE.silverfish=[.08,.14,0x9a9aa2];
+MOB_DEFS.voiddragon={name:'Void Dragon',hostile:true,fly:true,boss:true,
+ hp:200,speed:9,r:1.6,h:2.2,xp:0,damage:10,voice:[90,60],drops:[],
+ parts:[
+  [1.5,1.3,3.6,0,1.5,.6,0x24242f,'body'],
+  [.85,.8,1.5,0,1.95,-1.9,0x2c2c38,'head'],
+  [.6,.45,1.0,0,1.55,-2.9,0x1c1c26,'snout'],
+  [.16,.12,.08,-.28,2.15,-2.62,0xc86bf2],[.16,.12,.08,.28,2.15,-2.62,0xc86bf2],
+  [.18,.7,.18,-.4,2.7,-1.7,0x3a3a4a],[.18,.7,.18,.4,2.7,-1.7,0x3a3a4a],
+  [3.6,.14,1.7,-2.5,2.25,.4,0x3a2a52,'wingL'],
+  [3.6,.14,1.7,2.5,2.25,.4,0x3a2a52,'wingR'],
+  [.7,.6,2.6,0,1.35,3.4,0x1c1c26,'tail'],
+  [.4,.4,1.8,0,1.25,5.2,0x24242f],
+  [.35,1.1,.35,-.6,.6,-.6,0x1c1c26],[.35,1.1,.35,.6,.6,-.6,0x1c1c26],
+  [.35,1.1,.35,-.6,.6,1.7,0x1c1c26],[.35,1.1,.35,.6,.6,1.7,0x1c1c26]]};
+LEG_LAYOUT.voiddragon=[];LEG_STYLE.voiddragon=[.3,.5,0x1c1c26];
+/* ---------- end crystals + dragon boss ---------- */
+const crystals=[];let dragon=null,dragonAngle=0,dragonMode='circle',dragonModeT=0;
+const bossBar=document.createElement('div');
+bossBar.style.cssText='position:absolute;top:64px;left:50%;transform:translateX(-50%);'+
+ 'width:min(520px,72vw);z-index:12;display:none;text-align:center;pointer-events:none';
+bossBar.innerHTML='<div style="color:#e8d8ff;font:700 15px system-ui;'+
+ 'text-shadow:2px 2px 0 #000">Void Dragon</div>'+
+ '<div style="height:12px;background:rgba(0,0,0,.65);border:2px solid #c86bf2;'+
+ 'border-radius:4px;overflow:hidden"><div id="bossFill" style="height:100%;'+
+ 'width:100%;background:linear-gradient(90deg,#7a2ae8,#e84ad8)"></div></div>';
+document.getElementById('hud').appendChild(bossBar);
+function crystalMesh(x,y,z){
+ const g=new RC.Group();
+ const core=new RC.Mesh(new RC.BoxGeometry(.55,.8,.55),
+  new RC.MeshBasicMaterial({color:0xf2a8d8}));
+ core.position.set(0,.7,0);g.add(core);
+ const inner=new RC.Mesh(new RC.BoxGeometry(.34,.5,.34),
+  new RC.MeshBasicMaterial({color:0xffffff}));
+ inner.position.set(0,.7,0);g.add(inner);
+ const base=new RC.Mesh(new RC.BoxGeometry(.8,.25,.8),
+  new RC.MeshBasicMaterial({color:0x3a3a42}));
+ base.position.set(0,.12,0);g.add(base);
+ g.position.set(x,y,z);scene.add(g);return g}
+function ensureCrystals(){
+ if(currentDimension!=='end')return;
+ if(crystals.length)return;
+ endPillars().forEach(p=>{
+  const gy=endIslandHeight(world,p.x,p.z);
+  const y=gy+p.h+2;
+  const dead=currentWorld.crystalsDead&&
+   currentWorld.crystalsDead[p.x+','+p.z];
+  const mesh=crystalMesh(p.x+.5,y,p.z+.5);
+  mesh.visible=!dead;
+  crystals.push({x:p.x+.5,y,z:p.z+.5,mesh,dead:!!dead,beam:null})})}
+function clearCrystals(){
+ crystals.splice(0).forEach(c=>{scene.remove(c.mesh);
+  if(c.beam)scene.remove(c.beam)})}
+function ensureDragon(){
+ if(currentDimension!=='end'||!world)return;
+ ensureCrystals();
+ if(currentWorld.dragonDefeated||dragon)return;
+ dragon=spawnMob('voiddragon',28,END_Y+26,0);
+ if(dragon){dragon.hp=dragon.maxHp=200;
+  if(currentWorld.dragonHp)dragon.hp=currentWorld.dragonHp;
+  bossBar.style.display='block';
+  toast('The Void Dragon guards the End! Destroy the crystals first.')}}
+function damageCrystal(c,n){
+ if(c.dead)return;c.dead=true;c.mesh.visible=false;
+ if(c.beam){scene.remove(c.beam);c.beam=null}
+ if(!currentWorld.crystalsDead)currentWorld.crystalsDead={};
+ currentWorld.crystalsDead[Math.floor(c.x)+','+Math.floor(c.z)]=true;
+ explodeAt(c.x,c.y+.7,c.z,.8);
+ spawnColorParticles(c.x,c.y+.7,c.z,0xf2a8d8,36);
+ toast('End Crystal destroyed! ('+
+  crystals.filter(k=>!k.dead).length+' left)');
+ saveCurrentWorld()}
+const _damageMobE=damageMob;
+damageMob=function(mob,n,dir){
+ if(player.effects&&player.effects.strength)n+=3;
+ if(player.effects&&player.effects.weakness)n=Math.max(1,n-2);
+ if(mob.type==='shulker'&&mob.shellClosed)n=Math.max(1,Math.round(n*.25));
+ _damageMobE(mob,n,dir);
+ if(mob.type==='voiddragon'){
+  currentWorld.dragonHp=Math.max(0,mob.hp);
+  const f=document.getElementById('bossFill');
+  if(f)f.style.width=clamp(mob.hp/mob.maxHp*100,0,100)+'%'}};
+const _killMobE=killMob;
+killMob=function(mob){
+ if(mob.type==='voiddragon'){dragonDefeated(mob);return}
+ _killMobE(mob)};
+function dragonDefeated(mob){
+ const px=mob.pos.x,py=mob.pos.y,pz=mob.pos.z;
+ mob.dead=true;removeMob(mob);dragon=null;
+ bossBar.style.display='none';
+ currentWorld.dragonDefeated=true;currentWorld.dragonHp=0;
+ explodeAt(px,py+1,pz,1.4);
+ spawnColorParticles(px,py+1,pz,0xc86bf2,80);
+ spawnColorParticles(px,py+1,pz,0xffffff,50);
+ /* XP shower */
+ for(let i=0;i<80;i++){
+  const m=new RC.Mesh(new RC.BoxGeometry(.15,.15,.15),
+   new RC.MeshBasicMaterial({color:0x9dff3a}));
+  m.position.set(px+(Math.random()-.5)*6,py+2+Math.random()*4,
+   pz+(Math.random()-.5)*6);scene.add(m);
+  xpOrbs.push({mesh:m,vel:new RC.Vector3((Math.random()-.5)*2,1,
+   (Math.random()-.5)*2),age:0})}
+ /* exit portal + egg + gateway: clear edits there, regen chunks */
+ const gy=endIslandHeight(world,0,0);
+ world.batch=true;
+ for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)
+  world.set(dx,gy+1,dz,B.EXIT_PORTAL);
+ world.set(0,gy+6,0,B.DRAGON_EGG);
+ world.set(16,gy+3,0,B.END_GATEWAY);
+ world.batch=false;ensureChunks(true);
+ spawnDrop(px,py,pz,IT.DRAGON_HEAD,1);
+ toast('ROCKYCRAFT — THE END HAS BEEN CONQUERED!');
+ beep(523,.4,'sine');setTimeout(()=>beep(659,.4,'sine'),220);
+ setTimeout(()=>beep(784,.6,'sine'),440);
+ saveCurrentWorld()}
+function updateDragon(dt){
+ if(!dragon||dragon.dead){bossBar.style.display='none';return}
+ if(currentDimension!=='end'){bossBar.style.display='none';return}
+ bossBar.style.display='block';
+ const f=document.getElementById('bossFill');
+ if(f)f.style.width=clamp(dragon.hp/dragon.maxHp*100,0,100)+'%';
+ /* crystal healing + beams */
+ let alive=0;
+ for(const c of crystals){
+  if(c.dead)continue;alive++;
+  const d=Math.hypot(dragon.pos.x-c.x,dragon.pos.z-c.z);
+  if(d<42&&dragon.hp<dragon.maxHp)
+   dragon.hp=Math.min(dragon.maxHp,dragon.hp+dt*2.2);
+  if(!c.beam){
+   c.beam=new RC.Mesh(new RC.BoxGeometry(.09,.09,1),
+    new RC.MeshBasicMaterial({color:0xf28ad8,transparent:true,opacity:.75}));
+   scene.add(c.beam)}
+  const mx=(c.x+dragon.pos.x)/2,my=(c.y+.7+dragon.pos.y+1.5)/2,
+        mz=(c.z+dragon.pos.z)/2;
+  const len=Math.hypot(dragon.pos.x-c.x,dragon.pos.y+1.5-(c.y+.7),
+   dragon.pos.z-c.z);
+  c.beam.position.set(mx,my,mz);
+  c.beam._m.scaling.set(1,1,Math.max(1,len));
+  c.beam.lookAt({x:dragon.pos.x,y:dragon.pos.y+1.5,z:dragon.pos.z})}
+ dragonModeT-=dt;
+ const px=player.pos.x,pz=player.pos.z;
+ const distP=Math.hypot(px-dragon.pos.x,pz-dragon.pos.z);
+ if(dragonModeT<=0){
+  dragonMode=dragonMode==='circle'?(distP<55?'dive':'circle'):'circle';
+  dragonModeT=dragonMode==='dive'?4.5:7+Math.random()*5;
+  if(dragonMode==='dive')mobSound('voiddragon',1)}
+ let tx,tz,ty;
+ if(dragonMode==='dive'){
+  tx=px;tz=pz;ty=player.pos.y+2.2;
+  /* breath: purple damage cloud near head when close */
+  if(distP<7&&currentWorld.mode==='survival'&&!playerDead){
+   spawnColorParticles(dragon.pos.x,dragon.pos.y+1,dragon.pos.z,0x9a4ae8,4);
+   dragon.breathT=(dragon.breathT||0)-dt;
+   if(dragon.breathT<=0){dragon.breathT=.8;
+    damage(3,'Void Dragon breath burns you!')}}
+ }else{
+  dragonAngle+=dt*.16;
+  tx=Math.cos(dragonAngle)*34;tz=Math.sin(dragonAngle)*34;
+  ty=END_Y+24+Math.sin(dragon.age*.5)*3}
+ const dx=tx-dragon.pos.x,dy=ty-dragon.pos.y,dz=tz-dragon.pos.z;
+ const dl=Math.hypot(dx,dy,dz)||1;
+ const speed=dragonMode==='dive'?13:9;
+ dragon.vel.x=lerp(dragon.vel.x,dx/dl*speed,clamp(dt*1.4,0,1));
+ dragon.vel.y=lerp(dragon.vel.y,dy/dl*speed*.7,clamp(dt*1.4,0,1));
+ dragon.vel.z=lerp(dragon.vel.z,dz/dl*speed,clamp(dt*1.4,0,1));
+ dragon.pos.x+=dragon.vel.x*dt;
+ dragon.pos.y+=dragon.vel.y*dt;
+ dragon.pos.z+=dragon.vel.z*dt;
+ dragon.yaw=Math.atan2(-dragon.vel.x,-dragon.vel.z);
+ dragon.age+=dt;
+ dragon.model.root.position.set(dragon.pos.x,dragon.pos.y,dragon.pos.z);
+ dragon.model.root._n.rotation.y=dragon.yaw;
+ const flap=Math.sin(dragon.age*4.2)*.55;
+ if(dragon.model.parts.wingL){
+  dragon.model.parts.wingL.rotation.z=flap;
+  dragon.model.parts.wingR.rotation.z=-flap}
+ if(Math.random()<dt*8)
+  spawnColorParticles(dragon.pos.x,dragon.pos.y+1,dragon.pos.z,0x7a2ae8,2);
+ /* contact damage */
+ if(distP<3&&Math.abs(player.pos.y-dragon.pos.y)<3&&
+    currentWorld.mode==='survival'&&!playerDead){
+  dragon.atkCd-=dt;
+  if(dragon.atkCd<=0){dragon.atkCd=1.2;
+   damage(8,'The Void Dragon slammed into you!');
+   player.vel.x+=(px-dragon.pos.x)*2.2;
+   player.vel.z+=(pz-dragon.pos.z)*2.2;player.vel.y=7}}}
+/* shulker + void mite + silverfish behaviour, end spawning */
+const levProjectiles=[];
+function trySpawnEndMobs(){
+ if(currentWorld.mobSpawning===false)return;
+ const caps={low:6,medium:10,high:14,ultra:18},cap=caps[activePreset]||10;
+ if(mobs.length>=cap)return;
+ for(let tries=0;tries<10;tries++){
+  const ang=Math.random()*6.28,dist=13+Math.random()*15;
+  const x=Math.floor(player.pos.x+Math.cos(ang)*dist)+.5,
+        z=Math.floor(player.pos.z+Math.sin(ang)*dist)+.5;
+  if(!world.chunks.has(world.key(Math.floor(x/CH),Math.floor(z/CH))))continue;
+  let y=null;
+  for(let yy=Math.min(H-4,Math.floor(player.pos.y)+10);yy>4;yy--){
+   const below=world.get(Math.floor(x),yy-1,Math.floor(z));
+   if(isSolid(below)&&world.get(Math.floor(x),yy,Math.floor(z))===0&&
+      world.get(Math.floor(x),yy+1,Math.floor(z))===0){y=yy;break}}
+  if(y===null)continue;
+  const far=Math.hypot(x,z)>150;
+  const type=far&&Math.random()<.45?'shulker':
+   Math.random()<.75?'voidwalker':'voidmite';
+  if(currentWorld.difficulty==='peaceful'&&MOB_DEFS[type].hostile)continue;
+  if(mobCollides({x,y,z},MOB_DEFS[type].r,MOB_DEFS[type].h))continue;
+  spawnMob(type,x,y+.01,z);return}}
+const _trySpawnE=trySpawnMobs;
+trySpawnMobs=function(dt){
+ if(currentDimension==='end'){
+  mobSpawnT-=dt;if(mobSpawnT>0||!inGame||!world||playerDead)return;
+  mobSpawnT=2.6;trySpawnEndMobs();return}
+ _trySpawnE(dt)};
+const _updateMobsE=updateMobs;
+updateMobs=function(dt){
+ /* dragon handled separately: keep generic AI from moving it */
+ let dragonSaved=null;
+ if(dragon){
+  dragonSaved={pos:dragon.pos.clone?dragon.pos.clone():
+    new RC.Vector3(dragon.pos.x,dragon.pos.y,dragon.pos.z),
+   vel:new RC.Vector3(dragon.vel.x,dragon.vel.y,dragon.vel.z)}}
+ _updateMobsE(dt);
+ if(dragon&&dragonSaved){
+  dragon.pos.set(dragonSaved.pos.x,dragonSaved.pos.y,dragonSaved.pos.z);
+  dragon.vel.set(dragonSaved.vel.x,dragonSaved.vel.y,dragonSaved.vel.z)}
+ if(!world||!inGame)return;
+ for(const mob of[...mobs]){
+  if(mob.type==='shulker'){
+   mob.shellT=(mob.shellT||2)-dt;
+   if(mob.shellT<=0){mob.shellT=2.5+Math.random()*2;
+    mob.shellClosed=!mob.shellClosed}
+   if(mob.model.parts.head)
+    mob.model.parts.head.position.y=mob.shellClosed?.55:.78;
+   mob.vel.x=0;mob.vel.z=0;
+   const dx=player.pos.x-mob.pos.x,dz=player.pos.z-mob.pos.z;
+   const dist=Math.hypot(dx,dz);
+   if(!mob.shellClosed&&currentWorld.mode==='survival'&&!playerDead&&
+      dist<20&&currentWorld.difficulty!=='peaceful'){
+    mob.shootCd-=dt;
+    if(mob.shootCd<=0){mob.shootCd=2.6;
+     const m=new RC.Mesh(new RC.BoxGeometry(.24,.24,.24),
+      new RC.MeshBasicMaterial({color:0xe8d8f8}));
+     m.position.set(mob.pos.x,mob.pos.y+1,mob.pos.z);scene.add(m);
+     levProjectiles.push({mesh:m,age:0,
+      pos:new RC.Vector3(mob.pos.x,mob.pos.y+1,mob.pos.z),
+      vel:new RC.Vector3(dx/(dist||1)*5,2.2,dz/(dist||1)*5)});
+     mobSound('shulker',.7)}}}
+  if(mob.slowT>0){mob.slowT-=dt;mob.vel.x*=.55;mob.vel.z*=.55}}
+ /* levitation projectiles home slowly */
+ for(let i=levProjectiles.length-1;i>=0;i--){const s=levProjectiles[i];
+  s.age+=dt;
+  const dx=player.pos.x-s.pos.x,dy=player.pos.y+1-s.pos.y,
+        dz=player.pos.z-s.pos.z,d=Math.hypot(dx,dy,dz)||1;
+  s.vel.x=lerp(s.vel.x,dx/d*6,dt*1.6);
+  s.vel.y=lerp(s.vel.y,dy/d*6,dt*1.6);
+  s.vel.z=lerp(s.vel.z,dz/d*6,dt*1.6);
+  s.pos.addScaledVector(s.vel,dt);
+  s.mesh.position.set(s.pos.x,s.pos.y,s.pos.z);
+  if(Math.random()<dt*16)
+   spawnColorParticles(s.pos.x,s.pos.y,s.pos.z,0xe8d8f8,2);
+  const hitBlock=isSolid(world.get(Math.floor(s.pos.x),
+   Math.floor(s.pos.y),Math.floor(s.pos.z)));
+  if(d<1&&currentWorld.mode==='survival'&&!playerDead){
+   applyEffect('levitation',6);damage(2,'A Shulker bullet hit you!');
+   scene.remove(s.mesh);levProjectiles.splice(i,1)}
+  else if(hitBlock||s.age>8){
+   scene.remove(s.mesh);levProjectiles.splice(i,1)}}};
+/* ---------- environment: End sky ---------- */
+const _updateSkyE=updateSky;
+updateSky=function(dt){
+ const savedDay=dayTime;
+ _updateSkyE(dt);
+ if(currentDimension==='end'&&inGame){
+  dayTime=savedDay;skyDayFactor=.5;
+  BScene.clearColor=new BABYLON.Color4(.04,.02,.09,1);
+  setSkyColors([.02,.01,.06],[.10,.05,.20],[.16,.08,.28]);
+  scene.fog.color.setRGB(.07,.04,.14);
+  const rd=S.renderDist*CH;
+  scene.fog.near=rd*.3;scene.fog.far=rd*1.05;
+  sunMesh.visible=false;moonMesh.visible=false;cloudGroup.visible=false;
+  if(typeof starDome!=='undefined'&&starDome)starDome.material.alpha=.95;
+  const tint=[.72,.66,.88];
+  if(matOpaque.setSkyTint){matOpaque.setSkyTint(tint);
+   matTrans.setSkyTint(tint)}}
+ if(player.effects&&player.effects.nightvision&&inGame){
+  const tint=[1.15,1.15,1.05];
+  if(matOpaque.setSkyTint){matOpaque.setSkyTint(tint);
+   matTrans.setSkyTint(tint)}}};
+const _updateWeatherE=updateWeather;
+updateWeather=function(dt){
+ if(currentDimension==='end'){weatherState='clear';stopRainSound();return}
+ _updateWeatherE(dt)};
+const _emissiveE=emissiveLevel;
+emissiveLevel=function(id,x,y,z){
+ if(id===B.END_ROD)return 14;
+ if(id===B.END_PORTAL||id===B.EXIT_PORTAL||id===B.END_GATEWAY)return 12;
+ if(id===B.ENDER_CHEST)return 8;
+ if(id===B.END_FRAME_FILLED)return 6;
+ return _emissiveE(id,x,y,z)};
+const _lightAtE=lightAt;
+lightAt=function(x,y,z){
+ const v=_lightAtE(x,y,z);
+ if(currentDimension==='end'&&world&&world.cfg.dimension==='end')
+  return[Math.max(v[0],.45),v[1]];
+ return v};
+/* ---------- player interactions ---------- */
+function fillEndFrame(hit){
+ const s=strongholdAt(world.seed);
+ const frames=endFramePositions(s);
+ const fi=frames.findIndex(f=>f.x===hit.x&&f.z===hit.z);
+ if(fi<0)return false;
+ if(!currentWorld.endPortalEyes)currentWorld.endPortalEyes=Array(12).fill(false);
+ if(currentWorld.endPortalEyes[fi]){toast('That frame already holds an Eye of Void.');return true}
+ const slot=player.hotbar[player.sel];
+ if(!slot||slot.id!==IT.EYE_OF_VOID){
+  toast('Place an Eye of Void in each of the 12 frames. ('+
+   currentWorld.endPortalEyes.filter(Boolean).length+'/12)');
+  return true}
+ currentWorld.endPortalEyes[fi]=true;
+ world.set(hit.x,hit.y,hit.z,B.END_FRAME_FILLED);
+ if(currentWorld.mode==='survival'){slot.count--;if(!slot.count)slot.id=0}
+ spawnColorParticles(hit.x+.5,hit.y+1.2,hit.z+.5,0x2ee6a8,20);
+ beep(740,.2,'sine');buildHotbar();
+ const filled=currentWorld.endPortalEyes.filter(Boolean).length;
+ if(filled>=12){
+  const c=endPortalCenter(s);
+  world.batch=true;
+  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)
+   world.set(c.x+dx,c.y,c.z+dz,B.END_PORTAL);
+  world.batch=false;ensureChunks(true);
+  portalSound();
+  toast('The End Portal is open! Step in when you are ready.');
+ }else toast('Eye placed. '+filled+'/12 frames filled.');
+ saveCurrentWorld();return true}
+const _doPlaceE=doPlace;
+doPlace=function(){
+ if(placeCooldown>0||invMode)return;
+ const hit=raycastBlock(),slot=player.hotbar[player.sel];
+ if(hit&&hit.id===B.BREWING_STAND&&!btnState.sneak){
+  openBrewing(hit.x,hit.y,hit.z);placeCooldown=.4;swing();return}
+ if(hit&&hit.id===B.ENDER_CHEST&&!btnState.sneak){
+  openInv('chest',2,[999999,0,0]);placeCooldown=.4;swing();
+  toast('Ender Chest — same storage everywhere.');return}
+ if(hit&&hit.id===B.SHULKER_BOX&&!btnState.sneak){
+  openInv('chest',2,[888888,0,0]);placeCooldown=.4;swing();
+  toast('Shulker Box — contents travel with the box.');return}
+ if(hit&&(hit.id===B.END_FRAME||hit.id===B.END_FRAME_FILLED)){
+  if(fillEndFrame(hit)){placeCooldown=.4;swing();return}}
+ if(slot&&ITEMS[slot.id]&&ITEMS[slot.id].potion){
+  if(drinkPotion(slot)){placeCooldown=.45;return}}
+ if(slot&&ITEMS[slot.id]&&ITEMS[slot.id].splash){
+  if(throwSplash(slot))return}
+ if(slot&&slot.id===IT.EYE_OF_VOID&&currentDimension==='overworld'){
+  throwEyeOfVoid();placeCooldown=.6;
+  if(currentWorld.mode==='survival'){slot.count--;if(!slot.count)slot.id=0;
+   buildHotbar()}
+  return}
+ if(slot&&slot.id===IT.ENDER_PEARL){
+  const dir=new RC.Vector3();camera.getWorldDirection(dir);
+  const tx=player.pos.x+dir.x*12,tz=player.pos.z+dir.z*12;
+  let ty=player.pos.y+2;
+  for(let yy=Math.floor(player.pos.y)+8;yy>4;yy--){
+   if(isSolid(world.get(Math.floor(tx),yy-1,Math.floor(tz)))&&
+      world.get(Math.floor(tx),yy,Math.floor(tz))===0){ty=yy;break}}
+  spawnColorParticles(player.pos.x,player.pos.y+1,player.pos.z,0x2ee6a8,22);
+  player.pos.set(tx,ty+.01,tz);player.vel.set(0,0,0);
+  spawnColorParticles(tx,ty+1,tz,0x2ee6a8,22);
+  if(currentWorld.mode==='survival'){damage(2,'Void Pearl teleport hurt!');
+   slot.count--;if(!slot.count)slot.id=0;buildHotbar()}
+  if(Math.random()<.05)spawnMob('voidmite',tx+1,ty,tz);
+  swing();placeCooldown=.5;return}
+ if(slot&&slot.id===IT.GLASS_BOTTLE&&hit){
+  const nearWater=inWater()||
+   world.get(hit.x,hit.y,hit.z)===B.WATER||
+   world.get(hit.x+hit.nx,hit.y+hit.ny,hit.z+hit.nz)===B.WATER||
+   hit.id===B.CAULDRON;
+  if(nearWater){
+   if(currentWorld.mode==='survival'){slot.count--;
+    if(!slot.count)slot.id=0;addItem(IT.WATER_BOTTLE,1)}
+   toast('Filled a Water Bottle.');swing();placeCooldown=.4;
+   buildHotbar();return}}
+ if(slot&&slot.id===IT.CHORUS_FRUIT){
+  for(let tries=0;tries<16;tries++){
+   const tx=player.pos.x+(Math.random()-.5)*16,
+         tz=player.pos.z+(Math.random()-.5)*16;
+   let ty=null;
+   for(let yy=Math.floor(player.pos.y)+8;yy>4;yy--){
+    if(isSolid(world.get(Math.floor(tx),yy-1,Math.floor(tz)))&&
+       world.get(Math.floor(tx),yy,Math.floor(tz))===0&&
+       world.get(Math.floor(tx),yy+1,Math.floor(tz))===0){ty=yy;break}}
+   if(ty!==null){
+    spawnColorParticles(player.pos.x,player.pos.y+1,player.pos.z,0xb88ac8,20);
+    player.pos.set(tx,ty+.01,tz);player.vel.set(0,0,0);
+    spawnColorParticles(tx,ty+1,tz,0xb88ac8,20);
+    player.hunger=clamp(player.hunger+4,0,20);
+    if(currentWorld.mode==='survival'){slot.count--;
+     if(!slot.count)slot.id=0}
+    toast('Chorus Fruit teleported you!');swing();placeCooldown=.5;
+    buildHotbar();updateHUD();return}}
+  toast('No safe place to teleport.');return}
+ if(slot&&slot.id===IT.END_CRYSTAL&&hit&&
+    (hit.id===B.OBSIDIAN||hit.id===B.BEDROCK)&&hit.ny===1){
+  const cx=hit.x+.5,cy=hit.y+1,cz=hit.z+.5;
+  const mesh=crystalMesh(cx,cy,cz);
+  crystals.push({x:cx,y:cy,z:cz,mesh,dead:false,beam:null,placed:true});
+  if(currentWorld.mode==='survival'){slot.count--;
+   if(!slot.count)slot.id=0;buildHotbar()}
+  toast(currentWorld.dragonDefeated&&currentDimension==='end'?
+   'End Crystal placed. Place 4 on the exit portal to resummon the dragon.':
+   'End Crystal placed.');
+  checkResummon();swing();placeCooldown=.4;return}
+ if(slot&&slot.id===IT.FIREWORK){
+  if(player.armor[1].id===IT.ELYTRA&&!player.onGround){
+   const dir=new RC.Vector3();camera.getWorldDirection(dir);
+   player.vel.x+=dir.x*16;player.vel.z+=dir.z*16;
+   player.vel.y=Math.max(player.vel.y,dir.y*10+4);
+   spawnColorParticles(player.pos.x,player.pos.y,player.pos.z,0xf2d83a,24);
+   toast('Firework boost!');
+  }else{
+   spawnColorParticles(player.pos.x,player.pos.y+3,player.pos.z,0xe84ad8,40);
+   spawnColorParticles(player.pos.x,player.pos.y+3,player.pos.z,0xf2d83a,30);
+   beep(1200,.3,'sine')}
+  if(currentWorld.mode==='survival'){slot.count--;
+   if(!slot.count)slot.id=0;buildHotbar()}
+  swing();placeCooldown=.4;return}
+ if(hit&&(hit.id===B.BED||(BLOCKS[hit.id]&&/^.+ Bed$/.test(BLOCKS[hit.id].name)))&&
+    currentDimension==='end'){
+  toast('Beds explode in the End!');
+  explodeAt(hit.x+.5,hit.y+.5,hit.z+.5,1.2);
+  placeCooldown=.5;return}
+ _doPlaceE()};
+function checkResummon(){
+ if(currentDimension!=='end'||!currentWorld.dragonDefeated)return;
+ const placed=crystals.filter(c=>c.placed&&!c.dead);
+ if(placed.length>=4){
+  placed.forEach(c=>{c.dead=true;c.mesh.visible=false;
+   if(c.beam){scene.remove(c.beam);c.beam=null}});
+  currentWorld.dragonDefeated=false;currentWorld.dragonHp=200;
+  currentWorld.crystalsDead={};
+  crystals.forEach(c=>{if(!c.placed){c.dead=false;c.mesh.visible=true}});
+  toast('The Void Dragon returns!');
+  ensureDragon();saveCurrentWorld()}}
+/* containerAt: ender chest + shulker shared storage */
+const _containerAtE=containerAt;
+containerAt=function(x,y,z,type){
+ if(x===999999){
+  if(!currentWorld.enderChest)
+   currentWorld.enderChest={type:'chest',slots:normArr(null,27)};
+  currentWorld.enderChest.slots=normArr(currentWorld.enderChest.slots,27);
+  return currentWorld.enderChest}
+ if(x===888888){
+  if(!currentWorld.shulkerContents)currentWorld.shulkerContents=normArr(null,27);
+  currentWorld.shulkerContents=normArr(currentWorld.shulkerContents,27);
+  return{type:'chest',get slots(){return currentWorld.shulkerContents},
+   set slots(v){currentWorld.shulkerContents=v}}}
+ return _containerAtE(x,y,z,type)};
+/* attack: crystals can be hit */
+const _attackMobE=attackMob;
+attackMob=function(){
+ if(currentDimension==='end'&&attackCd<=0&&!invMode&&!playerDead){
+  const dir=new RC.Vector3();camera.getWorldDirection(dir);
+  const eye={x:player.pos.x,y:player.pos.y+1.62,z:player.pos.z};
+  for(const c of crystals){
+   if(c.dead)continue;
+   const cx=c.x-eye.x,cy=c.y+.7-eye.y,cz=c.z-eye.z;
+   const t=cx*dir.x+cy*dir.y+cz*dir.z;
+   if(t<0||t>6)continue;
+   const px=eye.x+dir.x*t,py=eye.y+dir.y*t,pz=eye.z+dir.z*t;
+   if(Math.hypot(px-c.x,py-(c.y+.7),pz-c.z)<.9){
+    damageCrystal(c,1);swing();attackCd=.4;return true}}}
+ return _attackMobE()};
+/* arrows/fireballs can hit crystals + dragon handled by mob system */
+const _updateProjectilesE=updateProjectiles;
+updateProjectiles=function(dt){
+ _updateProjectilesE(dt);
+ if(currentDimension!=='end')return;
+ for(const p of[...projectiles]){
+  if(!p.fromPlayer)continue;
+  for(const c of crystals){
+   if(c.dead)continue;
+   if(Math.hypot(p.pos.x-c.x,p.pos.y-(c.y+.7),p.pos.z-c.z)<.8){
+    damageCrystal(c,1);
+    scene.remove(p.mesh);
+    projectiles.splice(projectiles.indexOf(p),1);
+    break}}}};
+/* elytra glide + effect movement modifiers */
+const _updatePlayerE=updatePlayer;
+updatePlayer=function(dt){
+ _updatePlayerE(dt);
+ if(!world||!inGame)return;
+ const eff=player.effects||{};
+ if(eff.swiftness&&player.onGround){
+  const nx=player.pos.x+player.vel.x*dt*.35,
+        nz=player.pos.z+player.vel.z*dt*.35;
+  const save={x:player.pos.x,z:player.pos.z};
+  player.pos.x=nx;player.pos.z=nz;
+  if(collides(player.pos)){player.pos.x=save.x;player.pos.z=save.z}}
+ if(eff.slowness){player.vel.x*=.72;player.vel.z*=.72}
+ if(eff.leaping&&player.vel.y>8&&player.vel.y<9.4)player.vel.y=12.2;
+ if(eff.slowfalling&&player.vel.y<-2.6)player.vel.y=-2.6;
+ if(eff.levitation)player.vel.y=Math.min(player.vel.y+dt*14,3.2);
+ if(eff.waterbreathing)airLevel=10;
+ if(eff.fireres)player.fireT=0;
+ /* elytra glide */
+ const gliding=player.armor[1].id===IT.ELYTRA&&!player.onGround&&
+  !player.fly&&player.vel.y<1&&btnState.jump;
+ if(gliding){
+  const dir=new RC.Vector3();camera.getWorldDirection(dir);
+  const speed=15;
+  player.vel.x=lerp(player.vel.x,dir.x*speed,clamp(dt*2.2,0,1));
+  player.vel.z=lerp(player.vel.z,dir.z*speed,clamp(dt*2.2,0,1));
+  player.vel.y=Math.max(player.vel.y,dir.y*speed*.55-1.6);
+  if(Math.random()<dt*10)
+   spawnColorParticles(player.pos.x,player.pos.y+.6,player.pos.z,0xd8d8e8,2)}
+ player._gliding=gliding};
+/* damage: fire resistance blocks fire/lava burn messages */
+const _damageE=damage;
+damage=function(n,msg){
+ if(player.effects&&player.effects.fireres&&msg&&
+    /burn|fire|lava|magma/i.test(msg))return;
+ _damageE(n,msg)};
+/* respawn from End goes to overworld spawn */
+const _respawnE=respawnPlayer;
+respawnPlayer=function(){
+ if(currentDimension==='end'){
+  clearCrystals();dragon=null;bossBar.style.display='none';
+  const sp=currentWorld.spawn;
+  travelTo('overworld',sp?sp.x:0,sp?sp.z:0,
+   sp?{x:sp.x,y:sp.y,z:sp.z}:null);
+  if(!sp){const s2=world.spawnPoint();player.pos.set(s2.x,s2.y,s2.z)}}
+ _respawnE()};
+/* ---------- end tick ---------- */
+let endTickT=0,silverT=0,voidT=0,effectT=0,rabbitT=0,endPortalTimer=0;
+function endTick(dt){
+ if(!inGame||!world||!currentWorld)return;
+ tickBrewing(dt);updateSplash(dt);updateFlyingEyes(dt);
+ /* effects timers */
+ let changed=false;
+ for(const k in player.effects){
+  player.effects[k].t-=dt;
+  if(player.effects[k].t<=0){delete player.effects[k];changed=true;
+   toast(EFFECT_NAMES[k]+' wore off.')}}
+ effectT-=dt;
+ if(effectT<=0){effectT=.5;renderEffectsHud();
+  if(player.effects.regen&&currentWorld.mode==='survival'&&
+     player.health<20&&player.health>0){
+   player.health=clamp(player.health+1,0,20);updateHUD()}
+  if(player.effects.poison&&currentWorld.mode==='survival'&&
+     player.health>2)damage(1,'Poison is hurting you!')}
+ if(changed)renderEffectsHud();
+ /* invisibility: mobs lose target (except dragon) */
+ if(player.effects.invisibility)
+  for(const m of mobs)if(m.type!=='voiddragon'){
+   if(m._wasHostile===undefined)m._wasHostile=m.hostile;
+   m.hostile=false}
+ else for(const m of mobs)if(m._wasHostile!==undefined){
+  m.hostile=m._wasHostile;delete m._wasHostile}
+ /* rabbit spawns on plains (rabbit foot) */
+ rabbitT-=dt;
+ if(rabbitT<=0){rabbitT=14;
+  if(currentDimension==='overworld'&&!isNight()&&
+     mobs.filter(m=>m.type==='rabbit').length<2&&
+     currentWorld.mobSpawning!==false){
+   const x=player.pos.x+(Math.random()-.5)*24,
+         z=player.pos.z+(Math.random()-.5)*24;
+   const y=surfaceY(x,z);
+   if(world.get(Math.floor(x),Math.floor(y)-1,Math.floor(z))===B.GRASS)
+    spawnMob('rabbit',x,y,z)}}
+ /* end portal / exit / gateway standing */
+ const feetId=world.get(Math.floor(player.pos.x),
+  Math.floor(player.pos.y+.4),Math.floor(player.pos.z));
+ const headId=world.get(Math.floor(player.pos.x),
+  Math.floor(player.pos.y+1.4),Math.floor(player.pos.z));
+ const portalId=[feetId,headId].find(id=>
+  id===B.END_PORTAL||id===B.EXIT_PORTAL||id===B.END_GATEWAY);
+ if(portalId&&portalCooldown<=0&&!playerDead){
+  endPortalTimer+=dt;
+  portalOverlay.style.opacity=Math.min(1,endPortalTimer/.8);
+  if(Math.random()<dt*16)
+   spawnColorParticles(player.pos.x,player.pos.y+1,player.pos.z,0x2ee6a8,3);
+  if(endPortalTimer>=(currentWorld.mode==='creative'?.3:.9)){
+   endPortalTimer=0;portalOverlay.style.opacity=0;
+   if(portalId===B.END_PORTAL){
+    travelTo('end',0,18,{x:.5,
+     y:endIslandHeight(world,0,18)+1.01,z:18.5})}
+   else if(portalId===B.EXIT_PORTAL){
+    clearCrystals();dragon=null;bossBar.style.display='none';
+    const sp=currentWorld.spawn;
+    travelTo('overworld',sp?sp.x:0,sp?sp.z:0,
+     sp?{x:sp.x,y:sp.y,z:sp.z}:null);
+    if(!sp){const s2=world.spawnPoint();
+     player.pos.set(s2.x,s2.y,s2.z)}
+    toast('You returned to the Overworld.')}
+   else if(portalId===B.END_GATEWAY){
+    /* outer islands: find island top near 280,0 */
+    let dest=null;
+    for(let r=0;r<160&&!dest;r+=4)for(let a=0;a<16;a++){
+     const x=Math.round(280+Math.cos(a/16*6.283)*r),
+           z=Math.round(Math.sin(a/16*6.283)*r);
+     const h=endIslandHeight(world,x,z);
+     if(h>0){dest={x:x+.5,y:h+1.01,z:z+.5};break}}
+    if(dest){travelTo('end',dest.x,dest.z,dest);
+     toast('End Gateway — outer islands. Chorus and End Cities await.')}}}}
+ if(currentDimension!=='end')return;
+ if(dragon&&!mobs.includes(dragon)){dragon=null;bossBar.style.display='none'}
+ if(!dragon&&!currentWorld.dragonDefeated&&
+    Math.hypot(player.pos.x,player.pos.z)<90)ensureDragon();
+ updateDragon(dt);
+ /* void fall */
+ if(player.pos.y<8&&currentWorld.mode==='survival'&&!playerDead){
+  voidT-=dt;
+  if(voidT<=0){voidT=.5;damage(4,'The void is consuming you!')}}
+ if(player.pos.y<-20&&currentWorld.mode==='creative'){
+  player.pos.set(.5,endIslandHeight(world,0,18)+2,18.5);
+  player.vel.set(0,0,0);toast('The void pushed you back.')}
+ /* ambient void particles */
+ endTickT-=dt;
+ if(endTickT<=0){endTickT=.3;
+  spawnColorParticles(player.pos.x+(Math.random()-.5)*16,
+   player.pos.y+Math.random()*6,player.pos.z+(Math.random()-.5)*16,
+   0x9a4ae8,2)}
+ /* silverfish spawner in stronghold is overworld; end: shulker guard refresh */
+ silverT-=dt;
+ if(silverT<=0){silverT=4;
+  const px=Math.floor(player.pos.x),py=Math.floor(player.pos.y),
+        pz=Math.floor(player.pos.z);
+  outer2:for(let dx=-10;dx<=10;dx++)for(let dy=-4;dy<=6;dy++)
+   for(let dz=-10;dz<=10;dz++){
+    if(world.get(px+dx,py+dy,pz+dz)===B.SILVER_SPAWNER){
+     if(mobs.filter(m=>m.type==='silverfish').length<3&&
+        currentWorld.difficulty!=='peaceful')
+      spawnMob('silverfish',px+dx+.5,py+dy+1.2,pz+dz+.5);
+     break outer2}}}}
+/* silverfish spawner also ticks in overworld stronghold */
+function strongholdTick(dt){
+ if(!inGame||!world||currentDimension!=='overworld')return;
+ silverT-=dt;
+ if(silverT>0)return;silverT=4;
+ const px=Math.floor(player.pos.x),py=Math.floor(player.pos.y),
+       pz=Math.floor(player.pos.z);
+ for(let dx=-10;dx<=10;dx++)for(let dy=-4;dy<=6;dy++)
+  for(let dz=-10;dz<=10;dz++){
+   if(world.get(px+dx,py+dy,pz+dz)===B.SILVER_SPAWNER){
+    if(mobs.filter(m=>m.type==='silverfish').length<3&&
+       currentWorld.difficulty!=='peaceful'&&
+       currentWorld.mobSpawning!==false)
+     spawnMob('silverfish',px+dx+.5,py+dy+1.2,pz+dz+.5);
+    return}}}
+const _updateStep5E=updateStep5;
+updateStep5=function(dt){_updateStep5E(dt);endTick(dt);strongholdTick(dt)};
+window.RockyEnd={
+ get dimension(){return currentDimension},
+ get dragon(){return dragon},
+ get crystals(){return crystals},
+ get effects(){return player.effects},
+ stronghold:()=>strongholdAt(world.seed),
+ endFramePositions:()=>endFramePositions(strongholdAt(world.seed)),
+ openBrewing,brewResult,applyEffect,throwEyeOfVoid,ensureDragon,
+ ensureCrystals,damageCrystal,
+ brewPotion:(ingredient,bottleId)=>brewResult(ingredient,bottleId),
+ counts:()=>({blocks:Object.keys(BLOCKS).length,recipes:RECIPES.length,
+  mobs:Object.keys(MOB_DEFS).length,items:Object.keys(ITEMS).length,
+  potions:POTION_DEFS.length})};
+
 
 boot();
 </script></body></html>

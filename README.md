@@ -333,3 +333,80 @@ stage; Ash Skeleton wither is a close-range aura, not only on hit;
 bastion piglin guards come from biome spawning, not structure-placed;
 real-phone FPS still unconfirmed. End dimension and brewing are the next
 phase, not built yet.
+
+## Phase B+C: Brewing + Stronghold + The End + Void Dragon (2026-12-14)
+
+Counts after this phase: 402 blocks, 270 recipes, 30 mobs, 136 items,
+14 potions (+ splash variants). Save v4 (per-dimension state now includes
+the End; v2/v3 saves migrate).
+
+Brewing: Brewing Stand block + UI (3 bottle slots, ingredient slot,
+Blaze Powder fuel = 20 brews), Glass Bottle (3 from glass), Water Bottle
+(fill at water or cauldron), Cauldron block. Ingredients: Nether Wart,
+Blaze Powder, Magma Cream, Ghast Tear, Sugar, Spider Eye, Fermented
+Spider Eye, Golden Carrot, Rabbit Foot, Pufferfish, Glistering Melon
+Slice, Redstone, Glowstone Dust, Gunpowder. Chain: Water + Wart =
+Awkward; Awkward + melon = Healing, ghast tear = Regeneration, magma
+cream = Fire Resistance, blaze powder = Strength, sugar = Swiftness,
+golden carrot = Night Vision, pufferfish = Water Breathing, rabbit foot
+= Leaping, spider eye = Poison; Fermented Spider Eye corrupts (Water =
+Weakness, Night Vision = Invisibility, Swiftness/Leaping = Slowness,
+Healing = Poison); Gunpowder = splash variant (throw, AoE). Slow
+Falling brews from Awkward + feather. Drinking applies the effect with
+a HUD timer chip; bottle returns empty. Effects actually change
+movement (swiftness/slowness/leaping/slow falling/levitation), damage
+(strength/weakness), fire damage, air, mob hostility (invisibility),
+night vision sky, regen/poison ticks.
+
+Stronghold: seeded ring placement (150-220 blocks from origin,
+deterministic per seed), underground stone-brick halls/corridors,
+library (bookshelves + loot), storage rooms, portal room with 12 End
+Portal Frame blocks, lava pools, Silverfish spawner, loot chests.
+Eye of Void (Void Pearl + Blaze Powder): throw it and it flies toward
+the stronghold portal room with particles and a distance toast; 80%
+drops back, 20% shatters. Fill all 12 frames with Eyes of Void and the
+starfield End Portal opens.
+
+The End: void star sky, central end-stone island, 10 obsidian pillars
+with End Crystals that beam-heal the dragon (destroy them - they
+explode), outer islands past the void gap with chorus plants/flowers,
+End Cities (purpur towers, bridges, end rods, loot, Shulkers) and a
+rare End Ship with Elytra + Void Dragon Head. Blocks: End Stone Bricks,
+Purpur Pillar/Slab/Stairs, End Rod (light 14), Chorus Plant/Flower,
+Void Dragon Egg, Ender Chest (shared storage everywhere), End Gateway
+(opens after victory, teleports to outer islands). Chorus Fruit eats =
+random safe teleport. Mobs: Void Walker, Void Mite (from thrown pearls
+too), Shulker (shell opens/closes, levitation projectiles, drops shell
+-> Shulker Box portable storage), Silverfish, Rabbit (rabbit foot).
+Falling into the void damages and kills in survival.
+
+Void Dragon boss: large animated flying model (body/neck/head/wings/
+tail), circles the island, dives at the player, breath attack, contact
+damage, boss health bar at top, crystal healing beams. Defeat:
+explosion particles, XP shower, exit portal fountain, dragon egg,
+gateway opens, exact message "ROCKYCRAFT - THE END HAS BEEN
+CONQUERED!", return portal to overworld spawn, world stays playable,
+defeat state saved. Resummon with 4 placed End Crystals (craft: glass
++ Eye of Void + Ghast Tear).
+
+Endgame: Elytra (chest slot, glide with jump held, Firework boost),
+Void Dragon Head, Shulker Box, End Crystal, Chorus Fruit/Popped Chorus.
+
+Verified headless (844x390, zero page errors, full progression):
+brew Water->Awkward->Healing->Splash Healing in the stand UI state,
+drink Healing (health up, empty bottle back), Eye of Void recipe,
+stronghold generated (12 frames, 4 chests, 1 spawner, 24 bookshelves),
+12 frames filled -> 9 portal blocks, entered End (dragon 200 HP,
+10 crystals), dragon healed by crystals after test damage, crystals
+destroyed, dragon killed -> victory message exact, exit portal + egg +
+gateway present, returned to overworld, save v4 stored (3 dimensions,
+12 eyes, ender chest contents), reload stays in overworld with elytra
+and ender chest intact. Screenshots: shots/brewing.png,
+shots/stronghold.png, shots/end.png, shots/dragon.png.
+
+Honest gaps: Redstone/Glowstone Dust in brewing return the same potion
+(extended/strong variants not yet separate items); Shulker Box contents
+are one shared storage, not per-box; brewing UI is button-based, not a
+drag grid; dragon breath is a damage cloud, not lingering puddles;
+End City/Ship placement is seeded-chance, not guaranteed near the
+gateway; elytra durability not tracked; real-phone FPS unconfirmed.
