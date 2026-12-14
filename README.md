@@ -492,3 +492,39 @@ including shared-shulker migration into the first opened box).
 - ID List: Recipe Viewer at `id-list/recipes.html` (407 recipes exported from
   the game registry by `id-list/export-recipes.mjs`, 3x3 grid, used-in
   reverse lookup), linked from the ID List header. ID List now 1,272 entries.
+
+## Model quality overhaul (dragon, player, all 71 mobs)
+- Void Dragon rebuilt as a 133-part segmented model: snout + opening jaw
+  with teeth/tongue, segmented horns, glowing purple eyes, forehead
+  crystal, 4-segment neck, chest/mid/hip body with belly plates and spine
+  spikes, two wings with arm + outer segment + 4 finger bones + membrane
+  panels (flap with outer-wing lag), clawed legs, 6-segment waving tail
+  with fin. Banking/pitch follow flight velocity; jaw opens on dive.
+  Boss bar unchanged.
+- All 71 mobs rebuilt with species proportions and segmented parts:
+  quadrupeds (chest/belly/hips, neck+head, snout/nostrils, ears, horns,
+  mane/humps/wool/shell bands, knee legs with hooves, tails), humanoids
+  (elbow arms, knee legs, nose, hats/hoods/robes, villager robe, golem
+  long arms + vines, warden horns + glowing chest, skeleton ribcage,
+  piglin snout/tusks/gold), birds (beak/comb/crest, layered wings, tail
+  feathers), fish (segmented body, fins, forked tail), spider (8
+  three-segment legs, fangs, 8 glowing eyes), slime/magma translucent
+  core cubes, blaze orbiting rods, ghast tentacles, shulker opening
+  shell, squid/guardian/breeze/bee/bat/phantom and more.
+- Per-face canvas pixel textures: face (eyes/nose/mouth/teeth/brows) only
+  on the front cell, markings (spots/stripes/scales/feathers/wool/shell/
+  bones/robe/armor/crust/membrane) on sides/top/back. No flat
+  single-color boxes. Geometries/materials/textures are cached and
+  shared; hurt flash swaps materials so shared materials stay clean.
+- Animation: diagonal gait with knee bend, arm swing, head look/graze,
+  ear twitch, tail wag, wing flap, fish tail, squid/ghast tentacles,
+  blaze rod orbit, slime squash, spider scuttle, shulker shell,
+  baby head scaling, death fall-over. Player: idle breathing, crouch,
+  swim and elytra poses; first-person arm now uses the actual skin
+  texture (base + sleeve overlay, classic/slim, legacy skins too).
+  Skin UV system unchanged.
+- Verified headless (844x390): all 71 mob models build (5-133 parts),
+  lineup screenshots shots/models-dragon.png, models-player.png,
+  models-mobs1.png, models-mobs2.png, models-mobs3.png, hurt flash +
+  baby scaling + death fall checked, zero page errors, syntax OK,
+  no emoji in game UI. Mob caps unchanged.
