@@ -554,6 +554,199 @@ function makeAtlas(){const cols=16,rows=Math.ceil(TILES.length/cols),cv=document
  const tex=new RC.CanvasTexture(cv);tex.magFilter=RC.NearestFilter;tex.minFilter=RC.NearestFilter;tex.generateMipmaps=false;tex.colorSpace=RC.SRGBColorSpace;
  return{tex,cols,rows,canvas:cv}}
 const ATLAS=makeAtlas();
+/* ===== DETAILING PASS: natural realistic procedural textures (original art) =====
+   Multi-scale value-noise clusters replace uniform speckle on every tile. */
+(function detailAtlas(){
+ const g=ATLAS.canvas.getContext('2d'),cols=ATLAS.cols;
+ const px=(name,x,y,c)=>{const tx=tileIdx[name];if(tx===undefined||x<0||x>15||y<0||y>15)return;
+  g.fillStyle=c;g.fillRect((tx%cols)*16+x,Math.floor(tx/cols)*16+y,1,1)};
+ const clear=name=>{const tx=tileIdx[name];if(tx===undefined)return;
+  g.clearRect((tx%cols)*16,Math.floor(tx/cols)*16,16,16)};
+ const shade=(hex,f)=>{if(!hex||hex[0]!=='#')return hex;const n=parseInt(hex.slice(1),16);
+  const cl=v=>Math.max(0,Math.min(255,Math.round(v)));
+  return '#'+((cl(((n>>16)&255)*f)<<16)|(cl(((n>>8)&255)*f)<<8)|cl((n&255)*f)).toString(16).padStart(6,'0')};
+ const mix=(a,b,t)=>{const A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16),cl=v=>Math.round(v);
+  return '#'+((cl(((A>>16)&255)*(1-t)+((B>>16)&255)*t)<<16)|(cl(((A>>8)&255)*(1-t)+((B>>8)&255)*t)<<8)|cl((A&255)*(1-t)+(B&255)*t)).toString(16).padStart(6,'0')};
+ /* multi-scale value noise: big soft clusters + medium + fine grain */
+ const vn=(x,y,s)=>.5*hash2(x>>2,y>>2,s)+.3*hash2(x>>1,y>>1,s+7)+.2*hash2(x,y,s+13);
+ const base=(name,hex,s,lo,hi)=>{for(let y=0;y<16;y++)for(let x=0;x<16;x++)
+   px(name,x,y,shade(hex,(lo??.82)+vn(x,y,s)*((hi??1.18)-(lo??.82))))};
+ const dots=(name,n,c,s,size)=>{for(let i=0;i<n;i++){const x=Math.floor(hash2(i,1,s)*15),y=Math.floor(hash2(i,2,s)*15);
+   px(name,x,y,c);if(size>1){px(name,x+1,y,c);px(name,x,y+1,shade(c,.85))}}};
+ const crack=(name,s,c)=>{let x=2+Math.floor(hash2(1,1,s)*12),y=0;
+   while(y<16){px(name,x,y,c);if(hash2(x,y,s+3)>.6)px(name,x+1,y,shade(c,1.25));
+    x+=hash2(x,y,s+5)>.5?1:-1;x=Math.max(0,Math.min(15,x));y++}};
+ /* --- grass: blade strokes, dry patches, tiny flowers of colour --- */
+ base('grassTop','#5da83c',101,.78,1.22);
+ for(let i=0;i<70;i++){const x=Math.floor(hash2(i,1,102)*16),y=1+Math.floor(hash2(i,2,102)*15);
+  px('grassTop',x,y,hash2(i,3,102)>.5?'#71c04c':'#478c2c');px('grassTop',x,y-1,'#84d45e')}
+ dots('grassTop',7,'#8a9a3a',103,1);dots('grassTop',4,'#a8b84a',104,1);
+ /* dirt: pebbles, roots, dark humus clusters */
+ const dirtPaint=name=>{base(name,'#8a5f3c',111,.72,1.2);
+  dots(name,16,'#a87c50',112,2);dots(name,10,'#5d3f27',113,2);dots(name,6,'#b8a88a',114,1);
+  for(let i=0;i<6;i++){let x=Math.floor(hash2(i,1,115)*16),y=Math.floor(hash2(i,2,115)*8);
+   for(let k=0;k<4;k++){px(name,x,y,'#c9b088');x+=hash2(i,k,116)>.5?1:0;y++}}};
+ dirtPaint('dirt');
+ /* grass side: jagged fringe, hanging roots into dirt */
+ dirtPaint('grassSide');
+ for(let x=0;x<16;x++){const d=3+Math.floor(hash2(x,0,121)*3)+(hash2(x,9,121)>.8?1:0);
+  for(let y=0;y<d;y++)px('grassSide',x,y,shade('#5da83c',.8+vn(x,y,122)*.45));
+  if(hash2(x,4,123)>.55)px('grassSide',x,d,'#478c2c');
+  if(hash2(x,5,124)>.7){px('grassSide',x,d+1,'#c9b088');px('grassSide',x,d+2,'#a88a5e')}}
+ /* stone: cracks + pale mineral veins */
+ const stonePaint=(name,hex,s)=>{base(name,hex,s,.8,1.16);crack(name,s+1,shade(hex,.55));
+  crack(name,s+2,shade(hex,.62));dots(name,8,shade(hex,1.3),s+3,1);dots(name,6,shade(hex,.7),s+4,2)};
+ stonePaint('stone','#7d7d7d',131);
+ /* cobblestone: rounded stones, top-left light, dark mortar */
+ (()=>{base('cobble','#4a4a4a',141,.8,1.1);
+  const stones=[[0,0,7,5],[8,0,8,4],[0,6,5,5],[6,5,6,6],[13,5,3,6],[0,12,8,4],[9,12,7,4]];
+  stones.forEach((st,i)=>{for(let y=st[1];y<st[1]+st[3];y++)for(let x=st[0];x<st[0]+st[2];x++){
+   const edge=(x===st[0]||y===st[1])?1.22:(x===st[0]+st[2]-1||y===st[1]+st[3]-1)?.62:.88+vn(x,y,142+i)*.3;
+   px('cobble',x,y,shade('#7d7d7d',edge))}});
+  dots('cobble',8,'#9a9a9a',149,1)})();
+ /* planks: grain lines, knots, nails */
+ const planksPaint=(name,hex,s)=>{base(name,hex,s,.84,1.14);
+  for(let r=0;r<4;r++){const y0=r*4;
+   for(let x=0;x<16;x++){px(name,x,y0+3,shade(hex,.55));px(name,x,y0,shade(hex,1.16));
+    if(hash2(x,r,s+1)>.55)px(name,x,y0+1+Math.floor(hash2(x,r,s+2)*2),shade(hex,.78))}
+   const kx=2+Math.floor(hash2(r,1,s+3)*12);
+   px(name,kx,y0+1,shade(hex,.5));px(name,kx+1,y0+1,shade(hex,.62));px(name,kx,y0+2,shade(hex,.62));
+   px(name,1,y0+1,'#5a5a5a');px(name,14,y0+2,'#5a5a5a');
+   const seam=((r%2)?4:11);for(let y=y0;y<y0+4;y++)px(name,seam,y,shade(hex,.55))}};
+ planksPaint('planks','#b08d4f',151);
+ /* log: bark ridges + cracks; top: growth rings + radial cracks */
+ const logPaint=(name,hex,s)=>{base(name,hex,s,.7,1.15);
+  for(let x=0;x<16;x++){const ridge=hash2(x,0,s+1);
+   for(let y=0;y<16;y++){if(ridge<.3)px(name,x,y,shade(hex,.52+vn(x,y,s+2)*.18));
+    else if(ridge>.78&&hash2(x,y,s+3)>.4)px(name,x,y,shade(hex,1.28))}}
+  crack(name,s+4,shade(hex,.4));dots(name,6,'#7a9a4a',s+5,1)};
+ logPaint('logSide','#6b5230',161);
+ const ringsPaint=(name,hex,bark,s)=>{for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+   const d=Math.hypot(x-7.5,y-7.5),ring=Math.sin(d*2.4+s)*.5+.5;
+   px(name,x,y,d>7.4?shade(bark,.75+vn(x,y,s)*.3):shade(hex,.82+ring*.34+vn(x,y,s+1)*.12))};
+  px(name,7,7,shade(hex,.55));px(name,8,8,shade(hex,.55));
+  for(let i=0;i<6;i++)px(name,8+i,8-Math.floor(i/2),shade(hex,.6))};
+ ringsPaint('logTop','#b59a5e','#6b5230',171);
+ /* leaves: layered clusters, deep holes, sunlit tips */
+ const leavesPaint=(name,hex,s)=>{base(name,hex,s,.62,1.3);
+  for(let i=0;i<26;i++){const x=Math.floor(hash2(i,1,s+1)*15),y=Math.floor(hash2(i,2,s+1)*15);
+   px(name,x,y,shade(hex,.42));px(name,x+1,y,shade(hex,.55))}
+  for(let i=0;i<34;i++){const x=Math.floor(hash2(i,1,s+2)*16),y=Math.floor(hash2(i,2,s+2)*16);
+   px(name,x,y,shade(hex,1.32));if(y>0)px(name,x,y-1,shade(hex,1.45))}};
+ leavesPaint('leaves','#3e7d26',181);leavesPaint('spruceLeaves','#2c5e3a',191);
+ /* sand: wind ripples + grains + shell flecks */
+ const sandPaint=(name,hex,s)=>{base(name,hex,s,.9,1.1);
+  for(let y=0;y<16;y++)for(let x=0;x<16;x++)
+   if(Math.sin((y+Math.sin(x*.7+s)*1.6)*1.9)>.82)px(name,x,y,shade(hex,1.13));
+   else if(Math.sin((y+Math.sin(x*.7+s)*1.6)*1.9)<-.85)px(name,x,y,shade(hex,.88));
+  dots(name,22,shade(hex,1.18),s+1,1);dots(name,8,'#c9a86a',s+2,1);dots(name,3,'#f7ead0',s+3,1)};
+ sandPaint('sand','#dcd29a',201);
+ /* gravel: mixed rounded pebbles */
+ (()=>{base('gravel','#6b6259',211,.8,1.05);
+  const cols=['#8a8178','#7a7268','#9a9184','#5d564e','#a89a8a','#7d6b5d'];
+  for(let i=0;i<30;i++){const x=Math.floor(hash2(i,1,212)*14),y=Math.floor(hash2(i,2,212)*14),c=cols[i%6];
+   px('gravel',x,y,shade(c,1.2));px('gravel',x+1,y,c);px('gravel',x,y+1,shade(c,.75));px('gravel',x+1,y+1,shade(c,.9))}})();
+ /* ores: crystal clusters embedded in cracked stone */
+ const orePaint=(name,cols2,s)=>{stonePaint(name,'#7d7d7d',s);
+  for(let c=0;c<5;c++){const x=1+Math.floor(hash2(c,1,s+10)*13),y=1+Math.floor(hash2(c,2,s+10)*13);
+   px(name,x,y,shade(cols2[0],.7));px(name,x+1,y,cols2[0]);px(name,x,y+1,cols2[1]);
+   px(name,x+1,y+1,shade(cols2[0],1.25));px(name,x+1,y-1,'#ffffff');px(name,x+2,y+1,shade(cols2[1],.8))}};
+ orePaint('coal',['#262626','#111111'],221);orePaint('iron',['#e0b08a','#c08a63'],231);
+ orePaint('gold',['#f7d038','#e0b41e'],241);orePaint('diamond',['#6ff7e6','#35c9b8'],251);
+ orePaint('redstone',['#f02828','#a81414'],261);orePaint('lapis',['#3568e8','#183a9e'],271);
+ orePaint('copper',['#e88a5a','#b85a30'],281);orePaint('emerald',['#3ef27a','#17a34a'],291);
+ /* brick: mortar, per-brick tone, chips */
+ const brickPaint=(name,hex,s)=>{base(name,'#c9c2b8',s,.9,1.06);
+  for(let r=0;r<4;r++){const y0=r*4,off=r%2?4:0;
+   for(let bx=-1;bx<3;bx++){const x0=bx*8+off,tone=.82+hash2(bx,r,s+1)*.36;
+    for(let y=y0;y<y0+3;y++)for(let x=Math.max(0,x0);x<Math.min(16,x0+7);x++)
+     px(name,x,y,shade(hex,tone*(y===y0?1.14:.86+vn(x,y,s+2)*.26)))}}
+  dots(name,10,shade(hex,.6),s+3,1)};
+ brickPaint('brick','#9c4a3a',301);
+ /* glass: frame, corner screws, diagonal shine bands */
+ const glassPaint=(name,tint)=>{clear(name);
+  for(let i=0;i<16;i++){px(name,i,0,shade(tint,1.15));px(name,i,15,shade(tint,.85));
+   px(name,0,i,shade(tint,1.05));px(name,15,i,shade(tint,.8))}
+  for(let i=0;i<7;i++){px(name,2+i,12-i,'rgba(255,255,255,.9)');px(name,3+i,12-i,'rgba(255,255,255,.45)')}
+  for(let i=0;i<4;i++)px(name,10+i,13-i,'rgba(255,255,255,.7)');
+  [[1,1],[14,1],[1,14],[14,14]].forEach(p=>px(name,p[0],p[1],'#9ab8c8'))};
+ glassPaint('glass','#dff6ff');
+ /* wool: woven fibers */
+ const woolPaint=(name,hex,s)=>{base(name,hex,s,.9,1.08);
+  for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+   if((x+y)%2===0)px(name,x,y,shade(hex,.93));
+   if(y%4===3)px(name,x,y,shade(hex,.84));
+   if(hash2(x,y,s+1)>.93)px(name,x,y,shade(hex,1.16))}};
+ woolPaint('wool','#f2f0e8',311);
+ /* water: caustic ripples (shader scrolls it); lava: crust plates + glowing cracks */
+ (()=>{base('water','#2e6fd8',321,.82,1.2);
+  for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+   const w=Math.sin(x*.9+y*1.7)+Math.sin(y*.6-x*.4);
+   if(w>1.55)px('water',x,y,'#8fd0ff');else if(w>1.2)px('water',x,y,'#5da8f2');
+   else if(w<-1.6)px('water',x,y,'#1e56b8')}
+  dots('water',10,'#cfeaff',322,1)})();
+ (()=>{base('lava','#e85a10',331,.8,1.25);
+  for(let i=0;i<9;i++){const x=Math.floor(hash2(i,1,332)*13),y=Math.floor(hash2(i,2,332)*13);
+   for(let dy=0;dy<3;dy++)for(let dx=0;dx<3;dx++)px('lava',x+dx,y+dy,shade('#8a2a08',.8+vn(x+dx,y+dy,333)*.4))}
+  crack('lava',334,'#ffd23e');crack('lava',335,'#fff0a0');dots('lava',16,'#ffe29a',336,1)})();
+ /* snow/ice/clay/bedrock/sandstone/cactus/farmland extra detail */
+ base('snow','#f4fbfb',341,.93,1.04);dots('snow',12,'#ffffff',342,1);dots('snow',6,'#d8ecf4',343,2);
+ (()=>{base('ice','#a8d8f0',351,.85,1.18);crack('ice',352,'#e6f6ff');crack('ice',353,'#7ab8dd');
+  dots('ice',14,'#ffffff',354,1)})();
+ (()=>{base('packedIce','#8fc8e8',361,.82,1.18);crack('packedIce',362,'#dff2ff');dots('packedIce',18,'#cfeaff',363,2)})();
+ base('clay','#a3a8b8',371,.86,1.12);dots('clay',10,'#8a90a4',372,2);
+ (()=>{for(let y=0;y<16;y++)for(let x=0;x<16;x++)
+   px('bedrock',x,y,shade(vn(x,y,381)>.52?'#4d4d4d':'#242424',.8+vn(x,y,382)*.45));
+  crack('bedrock',383,'#101010')})();
+ sandPaint('sandstone','#d8cc9e',391);
+ for(let i=0;i<16;i++){px('sandstone',i,12,'#b8a878');px('sandstone',i,13,'#c4b484');px('sandstone',i,2,'#cbbd8e')}
+ (()=>{base('cactus','#2e7d32',401,.78,1.18);
+  for(let x=0;x<16;x+=4)for(let y=0;y<16;y++)px('cactus',x,y,'#1e5222');
+  for(let x=2;x<16;x+=4)for(let y=0;y<16;y++)if(hash2(x,y,402)>.35)px('cactus',x,y,'#43a34a');
+  dots('cactus',26,'#e8f4d8',403,1)})();
+ (()=>{base('farmland','#5d4028',411,.72,1.15);
+  for(let x=1;x<16;x+=4)for(let y=0;y<16;y++){px('farmland',x,y,'#332214');px('farmland',x+1,y,'#7a5636')}
+  dots('farmland',10,'#8a6a42',412,1)})();
+ /* --- every extra tile: clustered noise + material rules by pattern/name --- */
+ for(const name in EXTRA_TILES){const[baseHex,accent,pat]=EXTRA_TILES[name];
+  const s=name.length*31+name.charCodeAt(0)*3+500;
+  if(pat==='plant')continue; /* drawn stems stay */
+  if(/^(bookshelf|tnt|target|carvedPumpkin|jackLantern|enchantTable|cake|rails|ladder|painting|campfire|lantern|soulLantern|mushroomRed|sculkSensor)$/.test(name))continue; /* signature art stays */
+  if(pat==='glass'){glassPaint(name,baseHex);continue}
+  if(pat==='planks'){planksPaint(name,baseHex,s);continue}
+  if(pat==='log'){logPaint(name,baseHex,s);continue}
+  if(pat==='rings'){ringsPaint(name,baseHex,accent,s);continue}
+  if(pat==='leaves'){leavesPaint(name,baseHex,s);continue}
+  if(pat==='wool'){woolPaint(name,baseHex,s);continue}
+  if(pat==='brick'){brickPaint(name,baseHex,s);continue}
+  if(pat==='bed'){woolPaint(name,baseHex,s);
+   for(let x=0;x<16;x++){px(name,x,0,'#f8f6f0');px(name,x,1,'#f0ece0');px(name,x,2,'#e0dac8');
+    px(name,x,14,'#6b5230');px(name,x,15,'#543f24')}
+   for(let x=0;x<16;x++)if(x%3===0)px(name,x,5,shade(baseHex,.82));continue}
+  /* generic natural material: clusters + grain + accents */
+  const smooth=pat==='concrete'||/polished|smooth|quartz|ironBlock|goldBlock|diamondBlock|emeraldBlock|amethyst|seaLantern|froglight|beacon/.test(name);
+  base(name,baseHex,s,smooth?.94:.8,smooth?1.07:1.2);
+  if(pat==='terracotta'){for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+    if(y%5===4)px(name,x,y,shade(baseHex,.86));
+    if(hash2(x,y,s+1)>.94)px(name,x,y,shade(baseHex,1.14))}}
+  if(/stone|deepslate|tuff|basalt|blackstone|granite|diorite|andesite|calcite|dripstone|obsidian|netherrack|endStone|purpur|prismarine|mycelium|podzol|mud|coarse|rooted|soulSand|sponge|sculk/.test(name)){
+   crack(name,s+2,shade(baseHex,.58));dots(name,9,shade(accent,1.1),s+3,1);dots(name,6,shade(baseHex,.68),s+4,2)}
+  if(/sand|gravel|dirt|mud|clay/.test(name)&&pat==='noise'){
+   for(let y=0;y<16;y++)for(let x=0;x<16;x++)
+    if(Math.sin((y+Math.sin(x*.7+s)*1.6)*1.9)>.85)px(name,x,y,shade(baseHex,1.12));
+   dots(name,14,shade(accent,1.15),s+5,1)}
+  if(/Block$/.test(name)&&/iron|gold|diamond|emerald|copper|netherite|redstone|lapis|coal|bone|hay|melon|pumpkin|slime|honey/.test(name)){
+   for(let i=0;i<16;i++){px(name,i,0,shade(baseHex,1.22));px(name,i,15,shade(baseHex,.68));
+    px(name,0,i,shade(baseHex,1.05));px(name,15,i,shade(baseHex,.78))}
+   dots(name,8,'#ffffff',s+6,1)}
+  if(/coral|mushroom|azalea|dripleaf|spore|berries|vine|roots|kelp|seagrass|cane|bambooStalk/.test(name))
+   dots(name,18,shade(accent,1.2),s+7,2);
+  if(/glow|lantern|froglight|seaLantern|beacon|conduit|amethyst|sculk|respawn|enchant/.test(name))
+   dots(name,14,shade(accent,1.35),s+8,1);
+ }
+ ATLAS.tex.needsUpdate=true;
+})();
+
 /* ============ BLOCKS ============ */
 const B={AIR:0,GRASS:1,DIRT:2,STONE:3,SAND:4,SNOW:5,ICE:6,LOG:7,LEAVES:8,PLANKS:9,GLASS:10,WATER:11,COBBLE:12,BEDROCK:13,COAL:14,IRON:15,GOLD:16,DIAMOND:17,BRICK:18,WORK:19,GLOW:20,PACKED:21,SPRUCE:22,GRAVEL:23,CLAY:24,CACTUS:25,FLOWER:26,TALLGRASS:27,DEADBUSH:28,SANDSTONE:29,REDSTONE:30,LAPIS:31,COPPER:32,EMERALD:33,FURNACE:34,CHEST:35,TORCH:36,LAVA:37,WOOL:38,BED:39};
 const BLOCKS={};function defB(id,name,top,side,bottom,hard,opts){BLOCKS[id]={id,name,top:tileIdx[top],side:tileIdx[side],bottom:tileIdx[bottom||side],hard,...(opts||{})}}
@@ -2539,12 +2732,16 @@ class ChunkMaterial{
    'precision highp float;varying vec2 vUv;varying vec4 vCol;varying vec3 vWp;'+
    'uniform sampler2D tex;uniform vec3 skyTint;uniform vec3 fogColor;uniform vec3 camPos;'+
    'uniform float fogNear;uniform float fogFar;uniform float alphaVal;uniform float cutout;'+
-   'uniform float time;uniform vec4 waterRect;'+
+   'uniform float time;uniform vec4 waterRect;uniform vec4 lavaRect;'+
    'void main(){vec2 uv=vUv;'+
    'if(uv.x>=waterRect.x&&uv.x<waterRect.z&&uv.y>=waterRect.y&&uv.y<waterRect.w){'+
    ' float w=waterRect.z-waterRect.x,h=waterRect.w-waterRect.y;'+
    ' uv.x=waterRect.x+mod(uv.x-waterRect.x+time*0.012+sin(vWp.z*1.7+time*1.6)*0.004,w);'+
    ' uv.y=waterRect.y+mod(uv.y-waterRect.y+time*0.006,h);}'+
+   'if(uv.x>=lavaRect.x&&uv.x<lavaRect.z&&uv.y>=lavaRect.y&&uv.y<lavaRect.w){'+
+   ' float w2=lavaRect.z-lavaRect.x,h2=lavaRect.w-lavaRect.y;'+
+   ' uv.x=lavaRect.x+mod(uv.x-lavaRect.x+sin(vWp.z*1.3+time*.7)*0.003,w2);'+
+   ' uv.y=lavaRect.y+mod(uv.y-lavaRect.y+time*0.004,h2);}'+
    'vec4 t=texture2D(tex,uv);if(cutout>0.5&&t.a<0.35)discard;'+
    'vec3 light=skyTint*pow(max(vCol.r,0.0),1.5)+vec3(0.86,0.62,0.38)*pow(max(vCol.g,0.0),1.65);'+
    'vec3 col=t.rgb*vCol.b*light;'+
@@ -2554,10 +2751,11 @@ class ChunkMaterial{
   const m=new BABYLON.ShaderMaterial('chunk'+(this.trans?'Tr':'Op'),BScene,
    {vertex:'chunk',fragment:'chunk'},
    {attributes:['position','uv','color'],
-    uniforms:['worldViewProjection','world','skyTint','fogColor','camPos','fogNear','fogFar','alphaVal','cutout','time','waterRect']});
+    uniforms:['worldViewProjection','world','skyTint','fogColor','camPos','fogNear','fogFar','alphaVal','cutout','time','waterRect','lavaRect']});
   m.setTexture('tex',ATLAS.tex.babylon());
   m.setColor3('skyTint',new BABYLON.Color3(1,1,1));
   m.setColor3('fogColor',new BABYLON.Color3(.53,.81,.92));
+  const lt=tileIdx.lava;m.setVector4('lavaRect',new BABYLON.Vector4((lt%ATLAS.cols)/ATLAS.cols,1-(Math.floor(lt/ATLAS.cols)+1)/ATLAS.rows,((lt%ATLAS.cols)+1)/ATLAS.cols,1-Math.floor(lt/ATLAS.cols)/ATLAS.rows));
   m.setVector3('camPos',new BABYLON.Vector3(0,140,0));
   m.setFloat('fogNear',40);m.setFloat('fogFar',110);
   m.setFloat('alphaVal',this.trans?.78:1);
