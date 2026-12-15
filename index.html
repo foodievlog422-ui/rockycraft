@@ -94,41 +94,52 @@ input[type=text],input[type=search]{width:100%;padding:11px;background:#111;bord
 .slot.sel{border-color:#fff;box-shadow:0 0 0 2px #fff;z-index:2}
 .slot canvas{width:100%;height:100%;image-rendering:pixelated}
 .slot .cnt{position:absolute;right:3px;bottom:1px;font-weight:900;text-shadow:2px 2px 0 #000;font-size:15px}
-#xpwrap{position:absolute;left:50%;bottom:calc(66px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(468px,92vw);height:7px;background:rgba(0,0,0,.6);border:1px solid #000}
+#xpwrap{position:absolute;left:50%;bottom:calc(18px + 52px*var(--guiscale,1) + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(calc(468px*var(--guiscale,1)),92vw);height:6px;background:rgba(0,0,0,.65);border:1px solid #000;z-index:3}
 #xpfill{height:100%;width:0;background:#7ee83a}
-#xplevel{position:absolute;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);color:#7ee83a;font-weight:900;text-shadow:2px 2px 0 #123d00}
-#hearts{position:absolute;left:calc(50% - min(234px,46vw));bottom:calc(94px + env(safe-area-inset-bottom));display:flex;gap:1px;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.65))}
-#hunger{position:absolute;right:calc(50% - min(234px,46vw));bottom:calc(94px + env(safe-area-inset-bottom));display:flex;gap:1px;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.65))}
-#hearts svg,#hunger svg{width:19px;height:19px;display:block}
+#xplevel{position:absolute;left:50%;bottom:calc(27px + 52px*var(--guiscale,1) + env(safe-area-inset-bottom));transform:translateX(-50%);color:#7ee83a;font-weight:900;font-size:14px;line-height:1;text-shadow:2px 2px 0 #123d00;z-index:3}
+#hearts{position:absolute;left:8px;top:7px;display:flex;gap:1px;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.65));z-index:4}
+#hunger{position:absolute;right:8px;top:7px;display:flex;gap:1px;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.65));z-index:4}
+#hearts svg,#hunger svg{width:18px;height:18px;display:block}
 .ic{display:block;margin:auto}
-#topicons{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
-#topicons button,#pauseBtn{width:48px;height:48px;padding:8px;margin:0;background:rgba(60,60,60,.55)}
+#topicons{position:absolute;top:6px;left:50%;transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto;z-index:5}
+#topicons button,#pauseBtn{width:calc(34px + 10px*var(--btnsize,1));height:calc(34px + 10px*var(--btnsize,1));padding:7px;margin:0;background:rgba(150,150,150,calc(var(--btnop,.45) + .2));border:2px solid rgba(55,55,55,.6);box-shadow:inset 2px 2px 0 rgba(255,255,255,.35),inset -2px -2px 0 rgba(0,0,0,.25);border-radius:0}
+#topicons button:active{filter:brightness(.72);transform:scale(.96)}
 #topicons svg,#social svg{width:100%;height:100%;display:block}
-#coords{position:absolute;top:12px;left:12px;background:rgba(0,0,0,.4);padding:6px 10px;font-size:14px;text-shadow:1px 1px 0 #000}
-#saveIndicator{position:absolute;top:64px;right:10px;color:#fff;font-size:12px;font-weight:bold;text-shadow:1px 1px 0 #000;background:rgba(0,0,0,.35);padding:3px 8px;border-radius:3px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:6}
-#toast{position:absolute;top:68px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.72);padding:10px 18px;border:2px solid #555;font-weight:700;display:none;text-align:center;max-width:90vw}
-#tipbox{position:absolute;left:186px;bottom:118px;background:rgba(0,0,0,.72);border:2px solid #555;padding:12px 16px;max-width:330px;display:none;line-height:1.4}
+#coords{position:absolute;top:52%;left:8px;background:rgba(0,0,0,.4);padding:6px 10px;font-size:14px;text-shadow:1px 1px 0 #000}
+#saveIndicator{position:absolute;top:31px;right:8px;color:#fff;font-size:12px;font-weight:bold;text-shadow:1px 1px 0 #000;background:rgba(0,0,0,.35);padding:3px 8px;border-radius:3px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:6}
+#toast{position:absolute;top:58px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.72);padding:10px 18px;border:2px solid #555;font-weight:700;display:none;text-align:center;max-width:90vw}
+#tipbox{position:absolute;left:34px;bottom:242px;background:rgba(0,0,0,.72);border:2px solid #555;padding:12px 16px;max-width:330px;display:none;line-height:1.4}
 #breakbar{position:absolute;left:50%;top:56%;transform:translateX(-50%);width:150px;height:9px;background:rgba(0,0,0,.6);border:1px solid #000;display:none}
 #breakfill{height:100%;background:#fff;width:0}
-/* touch controls */
-.touchbtn{position:absolute;width:calc(62px*var(--btnsize,1));height:calc(62px*var(--btnsize,1));border-radius:50%;background:rgba(25,25,25,calc(var(--btnop,.45)*.72));border:1.5px solid rgba(255,255,255,.5);color:#fff;padding:14px;pointer-events:auto;touch-action:none}
-.touchbtn svg{width:100%;height:100%;display:block;opacity:.92}
-.touchbtn:active{background:rgba(140,140,140,.55)}
-#joy{position:absolute;left:24px;bottom:104px;width:138px;height:138px;border-radius:50%;background:rgba(25,25,25,.22);border:1.5px solid rgba(255,255,255,.42);pointer-events:auto;touch-action:none}
-#joystick{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(210,210,210,.42);border:1.5px solid rgba(255,255,255,.65);transform:translate(-50%,-50%);pointer-events:none}
-#btnJump{right:24px;bottom:158px}#btnSneak{right:100px;bottom:104px}#btnSprint{right:24px;bottom:82px}
-#btnBreak{right:100px;bottom:196px}#btnPlace{right:176px;bottom:150px}
+/* touch controls: square grey pads/buttons (owner screenshot layout) */
+:root{--bs:calc(50px*var(--btnsize,1))}
+.touchbtn{position:absolute;width:var(--bs);height:var(--bs);border-radius:0;background:rgba(155,155,155,calc(var(--btnop,.45) + .18));border:2px solid rgba(55,55,55,.55);box-shadow:inset 2px 2px 0 rgba(255,255,255,.35),inset -2px -2px 0 rgba(0,0,0,.22);color:#3d3d3d;padding:calc(var(--bs)*.2);pointer-events:auto;touch-action:none;z-index:4}
+.touchbtn svg{width:100%;height:100%;display:block;opacity:.95}
+.touchbtn:active,.touchbtn.pressed{background:rgba(105,105,105,calc(var(--btnop,.45) + .35));transform:scale(.95)}
+#joy{position:absolute;left:34px;bottom:104px;width:calc(104px + 14px*var(--btnsize,1));height:calc(104px + 14px*var(--btnsize,1));border-radius:0;background:rgba(190,190,190,.16);border:2px solid rgba(90,90,90,.5);box-shadow:inset 2px 2px 0 rgba(255,255,255,.25);pointer-events:auto;touch-action:none;z-index:4}
+#joy.pressed{background:rgba(150,150,150,.28)}
+#joystick{position:absolute;left:50%;top:50%;width:52%;height:52%;border-radius:0;background:rgba(170,170,170,.34);border:2px solid rgba(80,80,80,.55);box-shadow:inset 2px 2px 0 rgba(255,255,255,.3),inset -2px -2px 0 rgba(0,0,0,.18);transform:translate(-50%,-50%);pointer-events:none}
+#btnJump{right:16px;bottom:calc(14px + var(--bs)*3.8)}
+#btnSprint{right:calc(26px + var(--bs));bottom:calc(14px + var(--bs)*2.85)}
+#btnSneak{right:16px;bottom:calc(14px + var(--bs)*1.9)}
+#btnBreak{right:calc(26px + var(--bs));bottom:calc(14px + var(--bs)*.95)}
+#btnPlace{right:16px;bottom:14px}
 .dpad{display:none}
-#dpad{position:absolute;left:26px;bottom:110px;width:150px;height:150px;pointer-events:auto}
-#dpad button{position:absolute;width:50px;height:50px;background:rgba(25,25,25,calc(var(--btnop,.45)*.72));border:1.5px solid rgba(255,255,255,.5);color:#fff;padding:13px}
+#dpad{position:absolute;left:34px;bottom:104px;width:150px;height:150px;pointer-events:auto;z-index:4}
+#dpad button{position:absolute;width:50px;height:50px;border-radius:0;background:rgba(155,155,155,calc(var(--btnop,.45) + .18));border:2px solid rgba(55,55,55,.55);box-shadow:inset 2px 2px 0 rgba(255,255,255,.35),inset -2px -2px 0 rgba(0,0,0,.22);color:#3d3d3d;padding:13px}
+#dpad button:active{background:rgba(105,105,105,.8)}
 #dpad button svg{width:100%;height:100%;display:block}
+#dpad button svg polygon{fill:#3d3d3d}
 .iconbtn svg{width:100%;height:100%;display:block}
 .ctrlcard .art svg{width:64px;height:64px}
-@media(orientation:portrait){#joy{left:16px;bottom:168px;width:122px;height:122px}#joystick{width:48px;height:48px}
-#btnJump{right:16px;bottom:238px}#btnSneak{right:86px;bottom:184px}#btnSprint{right:16px;bottom:164px}
-#btnBreak{right:86px;bottom:278px}#btnPlace{right:156px;bottom:230px}
-.touchbtn{width:calc(56px*var(--btnsize,1));height:calc(56px*var(--btnsize,1));padding:12px}
-#tipbox{left:16px;bottom:368px;max-width:76vw}#hearts svg,#hunger svg{width:15px;height:15px}.slot{width:calc((100vw - 14px)/9);height:calc((100vw - 14px)/9);max-width:none;max-height:none}}
+@media(orientation:portrait){:root{--bs:calc(46px*var(--btnsize,1))}
+#joy{left:16px;bottom:150px;width:112px;height:112px}
+#btnJump{right:14px;bottom:calc(120px + var(--bs)*3.8)}
+#btnSprint{right:calc(24px + var(--bs));bottom:calc(120px + var(--bs)*2.85)}
+#btnSneak{right:14px;bottom:calc(120px + var(--bs)*1.9)}
+#btnBreak{right:calc(24px + var(--bs));bottom:calc(120px + var(--bs)*.95)}
+#btnPlace{right:14px;bottom:120px}
+#tipbox{left:16px;bottom:280px;max-width:76vw}#hearts svg,#hunger svg{width:15px;height:15px}.slot{width:calc((100vw - 14px)/9);height:calc((100vw - 14px)/9);max-width:none;max-height:none}}
 @media(max-width:700px){.sidebar{width:132px;min-width:118px}.sidebar button{font-size:13px;padding:10px 7px}.mainpane{padding:12px}.row{font-size:14px}.row input[type=range]{width:120px}#dressing{width:150px}.ctrlcards{flex-direction:column}.worldcard img{width:76px;height:50px}}
 
 /* Step 3 inventory */
@@ -150,7 +161,7 @@ input[type=text],input[type=search]{width:100%;padding:11px;background:#111;bord
 .recipe{display:flex;align-items:center;gap:8px;padding:5px;border-bottom:1px solid #999;cursor:pointer}.recipe:hover{background:#d8d8d8}.recipe .islot{width:36px;height:36px}.recipe small{color:#444}
 .furnacewrap{display:flex;align-items:center;gap:16px;justify-content:center;padding:14px}.fcol{display:flex;flex-direction:column;align-items:center;gap:8px}.flame{width:34px;height:34px}
 .prog{width:70px;height:14px;background:#777;border:2px solid #444}.prog i{display:block;height:100%;background:#5ee83a;width:0}
-#eatBtn{position:absolute;right:24px;bottom:286px;pointer-events:auto;display:none;width:auto;padding:11px 18px}
+#eatBtn{position:absolute;left:16px;bottom:18px;pointer-events:auto;display:none;width:auto;padding:11px 18px}
 @media(max-width:700px){.islot{width:38px;height:38px}.grid9{grid-template-columns:repeat(9,38px)}.grid8{grid-template-columns:repeat(8,38px)}.grid3{grid-template-columns:repeat(3,38px)}.grid2{grid-template-columns:repeat(2,38px)}#invAvatar{width:72px;height:100px}.invpanel{padding:8px}}
 @media(max-height:500px){#menu .titlebox{top:2%}#menu .bigtitle{font-size:min(9vw,46px)}
 #splashtext{top:calc(2% + 46px);font-size:16px}
@@ -220,20 +231,20 @@ input[type=text],input[type=search]{width:100%;padding:11px;background:#111;bord
 
 <div id="hud" class="screen">
  <div id="coords"></div><div id="saveIndicator"></div>
- <div id="topicons"><button class="mcbtn" id="chatBtn" aria-label="Chat"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="rgba(255,255,255,.9)" stroke="none"/><circle cx="8.5" cy="10.5" r="1.2" fill="#333" stroke="none"/><circle cx="12" cy="10.5" r="1.2" fill="#333" stroke="none"/><circle cx="15.5" cy="10.5" r="1.2" fill="#333" stroke="none"/></svg></button><button class="mcbtn" id="emoteBtn" aria-label="Emotes"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#f7c948" stroke="#8a6414"/><circle cx="8.6" cy="10" r="1.3" fill="#333" stroke="none"/><circle cx="15.4" cy="10" r="1.3" fill="#333" stroke="none"/><path d="M7.5 14.5c1.2 1.8 2.8 2.7 4.5 2.7s3.3-.9 4.5-2.7" stroke="#333"/></svg></button><button class="mcbtn" id="pauseBtn" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></button></div>
+ <div id="topicons"><button class="mcbtn" id="emoteBtn" aria-label="Emotes"><svg viewBox="0 0 24 24" fill="none" stroke="#3d3d3d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="3.4"/><path d="M3.5 20c.7-3.6 3.2-5.4 6.5-5.4 1.5 0 2.8.4 3.9 1.2"/><path d="M18 14v7M14.5 17.5h7" stroke-width="2.4"/></svg></button><button class="mcbtn" id="chatBtn" aria-label="Chat"><svg viewBox="0 0 24 24" fill="none" stroke="#3d3d3d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="#3d3d3d" stroke="none"/><circle cx="8.5" cy="10.5" r="1.2" fill="#cfcfcf" stroke="none"/><circle cx="12" cy="10.5" r="1.2" fill="#cfcfcf" stroke="none"/><circle cx="15.5" cy="10.5" r="1.2" fill="#cfcfcf" stroke="none"/></svg></button><button class="mcbtn" id="pauseBtn" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="#3d3d3d" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></button></div>
  <div id="crosshair">+</div><div id="toast"></div>
  <div id="breakbar"><div id="breakfill"></div></div>
  <div id="tipbox"></div>
- <div id="hearts"></div><div id="hunger"></div><div id="air" style="position:absolute;right:calc(50% - min(234px,46vw));bottom:calc(118px + env(safe-area-inset-bottom));display:none;gap:2px"></div>
+ <div id="hearts"></div><div id="hunger"></div><div id="air" style="position:absolute;right:8px;top:29px;display:none;gap:2px;z-index:4"></div>
  <div id="xplevel"></div><div id="xpwrap"><div id="xpfill"></div></div>
  <div id="hotbar"></div>
  <div id="joy"><div id="joystick"></div></div>
  <div id="dpad"><button data-dir="f" style="left:50px;top:0" aria-label="Forward"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12,5 20,19 4,19" fill="#fff" stroke="none"/></svg></button><button data-dir="l" style="left:0;top:50px" aria-label="Left"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5,12 19,4 19,20" fill="#fff" stroke="none"/></svg></button><button data-dir="r" style="right:0;top:50px" aria-label="Right"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19,12 5,4 5,20" fill="#fff" stroke="none"/></svg></button><button data-dir="b" style="left:50px;bottom:0" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12,19 4,5 20,5" fill="#fff" stroke="none"/></svg></button></div>
- <button class="touchbtn" id="btnJump" aria-label="Jump"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5M5.5 11.5 12 5l6.5 6.5" stroke-width="2.6"/></svg></button>
- <button class="touchbtn" id="btnSneak" aria-label="Sneak"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M5.5 12.5 12 19l6.5-6.5" stroke-width="2.6"/></svg></button>
- <button class="touchbtn" id="btnSprint" aria-label="Sprint"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5l7 7-7 7M12 5l7 7-7 7" stroke-width="2.6"/></svg></button>
- <button class="touchbtn" id="btnBreak" aria-label="Break or attack"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 14.5 9.5" stroke="#d8b07a" stroke-width="2.8"/><path d="M8.5 4.5c4.5-1.6 9.5.2 12 4.2-3.4-2-7-2.6-10.4-1.8" stroke-width="2.4"/><path d="M8.5 4.5c-.8 2.8-.2 5.6 1.7 7.8" stroke-width="2.4"/></svg></button>
- <button class="touchbtn" id="btnPlace" aria-label="Place block"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 8v8l-8 4.5L4 16V8z"/><path d="M4 8l8 4.5L20 8M12 12.5v8"/></svg></button>
+ <button class="touchbtn" id="btnJump" aria-label="Jump"><svg viewBox="0 0 24 24" fill="none" stroke="#3d3d3d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17V4M5.5 10.5 12 4l6.5 6.5"/><path d="M5 20.5h14"/></svg></button>
+ <button class="touchbtn" id="btnSneak" aria-label="Sneak"><svg viewBox="0 0 24 24" fill="none" stroke="#3d3d3d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5V16M5.5 9.5 12 16l6.5-6.5"/><path d="M5 20.5h14"/></svg></button>
+ <button class="touchbtn" id="btnSprint" aria-label="Sprint"><svg viewBox="0 0 24 24" fill="none" stroke="#3d3d3d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5l7 7-7 7M12 5l7 7-7 7"/></svg></button>
+ <button class="touchbtn" id="btnBreak" aria-label="Break or attack"><svg viewBox="0 0 24 24" fill="#3d3d3d" aria-hidden="true"><path d="M20.8 1.6 22.4 3.2 11.2 14.4 9.6 12.8z"/><path d="M7.4 10.2l6.4 6.4-2 2-6.4-6.4z"/><path d="M6.8 14.4l2.8 2.8-4.9 4.9a2 2 0 0 1-2.8-2.8z"/></svg></button>
+ <button class="touchbtn" id="btnPlace" aria-label="Place block"><svg viewBox="0 0 24 24" fill="none" stroke="#3d3d3d" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
 </div>
 
 <div class="modal" id="modal"><div class="box panel" id="modalBox"></div></div>
@@ -1471,7 +1482,7 @@ function updateHUD(){const hearts=Math.max(0,Math.ceil(player.health/2));
  $('hearts').innerHTML=Array.from({length:10},(_,i)=>HEART_SVG(i<hearts)).join('');
  const hun=Math.max(0,Math.ceil(player.hunger/2));
  $('hunger').innerHTML=Array.from({length:10},(_,i)=>FOOD_SVG(i<hun)).join('');
- $('xplevel').textContent=player.level>0?player.level:'';
+ $('xplevel').textContent=player.level;
  $('xpfill').style.width=clamp(player.xp/(10+player.level*6)*100,0,100)+'%'}
 /* ============ MENU PANORAMA (ice spikes, ghumta camera) ============ */
 let menuWorldReady=false,menuAngle=0;
@@ -3285,7 +3296,7 @@ let objFlags={};
 function hasTool(type,minTier){
  return allPlayerSlots().some(s=>ITEMS[s.id]&&ITEMS[s.id].tool===type&&ITEMS[s.id].tier>=minTier)}
 const objBox=document.createElement('div');objBox.id='objectiveBox';
-objBox.style.cssText='position:absolute;top:10px;left:10px;max-width:240px;'+
+objBox.style.cssText='position:absolute;top:32px;left:8px;max-width:232px;'+
  'background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.35);color:#fff;'+
  'padding:8px 10px;font-size:13px;line-height:1.45;display:none;z-index:5;pointer-events:none';
 $('hud').appendChild(objBox);
@@ -3461,10 +3472,10 @@ const joyEl=$('joy'),stick=$('joystick');
 function joyMove(t){const r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
  let dx=(t.clientX-cx)/(r.width/2),dy=(t.clientY-cy)/(r.height/2);
  const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}
- joyVec={x:dx,y:dy};const kr=r.width/2-30;stick.style.transform=`translate(calc(-50% + ${dx*kr}px),calc(-50% + ${dy*kr}px))`}
-joyEl.addEventListener('touchstart',e=>{e.preventDefault();joyTouch=e.changedTouches[0].identifier;joyMove(e.changedTouches[0])},{passive:false});
+ joyVec={x:dx,y:dy};const kr=r.width*.22;stick.style.transform=`translate(calc(-50% + ${dx*kr}px),calc(-50% + ${dy*kr}px))`}
+joyEl.addEventListener('touchstart',e=>{e.preventDefault();joyEl.classList.add('pressed');joyTouch=e.changedTouches[0].identifier;joyMove(e.changedTouches[0])},{passive:false});
 joyEl.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===joyTouch)joyMove(t)},{passive:false});
-const joyEnd=e=>{for(const t of e.changedTouches)if(t.identifier===joyTouch){joyTouch=null;joyVec={x:0,y:0};stick.style.transform='translate(-50%,-50%)'}};
+const joyEnd=e=>{for(const t of e.changedTouches)if(t.identifier===joyTouch){joyTouch=null;joyVec={x:0,y:0};joyEl.classList.remove('pressed');stick.style.transform='translate(-50%,-50%)'}};
 joyEl.addEventListener('touchend',joyEnd);joyEl.addEventListener('touchcancel',joyEnd);
 document.querySelectorAll('#dpad button').forEach(b=>{const d=b.dataset.dir;
  const on=e=>{e.preventDefault();touchMove[{f:'f',b:'b',l:'l',r:'r'}[d]]=1};
@@ -3477,8 +3488,8 @@ function bindBtn(id,key){const el=$(id);
    lastJumpTap=now}
   if(key==='sneak'&&S.sneakToggle)btnState.sneakLatch=!btnState.sneakLatch;
   if(key==='sprint'&&S.sprintToggle)btnState.sprintLatch=!btnState.sprintLatch;
-  btnState[key]=true},{passive:false});
- const off=e=>{e.preventDefault();btnState[key]=false;
+  el.classList.add('pressed');btnState[key]=true},{passive:false});
+ const off=e=>{e.preventDefault();el.classList.remove('pressed');btnState[key]=false;
   if(key==='break'){breakProgress=0;$('breakbar').style.display='none';crackBox.visible=false}};
  el.addEventListener('touchend',off,{passive:false});el.addEventListener('touchcancel',off,{passive:false})}
 bindBtn('btnJump','jump');bindBtn('btnSneak','sneak');bindBtn('btnSprint','sprint');
@@ -5770,7 +5781,7 @@ itemCanvas=function(id,size){size=size||48;const def=ITEMS[id];
 /* ---------- status effects ---------- */
 player.effects=player.effects||{};
 const effectsHud=document.createElement('div');
-effectsHud.style.cssText='position:absolute;left:10px;top:118px;z-index:12;'+
+effectsHud.style.cssText='position:absolute;right:8px;top:56px;z-index:12;align-items:flex-end;'+
  'display:flex;flex-direction:column;gap:4px;pointer-events:none';
 document.getElementById('hud').appendChild(effectsHud);
 const EFFECT_NAMES={regen:'Regeneration',fireres:'Fire Resistance',
@@ -6211,8 +6222,8 @@ LEG_LAYOUT.voiddragon=[];LEG_STYLE.voiddragon=[.3,.5,0x1c1c26];
 /* ---------- end crystals + dragon boss ---------- */
 const crystals=[];let dragon=null,dragonAngle=0,dragonMode='circle',dragonModeT=0;
 const bossBar=document.createElement('div');
-bossBar.style.cssText='position:absolute;top:124px;left:50%;transform:translateX(-50%);'+
- 'width:min(520px,72vw);z-index:12;display:none;text-align:center;pointer-events:none';
+bossBar.style.cssText='position:absolute;top:58px;left:50%;transform:translateX(-50%);'+
+ 'width:min(520px,62vw);z-index:12;display:none;text-align:center;pointer-events:none';
 bossBar.innerHTML='<div style="color:#e8d8ff;font:700 15px system-ui;'+
  'text-shadow:2px 2px 0 #000">Void Dragon</div>'+
  '<div style="height:12px;background:rgba(0,0,0,.65);border:2px solid #c86bf2;'+

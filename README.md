@@ -538,3 +538,14 @@ including shared-shulker migration into the first opened box).
   3. Break-progress bar stayed visible after dimension travel. `travelTo` now clears break state/bar/crack box.
   4. Boss health bar overlapped the toast (both at top ~64px). Boss bar moved to top:124px.
 - Remaining known limits: headless FPS is not phone-representative; portal/drop timers use clamped dt so they run slow only at extreme low FPS; real-phone FPS and 2-peer friends test still pending owner.
+
+## Controls redesign (owner screenshot layout)
+- Hearts top-left, hunger top-right; top-centre square buttons in order: Emote, Chat, Menu.
+- Left: large square translucent joystick pad with square thumb. Right: square grey
+  translucent buttons — Jump (top-right), Sprint (below-left), Sneak (below jump),
+  Attack/Break sword (below-left), Place plus (bottom-right). Pressed state darkens.
+- Hotbar 8 + inventory bottom-centre, XP bar directly above it with level number.
+- Objective tracker below hearts, boss bar below the top buttons, effect chips and
+  air bubbles below hunger. Button size/opacity settings and all three control
+  modes (Joystick & Tap / Crosshair / Classic D-Pad) and desktop keys unchanged.
+- Screenshots: shots/controls-new.png, shots/controls-night.png.
