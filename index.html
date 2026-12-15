@@ -158,7 +158,7 @@ input[type=text],input[type=search]{width:100%;padding:11px;background:#111;bord
 #menu .center .mcbtn{padding:6px 10px;margin:4px 0;font-size:15px}
 #profile{bottom:30px;padding:5px 9px 5px 5px}#avatar{width:34px;height:34px}
 #dressing{bottom:30px;padding:8px 10px;font-size:15px}#social{width:44px;height:44px}}
-@media(max-height:500px){.islot{width:32px;height:32px}.grid9{grid-template-columns:repeat(9,32px)}.grid8{grid-template-columns:repeat(8,32px)}.grid3{grid-template-columns:repeat(3,32px)}.grid2{grid-template-columns:repeat(2,32px)}#invAvatar{width:56px;height:72px}.recipebook{max-height:110px}.invpanel h3{margin:6px 0 4px;font-size:17px}}
+@media(max-height:500px){.islot{width:28px;height:28px}.grid9{grid-template-columns:repeat(9,28px)}.grid8{grid-template-columns:repeat(8,28px)}.grid3{grid-template-columns:repeat(3,28px)}.grid2{grid-template-columns:repeat(2,28px)}.grid{gap:2px}#invAvatar{width:48px;height:60px}.recipebook{max-height:100px}.invpanel{padding:7px 10px}.invpanel h3{margin:4px 0 3px;font-size:16px}.invtabs{margin-bottom:5px}.invtabs button{padding:5px 10px;font-size:13px}.invtop{gap:8px}.avatarbox{padding:3px}#invClose{position:sticky;bottom:0;margin-top:7px!important;padding:7px 10px}}
 </style></head><body>
 <canvas id="gl"></canvas>
 
@@ -308,7 +308,9 @@ class Mesh{constructor(geo,mat){_allMeshes.add(this);this.geometry=geo;this.mate
     else applyGeometry(this._m,geo)}}
  set visible(v){this._m.isVisible=v} get visible(){return this._m.isVisible}
  lookAt(v){this._m.lookAt(new BABYLON.Vector3(v.x,v.y,v.z));this.rotation={x:this._m.rotation.x,y:this._m.rotation.y,z:this._m.rotation.z}}
- _sync(){this._m.position.set(this.position.x,this.position.y,this.position.z);
+ dispose(){_allMeshes.delete(this);if(this._m&&!this._m.isDisposed())this._m.dispose()}
+ _sync(){if(!this._m||this._m.isDisposed())return;
+  this._m.position.set(this.position.x,this.position.y,this.position.z);
   this._m.rotation.set(this.rotation.x||0,this.rotation.y||0,this.rotation.z||0)}}
 class Group{constructor(){this._n=new BABYLON.TransformNode('g'+(meshSeq++),BScene);this.children=[];this.position=new V3();
   const self=this,ps=this.position.set.bind(this.position);
@@ -316,7 +318,9 @@ class Group{constructor(){this._n=new BABYLON.TransformNode('g'+(meshSeq++),BSce
   this.rotation={};['x','y','z'].forEach(ax=>Object.defineProperty(this.rotation,ax,{
    get:()=>self._n.rotation[ax],set:v=>{self._n.rotation[ax]=v}}))}
  add(o){this.children.push(o);if(o._m)o._m.parent=this._n;else if(o._n)o._n.parent=this._n}
- clear(){const kill=c=>{if(c.children)c.children.forEach(kill);if(c._m)c._m.dispose();if(c._n)c._n.dispose()};
+ clear(){const kill=c=>{if(c.children)c.children.forEach(kill);
+   if(c.dispose)c.dispose();else if(c._m)c._m.dispose();
+   if(c._n)c._n.dispose()};
   this.children.forEach(kill);this.children=[]}
  set visible(v){this._n.setEnabled(v)} get visible(){return this._n.isEnabled()}}
 class LineSegments{constructor(geo,mat){const[w,h,d]=geo.box,x=w/2,y=h/2,z=d/2;
@@ -339,7 +343,10 @@ class Scene{constructor(){BScene=new BABYLON.Scene(BEngine);BScene.useRightHande
  set fog(f){this._fog=f;if(f){BScene.fogStart=f.near;BScene.fogEnd=f.far;
   BScene.fogColor=new BABYLON.Color3(f.color.r,f.color.g,f.color.b)}} get fog(){return this._fog}
  add(...objs){objs.forEach(o=>{if(o._m)o._m.parent=null;if(o._n)o._n.parent=null})}
- remove(o){if(o&&o._m)o._m.dispose()}}
+ remove(o){if(!o)return;
+  if(o.children)o.children.slice().forEach(c=>this.remove(c));
+  if(o.dispose)o.dispose();else if(o._m)o._m.dispose();
+  if(o._n)o._n.dispose()}}
 class PerspectiveCamera{constructor(fovDeg){this._fov=fovDeg;this.position=new V3();this.rotation={x:0,y:0,z:0,order:'YXZ'};
   this._cam=new BABYLON.FreeCamera('cam',new BABYLON.Vector3(0,30,0),BScene);
   this._cam.minZ=.1;this._cam.maxZ=400;BScene.activeCamera=this._cam;this.updateProjectionMatrix()}
@@ -2408,7 +2415,7 @@ function spawnMob(type,x,y,z){if(!MOB_DEFS[type]||!world)return null;
   voiceT:4+Math.random()*8,age:0,dead:false};
  model.root.position.set(x,y,z);mobs.push(mob);return mob}
 function removeMob(mob){mob.model.root.visible=false;
- mob.model.root.children.slice().forEach(c=>{if(c._m)c._m.dispose();if(c.children)c.children.forEach(k=>{if(k._m)k._m.dispose()})});
+ scene.remove(mob.model.root);
  const i=mobs.indexOf(mob);if(i>=0)mobs.splice(i,1)}
 function clearMobs(){while(mobs.length)removeMob(mobs[0]);
  projectiles.splice(0).forEach(p=>scene.remove(p.mesh));
@@ -5055,6 +5062,9 @@ document.getElementById('hud').appendChild(portalOverlay);
 function travelTo(dest,tx,tz,exactPos){
  if(traveling||!currentWorld||dest===currentDimension&&!exactPos)return false;
  traveling=true;
+ breakProgress=0;breakTarget=null;
+ const _bb=document.getElementById('breakbar');if(_bb)_bb.style.display='none';
+ if(typeof crackBox!=='undefined')crackBox.visible=false;
  syncActiveDim();
  const from=currentDimension;
  clearWorldMeshes();clearMobs();
@@ -6201,7 +6211,7 @@ LEG_LAYOUT.voiddragon=[];LEG_STYLE.voiddragon=[.3,.5,0x1c1c26];
 /* ---------- end crystals + dragon boss ---------- */
 const crystals=[];let dragon=null,dragonAngle=0,dragonMode='circle',dragonModeT=0;
 const bossBar=document.createElement('div');
-bossBar.style.cssText='position:absolute;top:64px;left:50%;transform:translateX(-50%);'+
+bossBar.style.cssText='position:absolute;top:124px;left:50%;transform:translateX(-50%);'+
  'width:min(520px,72vw);z-index:12;display:none;text-align:center;pointer-events:none';
 bossBar.innerHTML='<div style="color:#e8d8ff;font:700 15px system-ui;'+
  'text-shadow:2px 2px 0 #000">Void Dragon</div>'+

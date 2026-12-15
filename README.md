@@ -528,3 +528,13 @@ including shared-shulker migration into the first opened box).
   models-mobs1.png, models-mobs2.png, models-mobs3.png, hurt flash +
   baby scaling + death fall checked, zero page errors, syntax OK,
   no emoji in game UI. Mob caps unchanged.
+
+## Full playthrough + bug hunt (2026-12-15)
+- Scripted-but-real full-world playthrough recorded: menu -> create world -> punch tree -> tools -> mine coal/iron/diamond -> furnace -> house/door/bed/farm -> night fight -> sleep -> village trade -> enchanting -> Nether portal -> fortress blaze -> brewing -> Eye of Void -> stronghold -> End -> crystals -> Void Dragon kill -> return -> Wave emote.
+- 275 frames captured headless (SwiftShader ~1-2 FPS, so frame-sequence recording), assembled to a 67s 1280x592 MP4 with English chapter title cards: `~/workspace/your_files/rockycraft-full-playthrough.mp4`. Key screenshots: `shots/play-*.png`. Checks: 44/45 pass, 0 page errors (only miss: harvested wheat count 1 vs target 2 in the scripted farm segment).
+- Bugs found and fixed during the hunt:
+  1. Mesh leak: disposed Babylon meshes stayed in `_allMeshes` forever and were re-synced every frame (also vehicle/mob/group children never disposed). Added `Mesh.dispose()` and routed `Scene.remove`/`Group.clear`/`removeMob` through it.
+  2. Inventory panel overflowed 390px-high landscape phones (hotbar row + Close button below the fold). Compact slots/tabs/avatar under `max-height:500px` and sticky Close button.
+  3. Break-progress bar stayed visible after dimension travel. `travelTo` now clears break state/bar/crack box.
+  4. Boss health bar overlapped the toast (both at top ~64px). Boss bar moved to top:124px.
+- Remaining known limits: headless FPS is not phone-representative; portal/drop timers use clamped dt so they run slow only at extreme low FPS; real-phone FPS and 2-peer friends test still pending owner.
