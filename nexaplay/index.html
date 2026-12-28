@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>NexaPlay — Build your world, play with friends</title>
-<meta name="theme-color" content="#12141f">
+<meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -20,100 +20,43 @@
 <div id="setup" class="hidden">
   <div class="setup-card">
     <div class="logo-big small"><span class="logo-mark">N</span></div>
-    <h2>Welcome to NexaPlay!</h2>
-    <p>Pick a username — that is all. No password; your guest profile is saved on this phone.</p>
-    <label>Username</label>
-    <input id="setupName" maxlength="20" placeholder="e.g. AnnantPlayz" autocomplete="off">
-    <button id="setupBtn" class="btn-primary">Get Started ▶</button>
-    <p class="tiny">Cloud accounts (same profile on another phone) are coming in v2.</p>
+    <h2>Welcome to NexaPlay</h2>
+    <p>Sign in with Google, or continue as a guest on this phone.</p>
+    <button id="googleBtn" class="btn-google"><span class="g-logo">G</span> Continue with Google</button>
+    <button id="guestExistingBtn" class="btn-ghost hidden" style="width:100%;margin-top:10px">Continue as Guest</button>
+    <div class="or-row"><span></span>or<span></span></div>
+    <label>Guest username</label>
+    <input id="setupName" maxlength="20" placeholder="Username" autocomplete="off">
+    <button id="setupBtn" class="btn-primary">Continue as Guest</button>
+    <button id="setupThemeBtn" class="btn-ghost sm" style="margin-top:14px">Dark mode</button>
   </div>
 </div>
 
 <div id="app" class="hidden">
-  <header id="topbar">
-    <div class="brand"><span class="logo-mark sm">N</span> NexaPlay</div>
-    <div class="top-actions"><button id="themeBtn" aria-label="Theme">☀️</button><button id="topSearch" aria-label="Search">🔍</button><div class="wallet" title="Coins">🪙 <span id="coinBal">0</span></div></div>
-  </header>
-
+  <header id="topbar"></header>
   <main id="screens">
-    <!-- HOME -->
-    <section id="screen-home" class="screen">
-      <div class="hero-compact">
-        <div class="mini-av"><div id="homeAvatar" class="css-avatar"></div></div>
-        <div class="hc-text"><h2 id="homeGreet">Hello!</h2><p id="homeSub">Play, or build your own world</p></div>
-        <button class="btn-ghost sm" data-goto="create">＋ Create</button>
-      </div>
-      <h3 class="sec">Friends</h3><div id="homeFriends" class="friends-row"></div><h3 class="sec">Continue</h3>
-      <div id="homeMine" class="card-row"></div>
-      <h3 class="sec">Recommended</h3>
-      <div id="homeDiscover" class="card-row"></div>
-    </section>
-
-    <!-- DISCOVER -->
-    <section id="screen-discover" class="screen hidden">
-      <h2 class="page-title">Discover</h2>
-      <input id="searchBox" placeholder="🔍 Search games…" autocomplete="off">
-      <div id="chips" class="chips"></div>
-      <div id="discoverGrid" class="grid"></div>
-      <p id="discoverEmpty" class="empty hidden">Nothing found. Try another name, or build your own world in Create!</p>
-    </section>
-
-    <!-- AVATAR -->
-    <section id="screen-avatar" class="screen hidden">
-      <h2 class="page-title">My Avatar</h2>
-      <div class="avatar-stage"><canvas id="avatarCanvas"></canvas>
-        <div id="avatarNameTag" class="name-tag"></div>
-      </div>
-      <div id="avatarControls"></div>
-      <button id="avatarSave" class="btn-primary">Save ✓</button>
-    </section>
-
-    <!-- CREATE -->
-    <section id="screen-create" class="screen hidden">
-      <h2 class="page-title">Create — Studio</h2>
-      <p class="sub">Build your 3D world, publish it, then play it from Discover.</p>
-      <button id="newWorldBtn" class="btn-primary">＋ Create New World</button>
-      <h3 class="sec">My Worlds (<span id="myCount">0</span>)</h3>
-      <div id="myWorlds"></div>
-      <p id="myEmpty" class="empty">No worlds yet. Tap the button above to build your first world!</p>
-    </section>
-
-    <!-- PROFILE -->
-    <section id="screen-profile" class="screen hidden">
-      <div class="profile-head">
-        <div id="profileAvatar" class="css-avatar"></div>
-        <div>
-          <h2 id="profileName"></h2>
-          <p>🪙 <span id="profileCoins">0</span> coins · <span id="profileWorlds">0</span> worlds</p>
-          <button id="editNameBtn" class="btn-ghost sm">Edit name</button>
-        </div>
-      </div>
-      <h3 class="sec">Friends</h3>
-      <div class="friend-add">
-        <input id="friendInput" placeholder="Friend's username" maxlength="20" autocomplete="off">
-        <button id="friendAddBtn" class="btn-primary sm">Add</button>
-      </div>
-      <div id="friendList"></div>
-      <p id="friendEmpty" class="empty">No friends added yet. Enter a friend's username and tap Add — a green dot shows when they open NexaPlay.</p>
-      <h3 class="sec">Settings</h3>
-      <div class="setting"><span>Theme</span><button id="themeBtn2" class="btn-ghost sm">Dark</button></div>
-      <div class="setting"><span>Graphics quality</span>
-        <select id="qualitySel"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div>
-      <div class="setting"><span>Sound</span>
-        <button id="soundBtn" class="btn-ghost sm">On</button></div>
-      <div class="setting"><span>Reset all data</span>
-        <button id="resetBtn" class="btn-danger sm">Reset</button></div>
-      <p class="tiny">NexaPlay v1 · Coins are in-game only, not real money. Voice chat and cloud accounts are coming in v2.</p>
-    </section>
+    <section id="screen-home" class="screen"></section>
+    <section id="screen-moments" class="screen hidden"></section>
+    <section id="screen-chat" class="screen hidden"></section>
+    <section id="screen-me" class="screen hidden"></section>
   </main>
+  <nav id="bottomNav"></nav>
+</div>
 
-  <nav id="bottomNav">
-    <button data-nav="home" class="active"><span>⌂</span>Home</button>
-    <button data-nav="discover"><span>◎</span>Discover</button>
-    <button data-nav="avatar"><span>☺</span>Avatar</button>
-    <button data-nav="create"><span>＋</span>Create</button>
-    <button data-nav="profile"><span>◉</span>Profile</button>
-  </nav>
+<!-- left drawer -->
+<div id="drawerWrap" class="hidden">
+  <div id="drawerBg"></div>
+  <aside id="drawer"></aside>
+</div>
+
+<!-- full-screen sub page -->
+<div id="pageWrap" class="hidden">
+  <header id="pageHead">
+    <button id="pageBack" aria-label="Back"></button>
+    <h2 id="pageTitle"></h2>
+    <div id="pageHeadAction"></div>
+  </header>
+  <div id="pageBody"></div>
 </div>
 
 <!-- game detail sheet -->
@@ -121,19 +64,7 @@
   <div id="sheetBg"></div>
   <div id="sheet">
     <button id="sheetClose" aria-label="Close">✕</button>
-    <div id="sheetThumb" class="sheet-thumb"></div>
-    <h2 id="sheetName"></h2>
-    <p id="sheetMeta" class="sub"></p>
-    <p id="sheetDesc"></p>
-    <button id="sheetPlay" class="btn-play-big">▶&nbsp; Play</button><h3 class="sec">About</h3>
-    <h3 class="sec">Servers — play with friends</h3><div class="room-row">
-      <button id="sheetCreateRoom" class="btn-ghost">👥 Create Room (get a code)</button>
-    </div>
-    <div class="room-row">
-      <input id="joinCode" placeholder="Room code" maxlength="8" autocomplete="off">
-      <button id="sheetJoin" class="btn-ghost">Join with Code</button>
-    </div>
-    <p class="tiny">Send the room code to a friend — entering the same code brings them into your world.</p>
+    <div id="sheetBody"></div>
   </div>
 </div>
 
@@ -162,26 +93,33 @@
   <div id="playTop">
     <button id="exitPlay">✕ Leave</button>
     <div id="playTitle"></div>
-    <div id="playCoins">🪙 0</div>
+    <div id="playCoins">0</div>
   </div>
   <div id="roomBadge" class="hidden"></div>
   <div id="netStatus"></div>
   <div id="chatLog"></div>
   <div id="joy"><div id="joyKnob"></div></div>
-  <button id="jumpBtn">⬆<br>JUMP</button>
-  <button id="respawnBtn">⟲ Respawn</button>
+  <button id="jumpBtn">JUMP</button>
+  <button id="respawnBtn">Respawn</button>
+  <button id="captureBtn">Capture</button>
   <div id="chatBar">
-    <input id="chatInput" placeholder="Type a message…" maxlength="80" autocomplete="off">
+    <input id="chatInput" placeholder="Type a message" maxlength="80" autocomplete="off">
     <button id="chatSend">Send</button>
   </div>
 </div>
 
+<input type="file" id="momentFile" accept="image/*" class="hidden">
 <div id="toast" class="hidden"></div>
 
 <script>
-window.__loadBabylon=function(cb){if(window.BABYLON)return cb();
-var s=document.createElement('script');s.src='vendor/babylon.js';s.onload=cb;
-s.onerror=function(){var c=document.createElement('script');c.src='https://cdn.babylonjs.com/babylon.js';c.onload=cb;c.onerror=cb;document.head.appendChild(c);};
+window.__loadBabylon=function(cb){
+function loaders(done){if(window.BABYLON&&BABYLON.SceneLoader&&BABYLON.GLTFFileLoader)return done();
+var l=document.createElement('script');l.src='vendor/babylonjs.loaders.min.js';l.onload=done;
+l.onerror=function(){var c=document.createElement('script');c.src='https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js';c.onload=done;c.onerror=done;document.head.appendChild(c);};
+document.head.appendChild(l);}
+if(window.BABYLON)return loaders(cb);
+var s=document.createElement('script');s.src='vendor/babylon.js';s.onload=function(){loaders(cb);};
+s.onerror=function(){var c=document.createElement('script');c.src='https://cdn.babylonjs.com/babylon.js';c.onload=function(){loaders(cb);};c.onerror=cb;document.head.appendChild(c);};
 document.head.appendChild(s);};
 </script>
 <script src="app.js"></script>
