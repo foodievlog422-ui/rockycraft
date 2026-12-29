@@ -55,8 +55,8 @@ body.dark .pill-toggle button.active{background:#3a3e42}
 #bottomNav button .icon{width:27px;height:27px}
 #bottomNav button.active{color:var(--text)}
 #bottomNav .nav-badge{position:absolute;top:2px;right:calc(50% - 24px);background:var(--badge);color:#fff;font-size:10px;font-weight:800;min-width:18px;height:18px;border-radius:999px;display:flex;align-items:center;justify-content:center;padding:0 4px}
-.me-nav-av{width:28px;height:28px;border-radius:50%;overflow:hidden;position:relative;background:var(--surface2);flex:0 0 auto}
-.me-nav-av .css-avatar{transform:scale(.31);transform-origin:top left}
+.me-nav-av{width:28px;height:28px;border-radius:50%;overflow:hidden;position:relative;background:var(--surface2);flex:0 0 auto;display:block}
+.me-nav-av .css-avatar{position:absolute;left:50%;top:1px;margin-left:-42px;transform:scale(.34);transform-origin:top center}
 /* home tabs */
 .home-tabs{display:flex;border-bottom:1px solid var(--border)}
 .home-tabs button{flex:1;background:none;border:0;padding:13px 0 11px;font-size:17px;color:var(--muted);position:relative;font-weight:500}
@@ -65,12 +65,13 @@ body.dark .pill-toggle button.active{background:#3a3e42}
 /* friends row */
 .friends-row{display:flex;gap:18px;overflow-x:auto;padding:18px 16px 4px;scrollbar-width:none}
 .friends-row::-webkit-scrollbar{display:none}
-.friend-chip{background:none;border:0;color:var(--text);text-align:center;font-size:14px;flex:0 0 auto;width:80px;padding:0}
-.friend-chip .fc-circle{width:76px;height:76px;border-radius:50%;margin:0 auto 7px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;color:#fff;position:relative;background:var(--surface2);overflow:visible}
+.friend-chip{background:none;border:0;color:var(--text);text-align:center;font-size:14px;flex:0 0 auto;width:80px;padding:0;position:relative}
+.friend-chip .fc-circle{width:76px;height:76px;border-radius:50%;margin:0 auto 7px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;color:#fff;position:relative;background:var(--surface2);overflow:hidden}
 .friend-chip .fc-circle.add{color:var(--muted)}
 .friend-chip .fc-circle .icon{width:34px;height:34px}
+.friend-chip .fc-circle .css-avatar{position:absolute;left:50%;top:5px;margin-left:-42px;transform:scale(.74);transform-origin:top center}
 .friend-chip .fc-name{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
-.friend-chip .fc-dot{position:absolute;right:2px;bottom:3px;width:17px;height:17px;border-radius:50%;background:#22c55e;border:3px solid var(--bg)}
+.friend-chip .fc-dot{position:absolute;right:3px;top:55px;width:17px;height:17px;border-radius:50%;background:#22c55e;border:3px solid var(--bg);z-index:2}
 /* game tiles */
 .tile{display:block;width:100%;background:none;border:0;padding:0;text-align:left;color:var(--text)}
 .thumb{position:relative;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}
@@ -212,9 +213,9 @@ body.dark .party-banner{background:var(--surface2)}
 .thread-bar input{flex:1;border-radius:999px}
 .thread-bar button{background:var(--accent);color:#fff;border:0;border-radius:999px;padding:0 20px;font-weight:700}
 /* me / avatar */
-.me-stage{position:relative;height:56dvh;min-height:350px;overflow:hidden}
+.me-stage{position:relative;height:54dvh;min-height:340px;overflow:hidden;background:var(--surface2)}
 #avatarCanvas{width:100%;height:100%;display:block;touch-action:none}
-.share-moments{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;background:var(--accent);color:#fff;border:0;border-radius:10px;padding:14px 26px;font-size:16px;font-weight:700;display:flex;gap:9px;align-items:center;box-shadow:var(--shadow);white-space:nowrap}
+.share-moments{position:absolute;right:14px;bottom:24px;background:var(--accent);color:#fff;border:0;border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700;display:flex;gap:7px;align-items:center;box-shadow:var(--shadow);white-space:nowrap}
 .share-moments .icon{width:21px;height:21px}
 .me-sheet{background:var(--bg);border-radius:18px 18px 0 0;margin-top:-14px;position:relative;padding:8px 0 4px}
 .me-sheet::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:var(--surface3);margin:2px auto 8px}
@@ -296,7 +297,8 @@ body.dark .badge.pub{background:#123324;color:#5eeaa0}
 #chatBar{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:9px}
 #chatBar input{flex:1;background:rgba(0,0,0,.7);border-color:rgba(255,255,255,.3);color:#fff;border-radius:999px;padding:12px 18px}
 #chatSend{background:var(--accent);color:#fff;border:0;border-radius:999px;padding:0 22px;font-weight:900}
-#toast{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);font-weight:700;border-radius:999px;padding:9px 18px;font-size:14px;z-index:100;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:var(--shadow);max-width:92vw;text-align:center}
+/* above the bottom nav, never blocks taps on the tiles under it */
+#toast{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);font-weight:700;border-radius:999px;padding:9px 18px;font-size:14px;z-index:100;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:var(--shadow);max-width:92vw;text-align:center;pointer-events:none}
 
 .css-avatar .ca-hair{position:absolute;left:19px;top:2px;width:46px;height:20px;border-radius:10px 12px 4px 4px;z-index:1}
 .css-avatar .ca-hair::after{content:"";position:absolute;left:2px;top:-7px;width:12px;height:12px;background:inherit;transform:rotate(24deg);border-radius:3px;box-shadow:15px -3px 0 inherit,30px 1px 0 inherit}
@@ -307,9 +309,8 @@ body.dark .badge.pub{background:#123324;color:#5eeaa0}
 .or-row span{flex:1;height:1px;background:var(--border)}
 
 /* character emotes + play actions */
-.emote-row{display:flex;gap:8px;overflow-x:auto;padding:4px 14px 10px;scrollbar-width:none}
-.emote-row::-webkit-scrollbar{display:none}
-.emote-btn{flex:0 0 auto;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:9px 18px;font-weight:700;font-size:14px}
+.emote-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:4px 14px 10px}
+.emote-btn{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:9px 4px;font-weight:700;font-size:14px}
 .emote-btn:active{background:var(--accent);color:#fff}
 .item-card.unsupported{opacity:.55}
 .item-card.unsupported small{color:var(--muted);font-size:11px;line-height:1.3}
@@ -353,3 +354,10 @@ body.dark .badge.pub{background:#123324;color:#5eeaa0}
 #playTimer{color:#ffd97a!important}
 #playBanner{position:absolute;top:24%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.72);color:#fff;border-radius:16px;padding:16px 22px;font-weight:800;font-size:18px;text-align:center;max-width:88vw;pointer-events:none;line-height:1.4;z-index:5}
 #playRestart{position:absolute;top:calc(24% + 92px);left:50%;transform:translateX(-50%);background:var(--green);color:#fff;border:0;border-radius:999px;padding:13px 28px;font-weight:900;font-size:16px;z-index:6}
+
+/* v4: loading states for the heavy 3D engine / character data */
+.spinner{width:18px;height:18px;border-radius:50%;border:3px solid var(--surface3);border-top-color:var(--accent);animation:nexaSpin .8s linear infinite;flex:0 0 auto}
+@keyframes nexaSpin{to{transform:rotate(360deg)}}
+.stage-loading{position:absolute;left:14px;top:14px;display:flex;align-items:center;gap:9px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;box-shadow:var(--shadow);z-index:3;max-width:calc(100% - 28px)}
+#playLoading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#87b5d9;color:#123;font-weight:800;font-size:16px;z-index:8}
+#playLoading .spinner{width:34px;height:34px;border-width:4px;border-color:rgba(255,255,255,.55);border-top-color:#fff}

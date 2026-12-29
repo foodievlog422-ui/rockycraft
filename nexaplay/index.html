@@ -90,6 +90,7 @@
 <!-- play -->
 <div id="playWrap" class="hidden">
   <canvas id="playCanvas"></canvas>
+  <div id="playLoading" class="hidden"><span class="spinner"></span><span id="playLoadingText">Loading world…</span></div>
   <div id="playTop">
     <button id="exitPlay">✕ Leave</button>
     <div id="playTitle"></div>
@@ -137,8 +138,11 @@ addScript('vendor/babylon.js',loaders,function(){
 addScript('https://cdn.babylonjs.com/babylon.js',loaders,done);});};
 })();
 </script>
+<script>requestAnimationFrame(function(){var f=document.getElementById('loadFill');if(f)f.style.width='45%';});</script>
 <script src="games.js"></script>
+<script>var f=document.getElementById('loadFill');if(f)f.style.width='65%';</script>
 <script src="thumbs-data.js"></script>
+<script>var f=document.getElementById('loadFill');if(f)f.style.width='85%';</script>
 <script src="app.js"></script>
 </body>
 </html>

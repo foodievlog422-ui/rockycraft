@@ -31,7 +31,15 @@
       <button type="button" data-mode="move" class="active">Move</button>
       <button type="button" data-mode="scale">Scale</button>
       <button type="button" data-mode="rotate">Rotate</button>
+      <button type="button" id="dragToggle" aria-pressed="false" title="Drag selected part in the 3D view">&#9995; Drag: Off</button>
+      <div id="axisBar" class="hidden" role="group" aria-label="Drag axis lock">
+        <button type="button" data-axis="free" class="active">Free</button>
+        <button type="button" data-axis="x">X only</button>
+        <button type="button" data-axis="z">Z only</button>
+        <button type="button" data-axis="y" title="Drag up/down to change height">Y &#8597;</button>
+      </div>
     </div>
+    <div id="dragReadout" class="hidden"></div>
     <div id="stepBar" class="hidden"></div>
     <div id="playHud" class="hidden">
       <div id="coinHud">Coins 0 / 0</div>
@@ -44,6 +52,7 @@
   </section>
 
   <aside id="sheet" class="hidden">
+    <div id="sheetHandle" title="Drag to resize panel"></div>
     <div id="sheetHead">
       <h2 id="sheetTitle">Explorer</h2>
       <button id="sheetClose" class="btn btn-icon" type="button" title="Close">&#10005;</button>

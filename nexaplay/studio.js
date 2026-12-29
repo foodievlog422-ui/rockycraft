@@ -163,6 +163,8 @@ function starterState() {
 let state = starterState();
 let selectedId = null, selectedGroupId = null;
 let mode = "move";                 // move | scale | rotate
+let dragMove = false;              // Drag toggle: one-finger drag moves selection (orbit off)
+let dragAxis = "free";             // free | x | z | y  (axis lock while dragging)
 let openTabName = null;
 let playing = false, serverTest = false;
 const runtime = new Map();
@@ -268,9 +270,24 @@ function buildGrid() {
 const selBox = BABYLON.MeshBuilder.CreateBox("selBox",{size:1},scene);
 selBox.material = new BABYLON.StandardMaterial("selBoxMat",scene);
 selBox.material.wireframe = true;
-selBox.material.emissiveColor = new BABYLON.Color3(0.55,0.3,0.95);
+selBox.material.emissiveColor = new BABYLON.Color3(0.62,0.32,1);
 selBox.material.disableLighting = true;
 selBox.isPickable = false; selBox.setEnabled(false);
+/* translucent fill + ground ring so the selection is obvious on a small phone screen */
+const selFill = BABYLON.MeshBuilder.CreateBox("selFill",{size:1},scene);
+selFill.material = new BABYLON.StandardMaterial("selFillMat",scene);
+selFill.material.emissiveColor = new BABYLON.Color3(0.5,0.28,0.95);
+selFill.material.disableLighting = true;
+selFill.material.alpha = 0.14;
+selFill.material.depthWrite = false;
+selFill.isPickable = false; selFill.setEnabled(false);
+const selRing = BABYLON.MeshBuilder.CreateTorus("selRing",
+  { diameter:1, thickness:0.045, tessellation:40 }, scene);
+selRing.rotation.x = Math.PI/2;
+selRing.material = new BABYLON.StandardMaterial("selRingMat",scene);
+selRing.material.emissiveColor = new BABYLON.Color3(0.62,0.32,1);
+selRing.material.disableLighting = true;
+selRing.isPickable = false; selRing.setEnabled(false);
 
 /* ---------------- Terrain (flat/hills + brush edits + paint) ---------------- */
 const EDIT_STEP = 2;
@@ -698,9 +715,54 @@ function selectGroup(gid){
 }
 function refreshSelectionUI(){
   const has = selectedParts().length>0 && !playing;
+  if (!has && dragMove) setDragMove(false);
   $("#modeBar").classList.toggle("hidden", !has);
   $("#stepBar").classList.toggle("hidden", !has);
   if (has) renderStepBar();
+  updateViewportHint();
+}
+function updateViewportHint(){
+  const hint = $("#viewportHint");
+  if (!hint) return;
+  if (dragMove) hint.textContent = "Drag: move part · tap Drag: orbit";
+  else if (selectedParts().length && !playing) hint.textContent = "Drag: orbit · tap ✋ Drag to move part";
+  else hint.textContent = "Drag: orbit · Pinch: zoom · Tap object: select";
+}
+function setDragMove(on){
+  dragMove = !!on && !playing && selectedParts().length>0;
+  const btn = $("#dragToggle");
+  if (btn){
+    btn.textContent = dragMove ? "✋ Drag: On" : "✋ Drag: Off";
+    btn.classList.toggle("on", dragMove);
+    btn.setAttribute("aria-pressed", dragMove ? "true" : "false");
+  }
+  const axisBar = $("#axisBar");
+  if (axisBar) axisBar.classList.toggle("hidden", !dragMove);
+  /* Camera must not orbit while a finger is moving the part. Detaching is the
+     reliable switch; pinch-zoom also pauses until Drag is turned back off. */
+  if (dragMove) camera.detachControl(canvas);
+  else if (!playing) camera.attachControl(canvas, true);
+  updateDragReadout();
+  updateViewportHint();
+}
+function setDragAxis(axis){
+  if (!["free","x","z","y"].includes(axis)) return;
+  dragAxis = axis;
+  document.querySelectorAll("#axisBar button").forEach(b =>
+    b.classList.toggle("active", b.dataset.axis===axis));
+  updateDragReadout();
+}
+function updateDragReadout(){
+  const box = $("#dragReadout");
+  if (!box) return;
+  const parts = selectedParts();
+  if (!dragMove || !parts.length || playing){ box.classList.add("hidden"); return; }
+  const c = partsCenter(parts);
+  const name = selectedGroupId ? (parts[0].groupName || "Group") : parts[0].name;
+  const lock = dragAxis==="free" ? "" : " · " + dragAxis.toUpperCase() + " only";
+  box.textContent = name + "  X " + c[0].toFixed(1) + "  Y " + c[1].toFixed(1) +
+    "  Z " + c[2].toFixed(1) + lock;
+  box.classList.remove("hidden");
 }
 function focusParts(parts){
   if (!parts.length) return;
@@ -1530,7 +1592,8 @@ function renderEdit(body){
   const isLight = d.type==="pointLight" || d.type==="spotLight";
   let h = '<div class="type-line">' + (d.shape==="wedge"?"◣":(TYPES[d.type]||TYPES.cube).glyph) + ' ' + label +
     (d.tag ? ' <span class="tree-tag">'+esc(d.tag)+'</span>' : '') + '</div>';
-  h += fieldHtml("Name", '<input type="text" id="inspName" style="width:100%">');
+  h += '<div class="field name-field"><label>Name</label>' +
+    '<input type="text" id="inspName"></div>';
   h += '<div class="section-title">Transform</div>';
   h += fieldHtml("Position", vec3Html("pos", d.pos, 0.5));
   h += fieldHtml("Size (scale)", vec3Html("scale", d.scale, 0.25));
@@ -1591,12 +1654,14 @@ function renderEdit(body){
     d[inp.dataset.vec][+inp.dataset.axis] = inp.dataset.vec==="scale" ? Math.max(0.05,v) : v;
     apply(); scheduleSave();
   }));
-  body.querySelectorAll("[data-step]").forEach(btn => btn.addEventListener("click", ()=>{
+  body.querySelectorAll("[data-step]").forEach(btn => bindHoldRepeat(btn, isFirst => {
     const [key, axis, delta] = btn.dataset.step.split(":");
-    pushHistory();
+    if (isFirst) pushHistory();
     d[key][+axis] = Math.round((d[key][+axis] + parseFloat(delta))*100)/100;
     if (key==="scale") d[key][+axis] = Math.max(0.05, d[key][+axis]);
-    apply(); scheduleSave(); renderSheet("edit");
+    apply(); scheduleSave(); updateDragReadout();
+    const inp = body.querySelector('[data-vec="'+key+'"][data-axis="'+axis+'"]');
+    if (inp) inp.value = +d[key][+axis].toFixed(3);
   }));
   const colorInput = body.querySelector("#inspColor");
   if (colorInput) colorInput.addEventListener("input", ()=>{
@@ -1847,6 +1912,47 @@ function toggleTheme(){
   logInfo("Theme: " + (dark?"dark":"white"));
 }
 
+/* ----- Hold-to-repeat for stepper buttons (touch friendly) -----
+   fn(isFirst): first step happens on press; holding repeats after 380ms,
+   then every 90ms. Callers push ONE history entry on isFirst, so a whole
+   hold is a single Undo. Keyboard Enter/Space (click without pointer) works. */
+function bindHoldRepeat(btn, fn){
+  let delayTimer = null, repeatTimer = null, lastPointerAt = 0;
+  let startAt = 0, applied = 0;
+  const stop = ()=>{ clearTimeout(delayTimer); clearInterval(repeatTimer);
+    delayTimer = repeatTimer = null; startAt = 0; };
+  /* Catch-up by elapsed time: on a slow phone the render loop can starve
+     timers, so count steps from hold duration, not timer firings. */
+  const catchUp = ()=>{
+    if (!startAt) return;
+    const held = performance.now() - startAt;
+    if (held < 380) return;
+    const desired = 1 + Math.floor((held - 380) / 90) + 1;
+    while (applied < desired && applied < 200){ fn(false); applied++; }
+  };
+  btn.addEventListener("pointerdown", e=>{
+    if (e.button !== undefined && e.button > 0) return;
+    e.preventDefault();
+    lastPointerAt = performance.now();
+    try { btn.setPointerCapture(e.pointerId); } catch(err){}
+    stop();
+    startAt = performance.now(); applied = 1;
+    fn(true);
+    delayTimer = setTimeout(()=>{ catchUp();
+      repeatTimer = setInterval(catchUp, 90); }, 380);
+  });
+  btn.addEventListener("pointerup", ()=>{
+    lastPointerAt = performance.now(); catchUp(); stop();
+  });
+  ["pointercancel","lostpointercapture"].forEach(ev =>
+    btn.addEventListener(ev, ()=>{ lastPointerAt = performance.now(); stop(); }));
+  btn.addEventListener("contextmenu", e=>e.preventDefault());
+  btn.addEventListener("click", e=>{
+    if (performance.now() - lastPointerAt < 700) return; /* already handled on pointerdown */
+    fn(true);
+  });
+}
+
 /* ----- Transform step bar ----- */
 function renderStepBar(){
   const bar = $("#stepBar");
@@ -1860,17 +1966,17 @@ function renderStepBar(){
     '<button type="button" data-xform="rotate:'+a+':-1">'+a+'⟲</button><button type="button" data-xform="rotate:'+a+':1">'+a+'⟳</button>').join("");
   h += '<button type="button" data-xform="dup">Copy</button><button type="button" data-xform="del">Del</button>';
   bar.innerHTML = h;
-  bar.querySelectorAll("[data-xform]").forEach(b => b.addEventListener("click", ()=>{
+  bar.querySelectorAll("[data-xform]").forEach(b => bindHoldRepeat(b, isFirst => {
     const [op, axis, dir] = b.dataset.xform.split(":");
-    if (op==="dup") return duplicateSelection();
-    if (op==="del") return deleteSelection();
-    transformSelection(op, axis, parseInt(dir,10));
+    if (op==="dup"){ if (isFirst) duplicateSelection(); return; }
+    if (op==="del"){ if (isFirst) deleteSelection(); return; }
+    transformSelection(op, axis, parseInt(dir,10), !isFirst);
   }));
 }
-function transformSelection(op, axis, dir){
+function transformSelection(op, axis, dir, skipHistory){
   const parts = selectedParts();
   if (!parts.length) return;
-  pushHistory();
+  if (!skipHistory) pushHistory();
   const ai = "XYZ".indexOf(axis);
   if (op==="move"){
     for (const d of parts){ d.pos[ai] = Math.round((d.pos[ai]+dir*0.5)*100)/100; }
@@ -1899,8 +2005,8 @@ function transformSelection(op, axis, dir){
     }
   }
   for (const d of parts){ const rt=runtime.get(d.id); if (rt) applyData(rt); }
-  scheduleSave();
-  if (openTabName==="edit") renderSheet("edit");
+  scheduleSave(); updateDragReadout();
+  if (openTabName==="edit" && !skipHistory) renderSheet("edit");
 }
 
 /* ---------------- Character (original blocky avatar) ---------------- */
@@ -2036,7 +2142,9 @@ function startPlay(withBot){
     if (rt.data.type==="playerStart" || rt.data.type==="trigger" || rt.data.type==="sound") rt.root.setEnabled(false);
   }
   if (gridMesh) gridMesh.setEnabled(false);
-  selBox.setEnabled(false);
+  selBox.setEnabled(false); selFill.setEnabled(false); selRing.setEnabled(false);
+  if (dragMove) setDragMove(false);
+  camera.attachControl(canvas, true);
   $("#modeBar").classList.add("hidden"); $("#stepBar").classList.add("hidden");
   doorStates = state.objects.filter(o=>o.tag==="door" && o.visible)
     .map(d=>({ data:d, closed:d.rot[1], open:0 }));
@@ -2384,6 +2492,94 @@ window.addEventListener("keyup", e=>{ keys[e.code] = false; });
   });
 })();
 
+/* ----- Drag-to-move selected part (Drag toggle ON; camera detached) -----
+   One finger anywhere on the canvas slides the selection on a horizontal
+   plane through its centre, snapped to 0.5. Axis lock: Free / X / Z move
+   on that plane; Y uses vertical finger movement for height. One Undo
+   entry per drag gesture. Tap (no movement) still selects via picking. */
+(function setupDragMove(){
+  let drag = null;
+  const planePoint = (clientX, clientY, planeY)=>{
+    const rect = canvas.getBoundingClientRect();
+    const ray = scene.createPickingRay(clientX-rect.left, clientY-rect.top,
+      BABYLON.Matrix.Identity(), camera);
+    if (Math.abs(ray.direction.y) < 1e-5) return null;
+    const t = (planeY - ray.origin.y) / ray.direction.y;
+    if (t <= 0) return null;
+    return ray.origin.add(ray.direction.scale(t));
+  };
+  const syncEditPosInputs = ()=>{
+    if (openTabName !== "edit" || selectedGroupId) return;
+    const d = getData(selectedId); if (!d) return;
+    document.querySelectorAll('[data-vec="pos"]').forEach(inp => {
+      inp.value = +d.pos[+inp.dataset.axis].toFixed(3);
+    });
+  };
+  canvas.addEventListener("pointerdown", e=>{
+    if (!dragMove || playing) return;
+    if (e.button !== undefined && e.button > 0) return;
+    const parts = selectedParts();
+    if (!parts.length) return;
+    if (drag){ drag = null; return; } /* second finger: stop dragging */
+    const centre = partsCenter(parts);
+    const start = planePoint(e.clientX, e.clientY, centre[1]);
+    if (!start) return;
+    drag = {
+      pointerId: e.pointerId, planeY: centre[1], startPoint: start,
+      startClientY: e.clientY,
+      startPos: parts.map(d => ({ id:d.id, pos:d.pos.slice() })),
+      historyPushed: false, moved: false,
+    };
+    try { canvas.setPointerCapture(e.pointerId); } catch(err){}
+  });
+  canvas.addEventListener("pointermove", e=>{
+    if (!drag || e.pointerId !== drag.pointerId || playing) return;
+    let dx = 0, dy = 0, dz = 0;
+    if (dragAxis === "y"){
+      const perPx = Math.max(0.02, camera.radius * 0.0012);
+      dy = -(e.clientY - drag.startClientY) * perPx;
+    } else {
+      const now = planePoint(e.clientX, e.clientY, drag.planeY);
+      if (!now) return;
+      dx = now.x - drag.startPoint.x;
+      dz = now.z - drag.startPoint.z;
+      if (dragAxis === "x") dz = 0;
+      if (dragAxis === "z") dx = 0;
+    }
+    const snap = v => Math.round(v*2)/2;
+    dx = snap(dx); dy = snap(dy); dz = snap(dz);
+    if (!dx && !dy && !dz){
+      if (!drag.moved) return;
+    }
+    if (!drag.historyPushed){ pushHistory(); drag.historyPushed = true; }
+    drag.moved = true;
+    for (const s of drag.startPos){
+      const d = getData(s.id); if (!d) continue;
+      d.pos[0] = clamp(s.pos[0] + dx, -70, 70);
+      d.pos[1] = clamp(s.pos[1] + dy, -5, 80);
+      d.pos[2] = clamp(s.pos[2] + dz, -70, 70);
+      const rt = runtime.get(d.id); if (rt) applyData(rt);
+    }
+    updateDragReadout(); syncEditPosInputs();
+  });
+  const endDrag = e=>{
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const wasMoved = drag.moved;
+    drag = null;
+    if (wasMoved){
+      scheduleSave(); updateDragReadout(); syncEditPosInputs();
+      const parts = selectedParts();
+      if (parts.length){
+        const c = partsCenter(parts);
+        logInfo("Moved " + (selectedGroupId ? (parts[0].groupName||"Group") : parts[0].name) +
+          " to X " + c[0].toFixed(1) + " Y " + c[1].toFixed(1) + " Z " + c[2].toFixed(1));
+      }
+    }
+  };
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+})();
+
 /* ---------------- Render loop ---------------- */
 let lastT = performance.now();
 engine.runRenderLoop(()=>{
@@ -2421,11 +2617,22 @@ engine.runRenderLoop(()=>{
     }
     if (min){
       const size = max.subtract(min);
+      const pulse = 0.5 + 0.5*Math.sin(t*4.2);
+      const pad = 0.16 + pulse*0.1;
       selBox.position = min.add(max).scale(0.5);
-      selBox.scaling.set(Math.max(size.x,0.1)+0.14, Math.max(size.y,0.1)+0.14, Math.max(size.z,0.1)+0.14);
+      selBox.scaling.set(Math.max(size.x,0.1)+pad, Math.max(size.y,0.1)+pad, Math.max(size.z,0.1)+pad);
+      selBox.material.emissiveColor.set(0.5+pulse*0.3, 0.24+pulse*0.16, 1);
       selBox.setEnabled(true);
-    } else selBox.setEnabled(false);
-  } else selBox.setEnabled(false);
+      selFill.position.copyFrom(selBox.position);
+      selFill.scaling.copyFrom(selBox.scaling);
+      selFill.material.alpha = dragMove ? 0.2 : 0.1 + pulse*0.07;
+      selFill.setEnabled(true);
+      selRing.position.set(selBox.position.x, min.y + 0.07, selBox.position.z);
+      selRing.scaling.set(Math.max(size.x,0.4)+0.7, Math.max(size.z,0.4)+0.7, 1);
+      selRing.material.emissiveColor.copyFrom(selBox.material.emissiveColor);
+      selRing.setEnabled(true);
+    } else { selBox.setEnabled(false); selFill.setEnabled(false); selRing.setEnabled(false); }
+  } else { selBox.setEnabled(false); selFill.setEnabled(false); selRing.setEnabled(false); }
   scene.render();
 });
 window.addEventListener("resize", ()=>engine.resize());
@@ -2436,11 +2643,37 @@ function wireUI(){
   document.querySelectorAll("#bottomTabs button").forEach(b =>
     b.addEventListener("click", ()=>openSheet(b.dataset.tab)));
   $("#sheetClose").addEventListener("click", closeSheet);
-  document.querySelectorAll("#modeBar button").forEach(b => b.addEventListener("click", ()=>{
+  document.querySelectorAll("#modeBar [data-mode]").forEach(b => b.addEventListener("click", ()=>{
     mode = b.dataset.mode;
-    document.querySelectorAll("#modeBar button").forEach(x=>x.classList.toggle("active", x===b));
+    document.querySelectorAll("#modeBar [data-mode]").forEach(x=>x.classList.toggle("active", x===b));
     renderStepBar();
   }));
+  $("#dragToggle").addEventListener("click", ()=>{
+    setDragMove(!dragMove);
+    if (dragMove) studioToast("Drag ON — slide one finger to move the part. Tap Drag again for orbit/zoom.");
+  });
+  document.querySelectorAll("#axisBar button").forEach(b =>
+    b.addEventListener("click", ()=>setDragAxis(b.dataset.axis)));
+  (function setupSheetResize(){
+    const handle = $("#sheetHandle"), sheet = $("#sheet");
+    if (!handle || !sheet) return;
+    let startY = 0, startH = 0, activeId = null;
+    handle.addEventListener("pointerdown", e=>{
+      activeId = e.pointerId; startY = e.clientY;
+      startH = sheet.getBoundingClientRect().height;
+      try { handle.setPointerCapture(activeId); } catch(err){}
+      e.preventDefault();
+    });
+    handle.addEventListener("pointermove", e=>{
+      if (e.pointerId !== activeId) return;
+      const mainH = $("#main").getBoundingClientRect().height;
+      const h = clamp(startH + (startY - e.clientY), mainH*0.3, mainH*0.82);
+      sheet.style.height = h + "px";
+    });
+    const end = e=>{ if (e.pointerId === activeId) activeId = null; };
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  })();
   $("#playBtn").addEventListener("click", ()=> playing ? stopPlay() : startPlay(false));
   $("#stopPlayBtn").addEventListener("click", stopPlay);
   $("#undoBtn").addEventListener("click", undo);
@@ -2508,6 +2741,10 @@ window.NexaEngine = {
   get state(){ return state; },
   get playing(){ return playing; },
   addObject, insertToolbox, applyTemplate, select, selectGroup, startPlay, stopPlay,
+  setDragMove, setDragAxis,
+  get dragMove(){ return dragMove; },
+  get dragAxis(){ return dragAxis; },
+  get selectedId(){ return selectedId; },
   undo, redo, runCommand, openSheet, closeSheet, publishWorld,
   objectCount: ()=>state.objects.length,
   coins: ()=>({ collected:coinsCollected, total:coinsTotal }),

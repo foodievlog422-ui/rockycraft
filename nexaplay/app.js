@@ -149,7 +149,7 @@ function save(){try{const p=P();if(p)p.updatedAt=Date.now();
 function P(){return S.profiles.find(p=>p.id===S.activeId)||S.profiles[0]||null;}
 function profile(){return P();}
 let toastT=null;
-function toast(m){const t=$("#toast");t.textContent=m;t.classList.remove("hidden");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add("hidden"),2600);}
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.remove("hidden");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add("hidden"),2200);}
 function notify(text){
   const p=P();if(!p)return;
   p.notifications.unshift({id:uid(),text,ts:Date.now(),read:false});
@@ -220,6 +220,32 @@ function cssAvatar(el,cfg){
   el.innerHTML=`${cfg.hairStyle&&cfg.hairStyle!=="none"?`<div class="ca-hair" style="background:${cfg.hairColor||"#b45a1b"}"></div>`:""}${cfg.hat&&cfg.hat!=="none"?`<div class="ca-hat ${esc(cfg.hat)}"></div>`:""}<div class="ca-head" style="background:${cfg.skin}"></div><div class="ca-face">${FACES[cfg.face]||FACES.smile}</div><div class="ca-body" style="background:${cfg.jacket&&cfg.jacket!=="none"?cfg.jacket:cfg.shirt}"></div><div class="ca-leg l" style="background:${cfg.pants}"></div><div class="ca-leg r" style="background:${cfg.pants}"></div>`;
 }
 function friendColor(name){let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))%997;return FRIEND_COLORS[h%FRIEND_COLORS.length];}
+/* Friend headshot: a real character head, never a blank/grey circle.
+   A friend who also has a profile on this phone shows their own avatar
+   (captured headshot if there is one); anyone else gets a blocky
+   character whose colours are picked from their username, so the same
+   friend always looks the same. */
+function friendAvatarCfg(name){
+  const local=S&&S.profiles.find(p=>p.username.toLowerCase()===String(name).toLowerCase());
+  if(local)return{cfg:local.avatar,thumb:local.avatarThumb||local.photoURL||null};
+  let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))%9973;
+  const pick=a=>a[h%a.length];
+  return{thumb:null,cfg:{
+    skin:pick(["#f2c79b","#e0a878","#b97a4e","#8a5632","#ffd9b3"]),
+    shirt:pick(["#2563eb","#dc2626","#16a34a","#7c3aed","#ec4899","#0891b2"]),
+    pants:"#23272e",hat:"none",face:pick(["smile","happy","cool"]),
+    hairColor:pick(["#b45a1b","#191b1e","#e8c15a","#2563eb","#ec4899"]),
+    hairStyle:pick(["spiky","flat","bun"]),jacket:"none",shoes:"#f8fafc"}};
+}
+function headshotHTML(name,cls){
+  const{cfg,thumb}=friendAvatarCfg(name);
+  if(thumb)return`<span class="${cls}"><img src="${esc(thumb)}" alt="" style="width:100%;height:100%;object-fit:cover"></span>`;
+  return`<span class="${cls} headshot" style="background:${friendColor(name)}"><span class="css-avatar" data-headshot="${esc(name)}"></span></span>`;
+}
+function bindHeadshots(root){
+  root.querySelectorAll("[data-headshot]").forEach(el=>
+    cssAvatar(el,friendAvatarCfg(el.dataset.headshot).cfg));
+}
 const onlineFriends=new Set();
 
 /* ---------- starter world ---------- */
@@ -254,7 +280,7 @@ function goto(name){
   $("#screen-"+name).classList.remove("hidden");
   renderTopbar();renderNav();renderScreen();
   window.scrollTo(0,0);
-  if(name==="me"&&meMode==="customize")window.__loadBabylon(()=>{if(curScreen==="me"&&meMode==="customize")initAvatarScene();});
+  if(name==="me"&&meMode==="customize")loadAvatarScene();
   else stopAvatarScene();
 }
 function renderScreen(){
@@ -274,7 +300,7 @@ function renderNav(){
     <button data-nav="home" class="${curScreen==="home"?"active":""}">${icon("home")}<span>Home</span></button>
     <button data-nav="moments" class="${curScreen==="moments"?"active":""}">${icon("moments")}<span>Moments</span></button>
     <button data-nav="chat" class="${curScreen==="chat"?"active":""}">${icon("chat")}<span>Chat</span>${un?`<span class="nav-badge">${un>99?"99+":un}</span>`:""}</button>
-    <button data-nav="me" class="${curScreen==="me"?"active":""}"><span class="me-nav-av">${(p.photoURL||p.avatarThumb)?`<img src="${esc(p.photoURL||p.avatarThumb)}" alt="" style="width:100%;height:100%;object-fit:cover">`:'<span class="css-avatar" id="navAvatar"></span>'}</span><span>Me</span></button>`;
+    <button data-nav="me" class="${curScreen==="me"?"active":""}"><span class="me-nav-av" style="background:${friendColor(p.username)}">${(p.photoURL||p.avatarThumb)?`<img src="${esc(p.photoURL||p.avatarThumb)}" alt="" style="width:100%;height:100%;object-fit:cover">`:'<span class="css-avatar" id="navAvatar"></span>'}</span><span>Me</span></button>`;
   if($("#navAvatar"))cssAvatar($("#navAvatar"),p.avatar);
   $$("#bottomNav [data-nav]").forEach(b=>b.onclick=()=>{closePage();goto(b.dataset.nav);beep(600,.05);});
 }
@@ -299,7 +325,7 @@ function renderTopbar(){
   }else if(curScreen==="moments"){
     bar.innerHTML=`${menuBtn()}<div class="top-title">Moments</div><div class="spacer"></div>
       <button class="icon-btn" id="momentAdd" aria-label="Create Moment">${icon("plus")}</button>
-      <button class="icon-btn" id="momentMe" aria-label="Me"><span class="me-nav-av">${p.avatarThumb?`<img src="${p.avatarThumb}" alt="" style="width:100%;height:100%;object-fit:cover">`:'<span class="css-avatar" id="topAvatar"></span>'}</span></button>`;
+      <button class="icon-btn" id="momentMe" aria-label="Me"><span class="me-nav-av" style="background:${friendColor(p.username)}">${p.avatarThumb?`<img src="${p.avatarThumb}" alt="" style="width:100%;height:100%;object-fit:cover">`:'<span class="css-avatar" id="topAvatar"></span>'}</span></button>`;
     if($("#topAvatar"))cssAvatar($("#topAvatar"),p.avatar);
     $("#momentAdd").onclick=()=>$("#momentFile").click();
     $("#momentMe").onclick=()=>goto("me");
@@ -318,7 +344,7 @@ function renderTopbar(){
       <button class="icon-btn" id="meSearch" aria-label="Search items">${icon("search")}</button>`;
     $("#meTabMarket").onclick=()=>{meMode="marketplace";stopAvatarScene();renderTopbar();renderMe();};
     $("#meTabCustom").onclick=()=>{meMode="customize";renderTopbar();renderMe();
-      window.__loadBabylon(()=>{if(curScreen==="me"&&meMode==="customize")initAvatarScene();});};
+      loadAvatarScene();};
     $("#meSearch").onclick=()=>{meMode="marketplace";stopAvatarScene();renderTopbar();renderMe();
       setTimeout(()=>{const i=$("#marketSearch");if(i)i.focus();},60);};
   }
@@ -376,25 +402,29 @@ function renderHome(){
   }else{
     const games=allGames();
     const recent=p.recent.map(findGame).filter(Boolean);
+    /* Row order keeps Continue Playing and Your Worlds reachable near
+       the top instead of buried under every recommended game. */
     el.innerHTML=tabs+`
     <div class="friends-row">
       <button class="friend-chip" id="addFriendChip">
         <span class="fc-circle add">${icon("users")}</span>
         <span class="fc-name">Add friends</span></button>
       ${p.friends.map(f=>`<button class="friend-chip" data-friend="${esc(f)}">
-        <span class="fc-circle" style="background:${friendColor(f)}">${esc(f[0].toUpperCase())}
-        ${onlineFriends.has(f.toLowerCase())?'<span class="fc-dot"></span>':""}</span>
+        ${headshotHTML(f,"fc-circle")}
+        ${onlineFriends.has(f.toLowerCase())?'<span class="fc-dot"></span>':""}
         <span class="fc-name">${esc(f)}</span></button>`).join("")}
     </div>
+    ${recent.length?`<h3 class="sec"><button class="sec-link" id="continueLink">Continue Playing ${icon("chev")}</button></h3>
+    <div class="continue-row">${recent.map(g=>tileHTML(g)).join("")}</div>`:""}
     <h3 class="sec">Recommended For You</h3>
     ${games.length?tileHTML(games[0],"large-tile"):""}
-    ${games.length>1?`<div class="grid2">${games.slice(1).map(g=>tileHTML(g)).join("")}</div>`:""}
-    <h3 class="sec"><button class="sec-link" id="continueLink">Continue ${icon("chev")}</button></h3>
-    ${recent.length?`<div class="continue-row">${recent.map(g=>tileHTML(g)).join("")}</div>`
-      :`<p class="empty">Nothing played yet. Tap a game above to play your first world.</p>`}
+    ${games.length>1?`<div class="grid2">${games.slice(1,3).map(g=>tileHTML(g)).join("")}</div>`:""}
     <h3 class="sec">Your Worlds</h3>
     ${p.worlds.length?`<div class="continue-row">${p.worlds.map(g=>tileHTML(g)).join("")}</div>`
-      :`<p class="empty">No worlds yet. Open the menu and tap Create to build your first world.</p>`}`;
+      :`<p class="empty">No worlds yet. Open the menu and tap Create to build your first world.</p>`}
+    ${games.length>3?`<h3 class="sec">More To Play</h3>
+    <div class="grid2">${games.slice(3).map(g=>tileHTML(g)).join("")}</div>`:""}`;
+    bindHeadshots(el);
     const af=$("#addFriendChip");if(af)af.onclick=()=>openPage("Friends",pageFriends);
     const cl=$("#continueLink");if(cl)cl.onclick=()=>openPage("Continue Playing",pageContinue);
     el.querySelectorAll("[data-friend]").forEach(b=>b.onclick=()=>openThread(b.dataset.friend));
@@ -504,7 +534,7 @@ function renderDrawer(){
   const item=(ic,label,page,badge)=>`<button class="drawer-item" data-drawer="${page}">${icon(ic)}<span class="grow">${label}</span>${badge?`<span class="count-badge">${badge}</span>`:""}</button>`;
   $("#drawer").innerHTML=`
     <div class="drawer-head">
-      <div class="drawer-av">${(p.photoURL||p.avatarThumb)?`<img src="${esc(p.photoURL||p.avatarThumb)}" alt="" style="width:100%;height:100%;object-fit:cover">`:'<div class="css-avatar" id="drawerAvatar"></div>'}</div>
+      <div class="drawer-av" style="background:${friendColor(p.username)}">${(p.photoURL||p.avatarThumb)?`<img src="${esc(p.photoURL||p.avatarThumb)}" alt="" style="width:100%;height:100%;object-fit:cover">`:'<div class="css-avatar" id="drawerAvatar"></div>'}</div>
       <div class="grow">
         <div class="drawer-name">${esc(p.username)}</div>
         <div class="drawer-handle">@${esc(p.username.replace(/\s+/g,""))}</div>
@@ -766,7 +796,7 @@ function pageSettings(body){
       <button id="signOutBtn" class="btn-ghost sm">Sign out</button></div>
     <div class="setting"><span>Reset all data</span>
       <button id="resetBtn" class="btn-danger sm">Reset</button></div>
-    <p class="tiny" style="margin-top:16px">NexaPlay v3 · Coins are in-game only, not real money.</p>`;
+    <p class="tiny" style="margin-top:16px">NexaPlay v4 · Coins are in-game only, not real money.</p>`;
   const setTheme=t=>{p.settings.theme=t;save();applyTheme();pageSettings(body);renderTopbar();};
   $("#themeWhite").onclick=()=>setTheme("light");
   $("#themeDark").onclick=()=>setTheme("dark");
@@ -1463,6 +1493,7 @@ function renderMe(){
   el.innerHTML=`
     <div class="me-stage">
       <canvas id="avatarCanvas"></canvas>
+      <div id="meLoading" class="stage-loading"><span class="spinner"></span>Loading character…</div>
       <button class="share-moments" id="shareMomentBtn">${icon("camera")} Share to Moments</button>
     </div>
     <div class="me-sheet">
@@ -1482,7 +1513,7 @@ function renderMe(){
       </div>
     </div>`;
   el.querySelectorAll("[data-metab]").forEach(b=>b.onclick=()=>{meTab=b.dataset.metab;renderMe();
-    window.__loadBabylon(()=>{if(curScreen==="me"&&meMode==="customize")initAvatarScene();});});
+    loadAvatarScene();});
   bindItemCards(el,renderMe);
   el.querySelectorAll("[data-emote]").forEach(b=>b.onclick=()=>{
     if(avRoot&&playAvatarEmote(avRoot,b.dataset.emote))beep(700,.07);
@@ -1490,7 +1521,7 @@ function renderMe(){
   });
   $("#meSettings").onclick=()=>openPage("Settings",pageSettings);
   $("#meProfile").onclick=()=>openPage("Profile",pageProfile);
-  window.__loadBabylon(()=>{if(curScreen==="me"&&meMode==="customize")initAvatarScene();});
+  loadAvatarScene();
   $("#shareMomentBtn").onclick=()=>{
     const canvas=$("#avatarCanvas");
     if(avScene)avScene.render();
@@ -1508,7 +1539,15 @@ function captureAvatarThumb(){
     avScene.render();
     const c=document.createElement("canvas");c.width=112;c.height=112;
     const w=canvas.width,h=canvas.height;
-    c.getContext("2d").drawImage(canvas,w*.3,h*.02,w*.4,h*.4,0,0,112,112);
+    const size=Math.min(w,h)*.44; /* square crop on head + shoulders */
+    const g=c.getContext("2d");
+    g.drawImage(canvas,(w-size)/2,h*.03,size,size,0,0,112,112);
+    /* never save a blank/background-only capture as the headshot */
+    const px=g.getImageData(0,0,112,112).data;let lo=255,hi=0;
+    for(let i=0;i<px.length;i+=16*4){
+      const lum=px[i]*.3+px[i+1]*.59+px[i+2]*.11;
+      if(lum<lo)lo=lum;if(lum>hi)hi=lum;}
+    if(hi-lo<18)return;
     P().avatarThumb=c.toDataURL("image/jpeg",.8);save();renderNav();
   }catch(e){}
 }
@@ -1518,23 +1557,26 @@ function buildBackground(scene,id){
   avBgNodes.forEach(n=>n.dispose());avBgNodes=[];
   const add=m=>{avBgNodes.push(m);return m;};
   const palettes={
-    city:{sky:[.93,.94,.96],ground:"#e8e9ec",blocks:["#dfe1e6","#d2d5db","#c9ccd4","#e6e8ec"]},
+    city:{sky:[.87,.90,.95],ground:"#d6dae1",blocks:["#c3c9d4","#b4bcc9","#a9b2c1","#ccd2dc"]},
     studio:{sky:[.96,.96,.97],ground:"#ececee",blocks:["#e2e3e7","#d8dade"]},
     sunset:{sky:[.98,.72,.5],ground:"#8a5a44",blocks:["#6b4232","#7d4c38","#5c382a"]},
     forest:{sky:[.72,.88,.78],ground:"#4d7c4f",blocks:["#2f5d34","#3a6e40","#27512c"]},
     space:{sky:[.05,.06,.14],ground:"#232742",blocks:["#2c3152","#363c66","#1d2138"]}
   };
-  const pal=palettes[id]||palettes.city;
+  let pal=palettes[id]||palettes.city;
+  /* light blocky city in white mode; the same city after dark in dark mode */
+  if(document.body.classList.contains("dark")&&(id==="city"||id==="studio"||!palettes[id]))
+    pal={sky:[.07,.08,.11],ground:"#1d1f24",blocks:["#26292f","#2e3238","#22252b","#33373f"]};
   scene.clearColor=new BABYLON.Color4(pal.sky[0],pal.sky[1],pal.sky[2],1);
   const ground=BABYLON.MeshBuilder.CreateGround("avGround",{width:60,height:60},scene);
-  ground.material=mat(scene,pal.ground);ground.material.emissiveColor=BABYLON.Color3.FromHexString(pal.ground).scale(.45);ground.receiveShadows=true;add(ground);
+  ground.material=mat(scene,pal.ground);ground.material.emissiveColor=BABYLON.Color3.FromHexString(pal.ground).scale(.3);ground.receiveShadows=true;add(ground);
   const spots=[[-7,-9,3,7],[-3.5,-11,2.4,10],[1,-12,3.4,8],[5.5,-10,2.6,11],[9,-8,3,6],
     [-10,-4,2.6,5],[11,-3,2.4,7],[-6,-14,4,13],[7,-15,4.4,12],[0,-16,5,15]];
   spots.forEach(([x,z,w,h],i)=>{
     const b=BABYLON.MeshBuilder.CreateBox("bgBlock",{width:w,height:h,depth:w},scene);
     b.position.set(x,h/2,z);
     b.material=mat(scene,pal.blocks[i%pal.blocks.length]);
-    b.material.emissiveColor=BABYLON.Color3.FromHexString(pal.blocks[i%pal.blocks.length]).scale(.5);
+    b.material.emissiveColor=BABYLON.Color3.FromHexString(pal.blocks[i%pal.blocks.length]).scale(.32);
     add(b);
     if(id==="forest"){
       const top=BABYLON.MeshBuilder.CreateSphere("bgTree",{diameter:w*1.25,segments:8},scene);
@@ -1551,24 +1593,37 @@ function buildBackground(scene,id){
 }
 function rebuildAvatarPreview(){
   if(!avScene)return;
+  avGlbThumbDone=false;
   buildBackground(avScene,P().avatar.background||"city");
   if(avRoot)avRoot.dispose();
   avRoot=buildAvatar(avScene,P().avatar,null);window.__avRoot=avRoot;window.__avScene=avScene;
   if(avScene.__shadow)avRoot.getChildMeshes().forEach(m=>avScene.__shadow.addShadowCaster(m));
   avRoot.rotation.y=avYaw;
 }
+/* Load the 3D engine for the Me stage, with a visible loading state
+   (the engine + character data are the heavy downloads). */
+function loadAvatarScene(){
+  window.__loadBabylon(()=>{
+    if(curScreen!=="me"||meMode!=="customize")return;
+    if(window.BABYLON)initAvatarScene();
+    else{const l=$("#meLoading");
+      if(l)l.textContent="Could not load 3D — check your connection and reopen Me.";}
+  });
+}
+function hideMeLoading(){const l=$("#meLoading");if(l)l.classList.add("hidden");}
 function initAvatarScene(){
   const canvas=$("#avatarCanvas");if(!canvas)return;
   if(avEngine&&avEngine.getRenderingCanvas()!==canvas){
     avEngine.dispose();avEngine=null;avScene=null;avRoot=null;avBgNodes=[];
   }
-  if(avEngine){avEngine.resize();avEngine.runRenderLoop(avRender);return;}
+  if(avEngine){avEngine.resize();avEngine.runRenderLoop(avRender);hideMeLoading();return;}
   avEngine=new BABYLON.Engine(canvas,true,{preserveDrawingBuffer:true});
   avScene=new BABYLON.Scene(avEngine);
-  const cam=new BABYLON.FreeCamera("c",new BABYLON.Vector3(0,1.72,5.1),avScene);
-  cam.setTarget(new BABYLON.Vector3(0,1.18,0));
-  new BABYLON.HemisphericLight("h",new BABYLON.Vector3(0,1,.4),avScene).intensity=.72;
-  const dl=new BABYLON.DirectionalLight("d",new BABYLON.Vector3(-.4,-1,.6),avScene);dl.intensity=.5;dl.position=new BABYLON.Vector3(4,9,5);
+  /* full body in frame with headroom, feet clear of the sheet below */
+  const cam=new BABYLON.FreeCamera("c",new BABYLON.Vector3(0,1.58,4.7),avScene);
+  cam.setTarget(new BABYLON.Vector3(0,1.0,0));
+  new BABYLON.HemisphericLight("h",new BABYLON.Vector3(0,1,.4),avScene).intensity=.95;
+  const dl=new BABYLON.DirectionalLight("d",new BABYLON.Vector3(-.4,-1,.6),avScene);dl.intensity=.65;dl.position=new BABYLON.Vector3(4,9,5);
   const avShadow=new BABYLON.ShadowGenerator(1024,dl);avShadow.useBlurExponentialShadowMap=true;avScene.__shadow=avShadow;
   rebuildAvatarPreview();
   let drag=null;
@@ -1576,13 +1631,17 @@ function initAvatarScene(){
   canvas.addEventListener("pointermove",e=>{if(drag){avYaw+=(e.clientX-drag.x)*.02;drag.x=e.clientX;if(avRoot)avRoot.rotation.y=avYaw;}});
   canvas.addEventListener("pointerup",()=>drag=null);
   avEngine.runRenderLoop(avRender);
+  setTimeout(hideMeLoading,9000); /* never spin forever if the model fails */
   setTimeout(captureAvatarThumb,450);
 }
-let avT=0;
+let avT=0,avGlbThumbDone=false;
 function avRender(){
   if(!avEngine||!avScene)return;
   avT+=avEngine.getDeltaTime()/1000;
-  if(avRoot){avRoot.position.y=(avRoot.userData&&avRoot.userData.anim)?0:Math.abs(Math.sin(avT*2))*.04;animateAvatar(avRoot,avT,0);}
+  if(avRoot){avRoot.position.y=(avRoot.userData&&avRoot.userData.anim)?0:Math.abs(Math.sin(avT*2))*.04;animateAvatar(avRoot,avT,0);
+    if(avRoot.userData&&avRoot.userData.glb){hideMeLoading();
+      /* headshot must be the real character, not the placeholder */
+      if(!avGlbThumbDone){avGlbThumbDone=true;setTimeout(captureAvatarThumb,350);}}}
   avScene.render();
 }
 function stopAvatarScene(){if(avEngine)avEngine.stopRenderLoop();}
@@ -1786,8 +1845,8 @@ function buildAvatar(scene,cfg,name){
 
   let plate=null;
   if(name){
-    plate=BABYLON.MeshBuilder.CreatePlane("plate",{width:2.2,height:.5},scene);
-    plate.position.y=2.95;plate.parent=root;plate.billboardMode=BABYLON.Mesh.BILLBOARDMODE_ALL;
+    plate=BABYLON.MeshBuilder.CreatePlane("plate",{width:1.5,height:.34},scene);
+    plate.position.y=2.32;plate.parent=root;plate.billboardMode=BABYLON.Mesh.BILLBOARDMODE_ALL;
     const dt=new BABYLON.DynamicTexture("plateT",{width:512,height:116},scene,false);
     const c=dt.getContext();c.fillStyle="rgba(0,0,0,.55)";
     c.beginPath();c.roundRect(56,14,400,88,44);c.fill();
@@ -2132,7 +2191,19 @@ function showPlayBanner(text,ms){
 }
 function hidePlayBanner(){const b=$("#playBanner");if(b)b.classList.add("hidden");}
 function startPlay(game,roomCode){
-  if(!window.BABYLON){toast("Loading 3D engine…");window.__loadBabylon(()=>{if(window.BABYLON)startPlay(game,roomCode);else toast("Internet is needed the first time the 3D engine loads");});return;}
+  if(!window.BABYLON){
+    /* visible loading state while the heavy 3D engine downloads */
+    closeSheet();
+    $("#playWrap").classList.remove("hidden");
+    $("#playTitle").textContent=game.name;
+    $("#playLoadingText").textContent="Loading 3D engine…";
+    $("#playLoading").classList.remove("hidden");
+    window.__loadBabylon(()=>{
+      if(window.BABYLON)startPlay(game,roomCode);
+      else{$("#playLoading").classList.add("hidden");$("#playWrap").classList.add("hidden");
+        toast("Internet is needed the first time the 3D engine loads");}});
+    return;}
+  $("#playLoading").classList.add("hidden");
   closeSheet();
   const pp=P();pp.recent=[game.id,...pp.recent.filter(r=>r!==game.id)].slice(0,8);
   const firstPlay=!pp.playCounts[game.id];
@@ -2222,7 +2293,7 @@ function startPlay(game,roomCode){
       trunk.position.set(x,.9*sc[1],z);trunk.material=mat(scene,"#6b4a2b");addMesh(trunk);
       m=BABYLON.MeshBuilder.CreateSphere("leaves",{diameter:2.3*sc[0],segments:10},scene);
       m.position.set(x,(1.8+1.05)*sc[1],z);m.material=mat(scene,d.color||"#2f5d34");
-      solids.push({minX:x-.35,maxX:x+.35,minZ:z-.35,maxZ:z+.35,top:1.8*sc[1]});
+      solids.push({minX:x-.35,maxX:x+.35,minZ:z-.35,maxZ:z+.35,top:1.8*sc[1],bottom:0});
     }
     else if(d.type==="house"){
       m=BABYLON.MeshBuilder.CreateBox("house",{width:5.4*sc[0],height:3.2*sc[1],depth:4.6*sc[2]},scene);
@@ -2231,7 +2302,7 @@ function startPlay(game,roomCode){
       roof.position.set(x,(3.2+.95)*sc[1],z);roof.rotation.y=Math.PI/4;roof.material=mat(scene,"#9c4a2f");addMesh(roof);
       const door=BABYLON.MeshBuilder.CreateBox("door",{width:1,height:2,depth:.1},scene);
       door.position.set(x,1,z+2.32*sc[2]);door.material=mat(scene,"#5b3a1e");
-      solids.push({minX:x-2.7*sc[0],maxX:x+2.7*sc[0],minZ:z-2.3*sc[2],maxZ:z+2.3*sc[2],top:3.2*sc[1]});
+      solids.push({minX:x-2.7*sc[0],maxX:x+2.7*sc[0],minZ:z-2.3*sc[2],maxZ:z+2.3*sc[2],top:3.2*sc[1],bottom:0});
     }
     else if(d.type==="coin"){
       m=BABYLON.MeshBuilder.CreateCylinder("coin",{diameter:.85,height:.14,tessellation:22},scene);
@@ -2271,19 +2342,20 @@ function startPlay(game,roomCode){
     let solidRef=null;
     if((d.solid||isSeat)&&!isLadder&&d.type!=="tree"&&d.type!=="house"){
       const hw=Math.max(sc[0],.6)/2,hd=Math.max(sc[2],.6)/2;
-      solidRef={minX:x-hw,maxX:x+hw,minZ:z-hd,maxZ:z+hd,top:y+sc[1]/2,kind:isSeat?"seat":"solid"};
+      solidRef={minX:x-hw,maxX:x+hw,minZ:z-hd,maxZ:z+hd,top:y+sc[1]/2,bottom:y-sc[1]/2,kind:isSeat?"seat":"solid"};
       solids.push(solidRef);
     }
     if(tags.has("door")&&m)doors.push({d,mesh:m,open:0,baseRotY:m.rotation.y,solid:solidRef});
     if(tags.size||beh.kill||beh.win||beh.checkpointIndex!=null||beh.bounceVelocity||
        (d.scriptBlock&&d.scriptBlock.action&&d.scriptBlock.action!=="none"))
-      zones.push({d,tags,beh,mesh:m,coolUntil:0,firedUntil:0});
+      zones.push({d,tags,beh,mesh:m,coolUntil:0,firedUntil:0,inside:false,padAlpha:null});
   }
 
   const me=buildAvatar(scene,P().avatar,P().username);
   me.position.copyFrom(spawn);
+  me.rotation.y=Math.PI; /* face into the world, back to the spawn camera */
   me.getChildMeshes().forEach(mm=>{if(shadow)shadow.addShadowCaster(mm);});
-  const st={engine,scene,me,velY:0,grounded:true,yaw:Math.PI,pitch:.32,keys:{},joy:{x:0,y:0},
+  const st={engine,scene,me,velY:0,grounded:true,yaw:Math.PI,pitch:.45,keys:{},joy:{x:0,y:0},
     coinsGot:0,room:roomCode||null,mqtt:null,remotes:new Map(),myId:uid(),t:0,lastPub:0,game,
     crouch:false,fly:false,swim:false,climb:null,clip:"Idle",onSeat:false,
     respawn:spawn.clone(),checkpointKey:null,visitedCheckpoints:new Set(),
@@ -2408,10 +2480,22 @@ function startPlay(game,roomCode){
         }
         continue;
       }
-      /* Studio script block on touch */
+      /* Studio script block on touch: fire once per touch — the player
+         must step off the pad and back on before it can fire again.
+         The pad dims while spent so the state is visible. */
       const sb=d.scriptBlock;
-      if(sb&&sb.action&&sb.action!=="none"&&st.now>=zn.firedUntil&&zoneOverlap(zn,.4)){
-        zn.firedUntil=st.now+4;
+      if(sb&&sb.action&&sb.action!=="none"){
+        const touching=zoneOverlap(zn,.4);
+        if(!touching&&zn.inside){
+          zn.inside=false;
+          if(zn.padAlpha!=null&&zn.mesh&&zn.mesh.material){
+            zn.mesh.material.alpha=zn.padAlpha;zn.padAlpha=null;}
+        }
+        if(touching&&!zn.inside){
+        zn.inside=true;zn.firedUntil=st.now+4;
+        if(zn.mesh&&zn.mesh.material&&zn.padAlpha==null){
+          zn.padAlpha=zn.mesh.material.alpha;
+          zn.mesh.material.alpha=Math.min(zn.padAlpha,.3);}
         if(sb.action==="coins"){
           const v=clamp(parseInt(sb.value,10)||5,1,999);
           P().coins+=v;st.coinsGot+=0;save();renderTopbar();
@@ -2426,6 +2510,7 @@ function startPlay(game,roomCode){
           killPlayer(sb.text||"Respawning at checkpoint…");return;
         }else if(sb.action==="win"){
           winGame("🏆 "+(sb.text||"You win!"));
+        }
         }
       }
     }
@@ -2451,6 +2536,42 @@ function startPlay(game,roomCode){
     }
   };
   st.checkBehaviours=checkBehaviours;
+
+  /* Camera collision: keep the whole player in view — if a wall or
+     building sits between the orbit camera and the player (e.g. the
+     arena wall right behind the Coin Rush spawn), pull the camera in
+     along its orbit until the line of sight to the player's feet is
+     clear. Standing surfaces (top at/below the feet) never block. */
+  const camTargetPos=()=>{
+    const head=new BABYLON.Vector3(me.position.x,me.position.y+1.7,me.position.z);
+    const feet=new BABYLON.Vector3(me.position.x,me.position.y+.25,me.position.z);
+    const near=solids.filter(s=>!s.disabled&&s.top>me.position.y+.08&&
+      s.maxX>me.position.x-13&&s.minX<me.position.x+13&&
+      s.maxZ>me.position.z-13&&s.minZ<me.position.z+13);
+    const blocked=(from,to)=>{
+      for(let i=1;i<16;i++){
+        const t=i/16;
+        const px=from.x+(to.x-from.x)*t,py=from.y+(to.y-from.y)*t,pz=from.z+(to.z-from.z)*t;
+        if(Math.hypot(px-to.x,pz-to.z)<.8)continue; /* ignore the player's own spot */
+        for(const s of near){
+          if(px>s.minX-.22&&px<s.maxX+.22&&pz>s.minZ-.22&&pz<s.maxZ+.22&&
+             py>(s.bottom==null?0:s.bottom)-.15&&py<s.top+.15)return true;
+        }
+      }
+      return false;
+    };
+    for(let dist=8.5;dist>=2;dist-=.5){
+      const cx=me.position.x-Math.sin(st.yaw)*Math.cos(st.pitch)*dist;
+      const cz=me.position.z-Math.cos(st.yaw)*Math.cos(st.pitch)*dist;
+      const cy=Math.max(me.position.y+1.8+Math.sin(st.pitch)*dist,me.position.y+1.2);
+      const pos=new BABYLON.Vector3(cx,cy,cz);
+      if(dist===2||(!blocked(pos,feet)&&!blocked(pos,head)))return pos;
+    }
+    return head;
+  };
+  st.camTargetPos=camTargetPos;
+  cam.position.copyFrom(camTargetPos()); /* correct framing from frame one */
+  cam.setTarget(me.position.add(new BABYLON.Vector3(0,1.7,0)));
 
   /* multiplayer */
   if(roomCode){
@@ -2612,16 +2733,15 @@ function startPlay(game,roomCode){
         P().coins+=1;save();renderTopbar();bumpStat("coinsCollected");
         updateBest(game.id,st.coinsGot,null,false);
         $("#playCoins").textContent="Coins "+st.coinsGot+" / "+coins.length;
-        beep(990,.12);toast("+1 coin. Total "+P().coins);
+        beep(990,.12); /* coin count is in the play HUD — no toast over the game */
       }
     }
     checkBehaviours(dt);
-    /* camera follow */
-    const dist=8.5;
-    const cx=me.position.x-Math.sin(st.yaw)*Math.cos(st.pitch)*dist;
-    const cz=me.position.z-Math.cos(st.yaw)*Math.cos(st.pitch)*dist;
-    const cy=me.position.y+1.8+Math.sin(st.pitch)*dist;
-    BABYLON.Vector3.LerpToRef(cam.position,new BABYLON.Vector3(cx,Math.max(cy,me.position.y+1.2),cz),.22,cam.position);
+    /* camera follow (collision-aware: pulls in instead of clipping walls) */
+    const camGoal=camTargetPos();
+    const headDist=Math.hypot(cam.position.x-me.position.x,cam.position.z-me.position.z);
+    const goalDist=Math.hypot(camGoal.x-me.position.x,camGoal.z-me.position.z);
+    BABYLON.Vector3.LerpToRef(cam.position,camGoal,goalDist<headDist-.4?.55:.22,cam.position);
     cam.setTarget(me.position.add(new BABYLON.Vector3(0,1.7,0)));
     /* remotes */
     const now=Date.now();
@@ -2656,12 +2776,13 @@ function chatLine(name,text){
   setTimeout(()=>{if(div.parentNode)div.remove();},9000);
 }
 function exitPlay(){
-  if(!play)return;
+  if(!play){$("#playLoading").classList.add("hidden");$("#playWrap").classList.add("hidden");return;}
   updateBest(play.game.id,play.coinsGot,null,false);
   hidePlayBanner();$("#playRestart").classList.add("hidden");$("#playHud").classList.add("hidden");
   if(play.mqtt){play.mqtt.publish("nexaplay/room/"+play.room,JSON.stringify({kind:"bye",id:play.myId}));play.mqtt.disconnect();}
   play.cleanup&&play.cleanup();
   play.engine.dispose();play=null;window.__nexaplayPlay=null;
+  $("#playLoading").classList.add("hidden");
   $("#playWrap").classList.add("hidden");
   renderAll();
 }
