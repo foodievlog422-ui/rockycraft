@@ -1,6 +1,12 @@
 "use strict";
-/* NexaEngine Phase 1 — browser game engine editor (Babylon.js core).
-   Own name/branding; every control in this file is wired to real behaviour. */
+/* Nexa Studio — clean-room original editor for NexaPlay (Babylon.js core).
+   World format: legacy fields kept (projectName, terrainSeed, env, objects[]
+   with id/type/name/pos/rot/scale/color/metallic/roughness/emissive/opacity/
+   visible/castShadow/solid/script/light). New OPTIONAL fields: shape, material,
+   anchored, tag, tagData, scriptBlock, groupId, groupName; state-level:
+   terrainFlat, terrain{edits,paint}, game, avatar, animation; env.skyColor,
+   env.fogOn, env.ambient, env.shadows. Old app ignores unknown fields and
+   renders every part type used here except type:"sound" (skipped, harmless). */
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -8,10 +14,10 @@ const lerp = (a, b, t) => a + (b - a) * t;
 let _uid = 1;
 const uid = () => "o" + Date.now().toString(36) + (_uid++).toString(36);
 const clone = (o) => JSON.parse(JSON.stringify(o));
-const deg = (r) => r * 180 / Math.PI;
 const rad = (d) => d * Math.PI / 180;
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-/* ---------------- Terrain height (shared with exported game) ---------------- */
+/* ---------------- Terrain base height (legacy seed hills) ---------------- */
 function terrainHeightFor(x, z, seed) {
   function hash(ix, iz) {
     let h = (ix * 374761393 + iz * 668265263 + seed * 1442695041) | 0;
@@ -25,1801 +31,2488 @@ function terrainHeightFor(x, z, seed) {
     return lerp(lerp(hash(ix, iz), hash(ix + 1, iz), sx),
                 lerp(hash(ix, iz + 1), hash(ix + 1, iz + 1), sx), sz) * 2 - 1;
   }
-  function lerp(a, b, t) { return a + (b - a) * t; }
   const d = Math.sqrt(x * x + z * z);
-  const wild = clamp((d - 13) / 34, 0, 1);           // flat building area in centre
+  const wild = clamp((d - 13) / 34, 0, 1);
   let h = (noise(x * 0.045, z * 0.045) * 3.4 + noise(x * 0.14, z * 0.14) * 0.9) * wild;
-  h += Math.max(0, d - 46) * 0.16;                    // rim hills
-  const px = x - 21, pz = z - 17;                     // pond dip
+  h += Math.max(0, d - 46) * 0.16;
+  const px = x - 21, pz = z - 17;
   h -= 1.7 * Math.exp(-(px * px + pz * pz) / 90);
   return h;
 }
 
-/* ---------------- Object types ---------------- */
+/* ---------------- Types & materials ---------------- */
 const TYPES = {
-  cube:       { label: "Cube",        glyph: "■", color: "#b8bcc4", scale: [1, 1, 1],       yOff: 0.5,  solid: true },
-  sphere:     { label: "Sphere",      glyph: "●", color: "#c96f4a", scale: [1, 1, 1],       yOff: 0.5,  solid: true },
-  cylinder:   { label: "Cylinder",    glyph: "▮", color: "#7d94a8", scale: [1, 1, 1],       yOff: 0.5,  solid: true },
-  plane:      { label: "Plane",       glyph: "▭", color: "#8a9a7b", scale: [4, 1, 4],       yOff: 0.02, solid: false },
-  cone:       { label: "Cone",        glyph: "▲", color: "#a85d68", scale: [1, 1.4, 1],     yOff: 0.7,  solid: true },
-  torus:      { label: "Torus",       glyph: "◎", color: "#5d7fa8", scale: [1, 1, 1],       yOff: 0.65, solid: false },
-  tree:       { label: "Tree",        glyph: "♣", color: "#2f5d34", scale: [1, 1, 1],       yOff: 0,    solid: true },
-  rock:       { label: "Rock",        glyph: "◆", color: "#8b8d90", scale: [1.2, 0.9, 1],   yOff: 0.35, solid: true },
-  house:      { label: "House",       glyph: "⌂", color: "#c9ae84", scale: [1, 1, 1],       yOff: 0,    solid: true },
-  coin:       { label: "Coin",        glyph: "◉", color: "#f0b23e", scale: [1, 1, 1],       yOff: 0.9,  solid: false },
-  trigger:    { label: "Trigger Zone",glyph: "▣", color: "#3fae6a", scale: [3, 2, 3],       yOff: 1,    solid: false },
-  pointLight: { label: "Point Light", glyph: "✦", color: "#ffd9a0", scale: [1, 1, 1],       yOff: 2.2,  solid: false },
-  spotLight:  { label: "Spot Light",  glyph: "▼", color: "#fff2cc", scale: [1, 1, 1],       yOff: 4,    solid: false },
-  camera:     { label: "Camera",      glyph: "▸", color: "#5d7fa8", scale: [1, 1, 1],       yOff: 1.6,  solid: false },
-  playerStart:{ label: "Player Start",glyph: "⚑", color: "#3fae6a", scale: [1, 1, 1],       yOff: 0,    solid: false },
-  water:      { label: "Water",       glyph: "≈", color: "#1f5f8a", scale: [18, 1, 14],     yOff: 0.1,  solid: false },
-  fire:       { label: "Fire",        glyph: "♨", color: "#e07b39", scale: [1, 1, 1],       yOff: 0.1,  solid: false },
-  smoke:      { label: "Smoke",       glyph: "☁", color: "#9aa0ab", scale: [1, 1, 1],       yOff: 0.1,  solid: false },
-  sparks:     { label: "Sparks",      glyph: "✧", color: "#ffd97a", scale: [1, 1, 1],       yOff: 0.6,  solid: false },
+  cube:       { label:"Block",       glyph:"■", color:"#b8bcc4", scale:[2,1,2],    yOff:0.5,  solid:true },
+  sphere:     { label:"Sphere",      glyph:"●", color:"#c96f4a", scale:[1.4,1.4,1.4], yOff:0.7, solid:true },
+  cylinder:   { label:"Cylinder",    glyph:"▮", color:"#7d94a8", scale:[1.2,1.6,1.2], yOff:0.8, solid:true },
+  plane:      { label:"Plane",       glyph:"▭", color:"#8a9a7b", scale:[4,0.1,4],  yOff:0.05, solid:false },
+  cone:       { label:"Cone",        glyph:"▲", color:"#a85d68", scale:[1.4,1.8,1.4], yOff:0.9, solid:true },
+  torus:      { label:"Ring",        glyph:"◎", color:"#5d7fa8", scale:[1.4,1.4,1.4], yOff:0.8, solid:false },
+  tree:       { label:"Tree",        glyph:"♣", color:"#2f7d3a", scale:[1,1,1],    yOff:0,    solid:true },
+  rock:       { label:"Rock",        glyph:"◆", color:"#8b8d90", scale:[1.4,1,1.2], yOff:0.45, solid:true },
+  house:      { label:"House",       glyph:"⌂", color:"#c9ae84", scale:[1,1,1],    yOff:0,    solid:true },
+  coin:       { label:"Coin",        glyph:"◉", color:"#f0b23e", scale:[1,1,1],    yOff:0.95, solid:false },
+  trigger:    { label:"Trigger Zone",glyph:"▣", color:"#3fae6a", scale:[3,2.4,3],  yOff:1.2,  solid:false },
+  pointLight: { label:"Point Light", glyph:"✦", color:"#ffd9a0", scale:[1,1,1],    yOff:2.4,  solid:false },
+  spotLight:  { label:"Spot Light",  glyph:"▼", color:"#fff2cc", scale:[1,1,1],    yOff:4,    solid:false },
+  camera:     { label:"Camera",      glyph:"▸", color:"#5d7fa8", scale:[1,1,1],    yOff:1.6,  solid:false },
+  playerStart:{ label:"Spawn Point", glyph:"⚑", color:"#3fae6a", scale:[1,1,1],    yOff:0,    solid:false },
+  water:      { label:"Water",       glyph:"≈", color:"#1f7fbf", scale:[8,0.3,6],  yOff:0.15, solid:false },
+  fire:       { label:"Fire",        glyph:"♨", color:"#e07b39", scale:[1,1,1],    yOff:0.1,  solid:false },
+  smoke:      { label:"Smoke",       glyph:"☁", color:"#9aa0ab", scale:[1,1,1],    yOff:0.1,  solid:false },
+  sparks:     { label:"Sparks",      glyph:"✧", color:"#ffd97a", scale:[1,1,1],    yOff:0.6,  solid:false },
+  sound:      { label:"Sound",       glyph:"♪", color:"#8b5cf6", scale:[1,1,1],    yOff:1.2,  solid:false },
 };
-const ADD_ORDER = ["cube","sphere","cylinder","plane","cone","torus","tree","rock","house",
-  "coin","trigger","pointLight","spotLight","camera","playerStart","water","fire","smoke","sparks"];
-const NO_MATERIAL = ["pointLight","spotLight","camera","playerStart","trigger","fire","smoke","sparks"];
+const MATERIALS = {
+  plastic:{ label:"Plastic", metallic:0.05, roughness:0.55, emissive:0 },
+  wood:   { label:"Wood",    metallic:0.0,  roughness:0.9,  emissive:0 },
+  metal:  { label:"Metal",   metallic:0.9,  roughness:0.32, emissive:0 },
+  glass:  { label:"Glass",   metallic:0.1,  roughness:0.12, emissive:0, opacity:0.35 },
+  neon:   { label:"Neon",    metallic:0.0,  roughness:0.4,  emissive:1.25 },
+  stone:  { label:"Stone",   metallic:0.0,  roughness:1.0,  emissive:0 },
+  rubber: { label:"Rubber",  metallic:0.0,  roughness:0.95, emissive:0 },
+  ice:    { label:"Ice",     metallic:0.15, roughness:0.18, emissive:0.08, opacity:0.72 },
+};
+const NO_MATERIAL = ["pointLight","spotLight","camera","playerStart","trigger","fire","smoke","sparks","sound"];
+const SWATCHES = ["#ffffff","#16161c","#dc2626","#f97316","#f0b23e","#16a34a","#0ea5e9","#2563eb","#7c3aed","#ec4899","#8a5a3b","#9ca3af"];
+const SCRIPT_ACTIONS = [
+  ["none","Nothing"], ["coins","On touch: give coins"], ["message","On touch: show message"],
+  ["teleportSpawn","On touch: teleport to spawn"], ["kill","On touch: kill / respawn"],
+  ["win","On touch: win message"],
+];
 
-function newObjectData(type, name, pos) {
-  const t = TYPES[type];
-  return {
+function newObjectData(type, name, pos, extra) {
+  const t = TYPES[type] || TYPES.cube;
+  const d = {
     id: uid(), type, name: name || t.label,
-    pos: pos || [0, t.yOff, 0], rot: [0, 0, 0], scale: t.scale.slice(),
+    pos: pos || [0, t.yOff, 0], rot: [0,0,0], scale: t.scale.slice(),
     color: t.color, metallic: type === "coin" ? 0.85 : 0.05,
-    roughness: type === "coin" ? 0.3 : 0.75, emissive: type === "coin" ? 0.25 : 0,
-    opacity: type === "water" ? 0.62 : 1,
-    visible: true, castShadow: !["plane","water","trigger","coin"].includes(type),
+    roughness: type === "coin" ? 0.3 : 0.6, emissive: type === "coin" ? 0.3 : 0,
+    opacity: type === "water" ? 0.65 : 1,
+    visible: true, castShadow: !["plane","water","trigger","coin","sound"].includes(type),
     solid: t.solid, script: "",
-    light: { color: t.color, intensity: type === "spotLight" ? 35 : 9, range: 18, angle: 50 },
+    light: { color:"#ffd9a0", intensity: type === "spotLight" ? 35 : 9, range:18, angle:50 },
+    material: "plastic", anchored: true, tag: null, tagData: {},
+    scriptBlock: { action:"none", value:5, text:"" },
+    groupId: null, groupName: null,
   };
+  if (type === "coin") d.tag = "coin";
+  if (type === "playerStart") d.tag = "spawn";
+  if (type === "water") d.tag = "water";
+  if (type === "sound") { d.tag = "sound"; d.tagData = { tone:660 }; }
+  if (extra) Object.assign(d, extra);
+  return d;
 }
-
+function normalizeObject(d) {
+  const t = TYPES[d.type] || TYPES.cube;
+  d.pos = d.pos || [0, t.yOff, 0]; d.rot = d.rot || [0,0,0]; d.scale = d.scale || t.scale.slice();
+  d.color = d.color || t.color;
+  if (d.metallic == null) d.metallic = 0.05;
+  if (d.roughness == null) d.roughness = 0.6;
+  if (d.emissive == null) d.emissive = 0;
+  if (d.opacity == null) d.opacity = 1;
+  if (d.visible == null) d.visible = true;
+  if (d.castShadow == null) d.castShadow = true;
+  if (d.solid == null) d.solid = t.solid;
+  d.script = d.script || "";
+  d.light = d.light || { color:"#ffd9a0", intensity:9, range:18, angle:50 };
+  d.material = d.material || "plastic";
+  if (d.anchored == null) d.anchored = true;
+  if (!("tag" in d)) d.tag = d.type === "coin" ? "coin" : d.type === "playerStart" ? "spawn" : d.type === "water" ? "water" : null;
+  d.tagData = d.tagData || {};
+  d.scriptBlock = d.scriptBlock || { action:"none", value:5, text:"" };
+  if (!("groupId" in d)) d.groupId = null;
+  if (!("groupName" in d)) d.groupName = null;
+  return d;
+}
+function defaultEnv() {
+  return { timeOfDay:10.5, fog:0.0045, fogOn:true, skyColor:null, ambient:1, shadows:true,
+    bloomOn:true, bloom:0.55, shadowQuality:"medium", preset:"medium", rain:false, grid:true };
+}
+function normalizeState(s) {
+  s.projectName = s.projectName || "My World";
+  if (s.terrainSeed == null) s.terrainSeed = 7;
+  if (s.terrainFlat == null) s.terrainFlat = true;
+  s.terrain = s.terrain || { edits:{}, paint:{} };
+  s.terrain.edits = s.terrain.edits || {}; s.terrain.paint = s.terrain.paint || {};
+  s.env = Object.assign(defaultEnv(), s.env || {});
+  s.game = Object.assign({ description:"", maxPlayers:8, genre:"Adventure" }, s.game || {});
+  s.avatar = Object.assign({ walkSpeed:7, jumpPower:8.6, health:100 }, s.avatar || {});
+  s.animation = s.animation || { keyframes:[] };
+  s.objects = (s.objects || []).map(normalizeObject);
+  return s;
+}
 function starterState() {
   const objs = [];
-  const add = (type, name, x, z, extra) => {
-    const seed = 7;
-    const o = newObjectData(type, name, [x, 0, z]);
-    o.pos[1] = terrainHeightFor(x, z, seed) + TYPES[type].yOff;
-    if (extra) Object.assign(o, extra);
-    objs.push(o); return o;
-  };
-  const pStart = add("playerStart", "Player Start", 0, 9); pStart.rot[1] = 180;
-  const house = add("house", "House", -8, -4); house.rot[1] = 24;
-  add("tree", "Tree", -13, 3); add("tree", "Tree 2", -5, -11);
-  add("tree", "Tree 3", 9, -9); add("tree", "Tree 4", 14, 2);
-  add("tree", "Tree 5", -16, -8); add("tree", "Tree 6", 4, 15);
-  add("rock", "Rock", 6, 5); add("rock", "Rock 2", -3, -6);
-  const crate = add("cube", "Crate", 3.5, 1); crate.color = "#a67c52"; crate.rot[1] = 18;
-  const crate2 = add("cube", "Crate 2", 4.6, 0.2); crate2.color = "#96703f"; crate2.pos[1] += 0.95; crate2.rot[1] = -12;
-  const ball = add("sphere", "Ball", -4, 6); ball.color = "#c2504a";
-  const water = add("water", "Pond Water", 21, 17); water.pos[1] = -0.55;
-  add("coin", "Coin", 0, 4); add("coin", "Coin 2", 0, 0);
-  add("coin", "Coin 3", 3, -3); add("coin", "Coin 4", -6, 1);
-  add("coin", "Coin 5", 12, 10);
-  const lamp = add("pointLight", "Lamp Light", -6.2, -1.5); lamp.light.intensity = 4; lamp.pos[1] = terrainHeightFor(-6.2, -1.5, 7) + 2.4;
-  const fire = add("fire", "Campfire", 7.5, 8);
-  return {
-    projectName: "My First Game", terrainSeed: 7,
-    env: { timeOfDay: 10.5, fog: 0.0045, bloomOn: true, bloom: 0.55,
-           shadowQuality: "medium", preset: "medium", rain: false, grid: true },
-    objects: objs,
-  };
+  const add = (type, name, x, y, z, extra) => { const o = newObjectData(type, name, [x,y,z], extra); objs.push(o); return o; };
+  add("playerStart","Spawn Point",0,0,9,{ rot:[0,180,0] });
+  add("house","House",-8,0,-4,{ rot:[0,24,0] });
+  add("tree","Tree",-13,0,3); add("tree","Tree 2",9,0,-9); add("tree","Tree 3",14,0,3); add("tree","Tree 4",-4,0,-12);
+  add("cube","Crate",3.5,0.5,1,{ scale:[1,1,1], color:"#a67c52", rot:[0,18,0], material:"wood" });
+  add("cube","Crate 2",4.6,1.45,0.2,{ scale:[1,1,1], color:"#96703f", rot:[0,-12,0], material:"wood" });
+  add("sphere","Ball",-4,0.7,6,{ color:"#c2504a", material:"rubber" });
+  add("cube","Platform",0,0.25,-5,{ scale:[5,0.5,5], color:"#5d7fa8" });
+  add("coin","Coin",0,0.95,4); add("coin","Coin 2",0,1.45,-5); add("coin","Coin 3",3,0.95,-3);
+  add("coin","Coin 4",-6,0.95,1); add("coin","Coin 5",12,0.95,10);
+  add("fire","Campfire",7.5,0.1,8);
+  return normalizeState({ projectName:"My First Game", terrainSeed:7, terrainFlat:true,
+    env:defaultEnv(), objects:objs });
 }
 
 /* ---------------- Global state ---------------- */
 let state = starterState();
-let selectedId = null;
-const runtime = new Map();       // id -> {data, root, meshes, colorMats, light, particles, spinMesh, markerMeshes}
-let playing = false;
+let selectedId = null, selectedGroupId = null;
+let mode = "move";                 // move | scale | rotate
+let openTabName = null;
+let playing = false, serverTest = false;
+const runtime = new Map();
 const undoStack = [], redoStack = [];
 const LS_KEY = "nexaengine-project-v1";
+const collapsedGroups = new Set();
+let groupPickMode = false; const groupPick = new Set();
+let terrainTool = "off", brushSize = 4, paintColor = "#58a447";
 
-/* ---------------- Console ---------------- */
+/* ---------------- Output console ---------------- */
+const outputLines = [];
 function logMsg(kind, msg) {
-  const box = $("#consoleLog");
-  const line = document.createElement("div");
-  line.className = "log-line log-" + kind;
-  const t = new Date();
-  const ts = [t.getHours(), t.getMinutes(), t.getSeconds()].map(n => String(n).padStart(2, "0")).join(":");
-  line.innerHTML = '<span class="log-time">' + ts + "</span>";
-  line.appendChild(document.createTextNode(String(msg)));
-  box.appendChild(line);
-  while (box.children.length > 220) box.removeChild(box.firstChild);
-  box.scrollTop = box.scrollHeight;
+  outputLines.push({ kind, msg:String(msg), t:new Date() });
+  if (outputLines.length > 240) outputLines.shift();
+  const box = $("#outputLog");
+  if (box) {
+    const div = document.createElement("div");
+    div.className = "log-" + kind;
+    div.textContent = "[" + outputLines[outputLines.length-1].t.toTimeString().slice(0,8) + "] " + msg;
+    box.appendChild(div);
+    while (box.children.length > 240) box.removeChild(box.firstChild);
+    box.scrollTop = box.scrollHeight;
+  }
 }
-const logInfo = (m) => logMsg("info", m);
-const logOk = (m) => logMsg("ok", m);
-const logWarn = (m) => logMsg("warn", m);
-const logError = (m) => logMsg("error", m);
-window.addEventListener("error", (e) => logError("Error: " + e.message));
+const logInfo = m => logMsg("info", m), logOk = m => logMsg("ok", m);
+const logWarn = m => logMsg("warn", m), logError = m => logMsg("error", m);
+let toastTimer = null;
+function studioToast(msg) {
+  const t = $("#studioToast");
+  t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add("hidden"), 2600);
+  logInfo(msg);
+}
+window.addEventListener("error", e => logError("Error: " + e.message));
 
 /* ---------------- Babylon setup ---------------- */
 const canvas = $("#renderCanvas");
-const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true });
+const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer:true, stencil:true });
 const scene = new BABYLON.Scene(engine);
-scene.clearColor = new BABYLON.Color4(0.55, 0.72, 0.88, 1);
+scene.clearColor = new BABYLON.Color4(0.55,0.72,0.88,1);
 scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
-scene.fogDensity = state.env.fog;
-scene.fogColor = new BABYLON.Color3(0.72, 0.82, 0.92);
-
-const camera = new BABYLON.ArcRotateCamera("editorCam", rad(-38), rad(58), 34,
-  new BABYLON.Vector3(0, 1.5, 0), scene);
+const camera = new BABYLON.ArcRotateCamera("editorCam", rad(138), rad(55), 24,
+  new BABYLON.Vector3(0,1.2,0), scene);
+camera.fov = 1.05;
 camera.lowerRadiusLimit = 3; camera.upperRadiusLimit = 160;
 camera.upperBetaLimit = rad(89);
 camera.wheelDeltaPercentage = 0.01;
 camera.panningSensibility = 90;
 camera.attachControl(canvas, true);
-camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput"); // WASD/arrows move the player, not the camera
-
-const hemi = new BABYLON.HemisphericLight("hemi", new BABYLON.Vector3(0, 1, 0), scene);
-hemi.intensity = 0.75;
-const sun = new BABYLON.DirectionalLight("sun", new BABYLON.Vector3(-0.5, -1, -0.35), scene);
-sun.intensity = 2.4;
-sun.position = new BABYLON.Vector3(40, 60, 25);
+camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
+const hemi = new BABYLON.HemisphericLight("hemi", new BABYLON.Vector3(0,1,0), scene);
+const sun = new BABYLON.DirectionalLight("sun", new BABYLON.Vector3(-0.5,-1,-0.35), scene);
+sun.position = new BABYLON.Vector3(40,60,25);
 sun.shadowMinZ = 1; sun.shadowMaxZ = 220;
 let shadowGen = null;
-
-const sunDisc = BABYLON.MeshBuilder.CreateSphere("sunDisc", { diameter: 7, segments: 16 }, scene);
+const sunDisc = BABYLON.MeshBuilder.CreateSphere("sunDisc", { diameter:7, segments:16 }, scene);
 sunDisc.material = new BABYLON.StandardMaterial("sunDiscMat", scene);
-sunDisc.material.emissiveColor = new BABYLON.Color3(1, 0.9, 0.62);
 sunDisc.material.disableLighting = true;
 sunDisc.isPickable = false;
-
-/* soft round sprite texture for particles */
 function makeSpriteTexture() {
-  const dt = new BABYLON.DynamicTexture("spriteTex", { width: 64, height: 64 }, scene, false);
+  const dt = new BABYLON.DynamicTexture("spriteTex", { width:64, height:64 }, scene, false);
   const ctx = dt.getContext();
-  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-  g.addColorStop(0, "rgba(255,255,255,1)");
-  g.addColorStop(0.55, "rgba(255,255,255,0.55)");
-  g.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
-  dt.update();
+  const g = ctx.createRadialGradient(32,32,2,32,32,30);
+  g.addColorStop(0,"rgba(255,255,255,1)"); g.addColorStop(0.55,"rgba(255,255,255,0.55)");
+  g.addColorStop(1,"rgba(255,255,255,0)");
+  ctx.fillStyle = g; ctx.fillRect(0,0,64,64); dt.update();
   return dt;
 }
 const spriteTex = makeSpriteTexture();
-
-/* clouds */
 const cloudGroup = new BABYLON.TransformNode("clouds", scene);
-(function makeClouds() {
+(function makeClouds(){
   const mat = new BABYLON.StandardMaterial("cloudMat", scene);
-  mat.diffuseColor = new BABYLON.Color3(1, 1, 1);
-  mat.emissiveColor = new BABYLON.Color3(0.55, 0.57, 0.6);
-  mat.alpha = 0.82; mat.disableLighting = false;
-  let s = 12345; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 9; i++) {
-    const cloud = new BABYLON.TransformNode("cloud" + i, scene);
+  mat.diffuseColor = new BABYLON.Color3(1,1,1);
+  mat.emissiveColor = new BABYLON.Color3(0.55,0.57,0.6); mat.alpha = 0.82;
+  let s = 12345; const rnd = () => (s = (s*16807) % 2147483647) / 2147483647;
+  for (let i=0;i<9;i++){
+    const cloud = new BABYLON.TransformNode("cloud"+i, scene);
     cloud.parent = cloudGroup;
-    cloud.position.set((rnd() - 0.5) * 220, 42 + rnd() * 16, (rnd() - 0.5) * 220);
-    const puffs = 3 + Math.floor(rnd() * 3);
-    for (let p = 0; p < puffs; p++) {
-      const m = BABYLON.MeshBuilder.CreateSphere("puff", { diameter: 7 + rnd() * 8, segments: 10 }, scene);
-      m.parent = cloud;
-      m.position.set(p * 5 - puffs * 2.2, rnd() * 1.6, (rnd() - 0.5) * 5);
-      m.scaling.y = 0.42;
-      m.material = mat; m.isPickable = false;
+    cloud.position.set((rnd()-0.5)*220, 42+rnd()*16, (rnd()-0.5)*220);
+    const puffs = 3+Math.floor(rnd()*3);
+    for (let p=0;p<puffs;p++){
+      const m = BABYLON.MeshBuilder.CreateSphere("puff",{diameter:7+rnd()*8,segments:10},scene);
+      m.parent = cloud; m.position.set(p*5-puffs*2.2, rnd()*1.6, (rnd()-0.5)*5);
+      m.scaling.y = 0.42; m.material = mat; m.isPickable = false;
     }
   }
 })();
-
-/* editor grid (line system, hidden in play) */
 let gridMesh = null;
 function buildGrid() {
   if (gridMesh) gridMesh.dispose();
-  const lines = [], colors = [];
-  const N = 30, step = 2;
-  for (let i = -N; i <= N; i += step) {
-    const major = i % 10 === 0;
-    const c = major ? new BABYLON.Color4(1, 1, 1, 0.2) : new BABYLON.Color4(1, 1, 1, 0.07);
-    lines.push([new BABYLON.Vector3(i, 0, -N), new BABYLON.Vector3(i, 0, N)]);
-    lines.push([new BABYLON.Vector3(-N, 0, i), new BABYLON.Vector3(N, 0, i)]);
-    colors.push([c, c], [c, c]);
+  const lines = [], colors = [], N = 32, step = 2;
+  for (let i=-N;i<=N;i+=step){
+    const c = i%10===0 ? new BABYLON.Color4(0.16,0.3,0.16,1) : new BABYLON.Color4(0.28,0.48,0.28,1);
+    lines.push([new BABYLON.Vector3(i,0,-N), new BABYLON.Vector3(i,0,N)]);
+    lines.push([new BABYLON.Vector3(-N,0,i), new BABYLON.Vector3(N,0,i)]);
+    colors.push([c,c],[c,c]);
   }
-  gridMesh = BABYLON.MeshBuilder.CreateLineSystem("grid", { lines, colors }, scene);
-  gridMesh.position.y = 0.06;
-  gridMesh.isPickable = false;
+  gridMesh = BABYLON.MeshBuilder.CreateLineSystem("grid",{lines,colors},scene);
+  gridMesh.position.y = 0.06; gridMesh.isPickable = false;
   gridMesh.setEnabled(state.env.grid && !playing);
 }
-buildGrid();
-
-/* selection outline box */
-const selBox = BABYLON.MeshBuilder.CreateBox("selBox", { size: 1 }, scene);
-selBox.material = new BABYLON.StandardMaterial("selBoxMat", scene);
+const selBox = BABYLON.MeshBuilder.CreateBox("selBox",{size:1},scene);
+selBox.material = new BABYLON.StandardMaterial("selBoxMat",scene);
 selBox.material.wireframe = true;
-selBox.material.emissiveColor = new BABYLON.Color3(0.94, 0.7, 0.24);
+selBox.material.emissiveColor = new BABYLON.Color3(0.55,0.3,0.95);
 selBox.material.disableLighting = true;
-selBox.isPickable = false;
-selBox.setEnabled(false);
+selBox.isPickable = false; selBox.setEnabled(false);
 
-/* ---------------- Terrain ---------------- */
+/* ---------------- Terrain (flat/hills + brush edits + paint) ---------------- */
+const EDIT_STEP = 2;
+function editHeightAt(x, z) {
+  const edits = state.terrain.edits;
+  const gx = x/EDIT_STEP, gz = z/EDIT_STEP;
+  const x0 = Math.floor(gx), z0 = Math.floor(gz), fx = gx-x0, fz = gz-z0;
+  const g = (i,j) => edits[i+","+j] || 0;
+  return lerp(lerp(g(x0,z0), g(x0+1,z0), fx), lerp(g(x0,z0+1), g(x0+1,z0+1), fx), fz);
+}
+function groundHeightAt(x, z) {
+  const base = state.terrainFlat ? 0 : terrainHeightFor(x, z, state.terrainSeed);
+  return base + editHeightAt(x, z);
+}
+function paintAt(x, z) {
+  const key = Math.round(x/EDIT_STEP)+","+Math.round(z/EDIT_STEP);
+  return state.terrain.paint[key] || null;
+}
 let terrainMesh = null;
 function buildTerrain() {
   if (terrainMesh) { terrainMesh.dispose(); terrainMesh = null; }
-  const size = 150, sub = 110, seed = state.terrainSeed;
+  const size = 150, sub = 64;
   const ground = BABYLON.MeshBuilder.CreateGround("terrain",
-    { width: size, height: size, subdivisions: sub, updatable: true }, scene);
+    { width:size, height:size, subdivisions:sub, updatable:true }, scene);
   const pos = ground.getVerticesData(BABYLON.VertexBuffer.PositionKind);
-  const colors = new Float32Array((pos.length / 3) * 4);
-  const cSand = [0.76, 0.68, 0.5], cGrass = [0.32, 0.52, 0.3], cGrass2 = [0.42, 0.6, 0.33],
-        cRock = [0.48, 0.47, 0.46], cSnow = [0.92, 0.94, 0.96];
-  for (let i = 0; i < pos.length; i += 3) {
-    const x = pos[i], z = pos[i + 2];
-    const h = terrainHeightFor(x, z, seed);
-    pos[i + 1] = h;
+  const colors = new Float32Array((pos.length/3)*4);
+  const hexRgb = h => { const c = BABYLON.Color3.FromHexString(h); return [c.r,c.g,c.b]; };
+  for (let i=0;i<pos.length;i+=3){
+    const x = pos[i], z = pos[i+2], h = groundHeightAt(x,z);
+    pos[i+1] = h;
     let c;
-    if (h < -0.55 && Math.hypot(x - 21, z - 17) < 17) c = cSand;
-    else if (h < 2.2) c = ((Math.floor(x / 3.5) + Math.floor(z / 3.5)) % 2 === 0) ? cGrass : cGrass2;
-    else if (h < 5.2) c = cRock;
-    else c = cSnow;
-    const vi = (i / 3) * 4;
-    colors[vi] = c[0]; colors[vi + 1] = c[1]; colors[vi + 2] = c[2]; colors[vi + 3] = 1;
+    const painted = paintAt(x,z);
+    if (painted) c = hexRgb(painted);
+    else if (!state.terrainFlat && h < -0.55 && Math.hypot(x-21,z-17) < 17) c = [0.76,0.68,0.5];
+    else if (h < 2.4) c = ((Math.floor(x/4)+Math.floor(z/4))%2===0) ? [0.34,0.58,0.32] : [0.4,0.64,0.35];
+    else if (h < 5.2) c = [0.48,0.47,0.46];
+    else c = [0.92,0.94,0.96];
+    const vi = (i/3)*4;
+    colors[vi]=c[0]; colors[vi+1]=c[1]; colors[vi+2]=c[2]; colors[vi+3]=1;
   }
   ground.updateVerticesData(BABYLON.VertexBuffer.PositionKind, pos);
   ground.setVerticesData(BABYLON.VertexBuffer.ColorKind, colors);
   ground.createNormals(true);
   const mat = new BABYLON.StandardMaterial("terrainMat", scene);
-  mat.diffuseColor = new BABYLON.Color3(1, 1, 1);
-  mat.specularColor = new BABYLON.Color3(0.04, 0.04, 0.04);
-  ground.material = mat;
-  ground.receiveShadows = true;
-  ground.isPickable = true;
-  ground.metadata = { terrain: true };
+  mat.diffuseColor = new BABYLON.Color3(1,1,1);
+  mat.specularColor = new BABYLON.Color3(0.04,0.04,0.04);
+  ground.material = mat; ground.receiveShadows = true; ground.isPickable = true;
+  ground.metadata = { terrain:true };
   terrainMesh = ground;
 }
-const groundHeightAt = (x, z) => terrainHeightFor(x, z, state.terrainSeed);
-
-/* ---------------- Object construction ---------------- */
-function pbrMat(name) {
-  const m = new BABYLON.PBRMaterial(name, scene);
-  m.metallic = 0.05; m.roughness = 0.75;
-  return m;
+function applyTerrainBrush(cx, cz) {
+  if (terrainTool === "off") return;
+  pushHistory();
+  const r = brushSize, steps = Math.ceil(r/EDIT_STEP);
+  const cgx = Math.round(cx/EDIT_STEP), cgz = Math.round(cz/EDIT_STEP);
+  for (let i=cgx-steps;i<=cgx+steps;i++) for (let j=cgz-steps;j<=cgz+steps;j++){
+    const wx = i*EDIT_STEP, wz = j*EDIT_STEP;
+    const dist = Math.hypot(wx-cx, wz-cz);
+    if (dist > r) continue;
+    const fall = Math.cos(clamp(dist/r,0,1)*Math.PI/2);
+    const key = i+","+j;
+    if (terrainTool === "raise") state.terrain.edits[key] = (state.terrain.edits[key]||0) + 0.55*fall;
+    else if (terrainTool === "lower") state.terrain.edits[key] = (state.terrain.edits[key]||0) - 0.55*fall;
+    else if (terrainTool === "paint") state.terrain.paint[key] = paintColor;
+    if (Math.abs(state.terrain.edits[key]||0) < 0.01) delete state.terrain.edits[key];
+  }
+  buildTerrain(); scheduleSave();
+  logInfo("Terrain " + terrainTool + " at " + Math.round(cx) + "," + Math.round(cz));
 }
-function stdMat(name, hex, emissive) {
-  const m = new BABYLON.StandardMaterial(name, scene);
+
+/* ---------------- Object runtime ---------------- */
+function pbrMat(name){ /* StandardMaterial for phone perf; metallic/roughness fields still stored in world data */
+  const m = new BABYLON.StandardMaterial(name,scene); return m; }
+function stdMat(name,hex,emissive){
+  const m = new BABYLON.StandardMaterial(name,scene);
   m.diffuseColor = BABYLON.Color3.FromHexString(hex);
   if (emissive) m.emissiveColor = BABYLON.Color3.FromHexString(hex).scale(emissive);
-  m.specularColor = new BABYLON.Color3(0.08, 0.08, 0.08);
+  m.specularColor = new BABYLON.Color3(0.08,0.08,0.08);
   return m;
 }
-
-function makeParticles(kind, root) {
-  const count = kind === "smoke" ? 220 : kind === "fire" ? 320 : 260;
-  const ps = new BABYLON.ParticleSystem(kind + "PS", count, scene);
-  ps.particleTexture = spriteTex;
-  ps.emitter = root;
-  ps.minEmitBox = new BABYLON.Vector3(-0.28, 0, -0.28);
-  ps.maxEmitBox = new BABYLON.Vector3(0.28, 0.1, 0.28);
-  if (kind === "fire") {
-    ps.color1 = new BABYLON.Color4(1, 0.72, 0.25, 0.95);
-    ps.color2 = new BABYLON.Color4(0.92, 0.32, 0.08, 0.9);
-    ps.colorDead = new BABYLON.Color4(0.25, 0.08, 0.04, 0);
-    ps.minSize = 0.35; ps.maxSize = 0.85;
-    ps.minLifeTime = 0.35; ps.maxLifeTime = 0.8;
-    ps.emitRate = 130;
-    ps.direction1 = new BABYLON.Vector3(-0.25, 2.2, -0.25);
-    ps.direction2 = new BABYLON.Vector3(0.25, 3.4, 0.25);
-    ps.minEmitPower = 0.7; ps.maxEmitPower = 1.3;
-    ps.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD;
-  } else if (kind === "smoke") {
-    ps.color1 = new BABYLON.Color4(0.55, 0.56, 0.6, 0.32);
-    ps.color2 = new BABYLON.Color4(0.72, 0.73, 0.76, 0.22);
-    ps.colorDead = new BABYLON.Color4(0.8, 0.8, 0.82, 0);
-    ps.minSize = 0.7; ps.maxSize = 1.7;
-    ps.minLifeTime = 1.6; ps.maxLifeTime = 3.2;
-    ps.emitRate = 42;
-    ps.direction1 = new BABYLON.Vector3(-0.3, 1.4, -0.3);
-    ps.direction2 = new BABYLON.Vector3(0.55, 2.1, 0.3);
-    ps.minEmitPower = 0.6; ps.maxEmitPower = 1.1;
-  } else { /* sparks */
-    ps.color1 = new BABYLON.Color4(1, 0.88, 0.45, 1);
-    ps.color2 = new BABYLON.Color4(1, 0.6, 0.2, 1);
-    ps.colorDead = new BABYLON.Color4(0.6, 0.25, 0.05, 0);
-    ps.minSize = 0.05; ps.maxSize = 0.14;
-    ps.minLifeTime = 0.5; ps.maxLifeTime = 1.3;
-    ps.emitRate = 90;
-    ps.direction1 = new BABYLON.Vector3(-1.6, 2.4, -1.6);
-    ps.direction2 = new BABYLON.Vector3(1.6, 4.2, 1.6);
-    ps.minEmitPower = 0.8; ps.maxEmitPower = 1.6;
-    ps.gravity = new BABYLON.Vector3(0, -6.5, 0);
-    ps.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD;
+function makeParticles(kind, root){
+  const count = kind==="smoke"?180:kind==="fire"?260:200;
+  const ps = new BABYLON.ParticleSystem(kind+"PS",count,scene);
+  ps.particleTexture = spriteTex; ps.emitter = root;
+  ps.minEmitBox = new BABYLON.Vector3(-0.28,0,-0.28);
+  ps.maxEmitBox = new BABYLON.Vector3(0.28,0.1,0.28);
+  if (kind==="fire"){
+    ps.color1=new BABYLON.Color4(1,0.72,0.25,0.95); ps.color2=new BABYLON.Color4(0.92,0.32,0.08,0.9);
+    ps.colorDead=new BABYLON.Color4(0.25,0.08,0.04,0); ps.minSize=0.35; ps.maxSize=0.85;
+    ps.minLifeTime=0.35; ps.maxLifeTime=0.8; ps.emitRate=110;
+    ps.direction1=new BABYLON.Vector3(-0.25,2.2,-0.25); ps.direction2=new BABYLON.Vector3(0.25,3.4,0.25);
+    ps.minEmitPower=0.7; ps.maxEmitPower=1.3; ps.blendMode=BABYLON.ParticleSystem.BLENDMODE_ADD;
+  } else if (kind==="smoke"){
+    ps.color1=new BABYLON.Color4(0.55,0.56,0.6,0.32); ps.color2=new BABYLON.Color4(0.72,0.73,0.76,0.22);
+    ps.colorDead=new BABYLON.Color4(0.8,0.8,0.82,0); ps.minSize=0.7; ps.maxSize=1.7;
+    ps.minLifeTime=1.6; ps.maxLifeTime=3.2; ps.emitRate=36;
+    ps.direction1=new BABYLON.Vector3(-0.3,1.4,-0.3); ps.direction2=new BABYLON.Vector3(0.55,2.1,0.3);
+    ps.minEmitPower=0.6; ps.maxEmitPower=1.1;
+  } else {
+    ps.color1=new BABYLON.Color4(1,0.88,0.45,1); ps.color2=new BABYLON.Color4(1,0.6,0.2,1);
+    ps.colorDead=new BABYLON.Color4(0.6,0.25,0.05,0); ps.minSize=0.05; ps.maxSize=0.14;
+    ps.minLifeTime=0.5; ps.maxLifeTime=1.3; ps.emitRate=80;
+    ps.direction1=new BABYLON.Vector3(-1.6,2.4,-1.6); ps.direction2=new BABYLON.Vector3(1.6,4.2,1.6);
+    ps.minEmitPower=0.8; ps.maxEmitPower=1.6; ps.gravity=new BABYLON.Vector3(0,-6.5,0);
+    ps.blendMode=BABYLON.ParticleSystem.BLENDMODE_ADD;
   }
-  ps.start();
-  return ps;
+  ps.start(); return ps;
 }
-
-function createRuntime(data) {
+function wedgeMesh(name){
+  /* unit wedge: slope rises from front (+Z bottom) to back (-Z top) */
+  const p = [
+    -0.5,0,0.5,  0.5,0,0.5,  0.5,0,-0.5,  -0.5,0,-0.5,      // bottom 0-3
+    -0.5,1,-0.5, 0.5,1,-0.5,                                // top back 4-5
+  ];
+  const idx = [0,2,1, 0,3,2,  3,5,2, 3,4,5,  0,1,5, 0,5,4,  0,4,3,  1,2,5];
+  const normals = [];
+  BABYLON.VertexData.ComputeNormals(p, idx, normals);
+  const vd = new BABYLON.VertexData();
+  vd.positions = p; vd.indices = idx; vd.normals = normals;
+  const mesh = new BABYLON.Mesh(name, scene);
+  vd.applyToMesh(mesh);
+  mesh.position.y = -0.5;
+  const wrap = new BABYLON.TransformNode(name+"Wrap", scene);
+  mesh.parent = wrap;
+  return { wrap, mesh };
+}
+function createRuntime(data){
   const root = new BABYLON.TransformNode(data.id, scene);
-  root.metadata = { id: data.id };
-  const rt = { data, root, meshes: [], colorMats: [], markerMeshes: [], light: null, particles: null, spinMesh: null };
-  const main = pbrMat(data.id + "_mat");
-  const addMesh = (mesh, mat, isColorMat, isMarker) => {
+  root.metadata = { id:data.id };
+  const rt = { data, root, meshes:[], colorMats:[], markerMeshes:[], light:null, particles:null, waterTex:null };
+  const main = pbrMat(data.id+"_mat");
+  const addMesh = (mesh, mat, isColor, isMarker) => {
     mesh.parent = root;
-    if (mat) mesh.material = mat;
-    mesh.receiveShadows = true;
-    mesh.metadata = { id: data.id };
-    rt.meshes.push(mesh);
-    if (isColorMat && mat && !rt.colorMats.includes(mat)) rt.colorMats.push(mat);
-    if (isMarker) rt.markerMeshes.push(mesh);
+    if (mat && mesh.material !== undefined) mesh.material = mat;
+    if (mesh.receiveShadows !== undefined) mesh.receiveShadows = true;
+    mesh.metadata = { id:data.id };
+    if (mesh instanceof BABYLON.Mesh) rt.meshes.push(mesh);
+    if (isColor && mat && !rt.colorMats.includes(mat)) rt.colorMats.push(mat);
+    if (isMarker && mesh instanceof BABYLON.Mesh) rt.markerMeshes.push(mesh);
     return mesh;
   };
   const B = BABYLON.MeshBuilder;
-  switch (data.type) {
-    case "cube": addMesh(B.CreateBox("m", { size: 1 }, scene), main, true); break;
-    case "sphere": addMesh(B.CreateSphere("m", { diameter: 1, segments: 24 }, scene), main, true); break;
-    case "cylinder": addMesh(B.CreateCylinder("m", { diameter: 1, height: 1, tessellation: 24 }, scene), main, true); break;
-    case "plane": {
-      const m = addMesh(B.CreateGround("m", { width: 1, height: 1 }, scene), main, true);
-      main.sideOrientation = BABYLON.Mesh.DOUBLESIDE;
-      m.receiveShadows = true;
-      break;
-    }
-    case "cone": addMesh(B.CreateCylinder("m", { diameterTop: 0, diameterBottom: 1, height: 1, tessellation: 24 }, scene), main, true); break;
-    case "torus": addMesh(B.CreateTorus("m", { diameter: 1.1, thickness: 0.34, tessellation: 28 }, scene), main, true); break;
+  if (data.shape === "wedge"){
+    const w = wedgeMesh("m");
+    w.wrap.parent = root;
+    w.mesh.material = main; w.mesh.receiveShadows = true;
+    w.mesh.metadata = { id:data.id };
+    rt.meshes.push(w.mesh); rt.colorMats.push(main);
+    main.sideOrientation = BABYLON.Mesh.DOUBLESIDE;
+  } else switch (data.type){
+    case "cube": addMesh(B.CreateBox("m",{size:1},scene), main, true); break;
+    case "sphere": addMesh(B.CreateSphere("m",{diameter:1,segments:22},scene), main, true); break;
+    case "cylinder": addMesh(B.CreateCylinder("m",{diameter:1,height:1,tessellation:22},scene), main, true); break;
+    case "plane": { const m = addMesh(B.CreateGround("m",{width:1,height:1},scene), main, true);
+      main.sideOrientation = BABYLON.Mesh.DOUBLESIDE; break; }
+    case "cone": addMesh(B.CreateCylinder("m",{diameterTop:0,diameterBottom:1,height:1,tessellation:22},scene), main, true); break;
+    case "torus": addMesh(B.CreateTorus("m",{diameter:1.1,thickness:0.34,tessellation:26},scene), main, true); break;
     case "tree": {
-      const trunk = addMesh(B.CreateCylinder("trunk", { diameterTop: 0.26, diameterBottom: 0.4, height: 1.7, tessellation: 10 }, scene),
-        stdMat(data.id + "_trunk", "#6b4a2f"));
-      trunk.position.y = 0.85;
-      const leaf2 = pbrMat(data.id + "_leaf2");
-      const blobs = [[0, 2.6, 0, 2.3, main], [0.75, 2.0, 0.3, 1.5, leaf2], [-0.7, 2.1, -0.25, 1.4, leaf2], [0.1, 3.4, -0.2, 1.5, main]];
-      for (const [x, y, z, d, mat] of blobs) {
-        const m = addMesh(B.CreateSphere("leaf", { diameter: d, segments: 12 }, scene), mat, true);
-        m.position.set(x, y, z); m.scaling.y = 0.88;
-      }
-      break;
-    }
+      const trunk = addMesh(B.CreateCylinder("trunk",{diameterTop:0.26,diameterBottom:0.4,height:1.7,tessellation:10},scene),
+        stdMat(data.id+"_trunk","#6b4a2f")); trunk.position.y = 0.85;
+      const leaf2 = pbrMat(data.id+"_leaf2");
+      for (const [x,y,z,d,mat] of [[0,2.6,0,2.3,main],[0.75,2.0,0.3,1.5,leaf2],[-0.7,2.1,-0.25,1.4,leaf2],[0.1,3.4,-0.2,1.5,main]]){
+        const m = addMesh(B.CreateSphere("leaf",{diameter:d,segments:12},scene), mat, true);
+        m.position.set(x,y,z); m.scaling.y = 0.88;
+      } break; }
     case "rock": {
-      const m = addMesh(B.CreateIcoSphere("m", { radius: 0.62, subdivisions: 1, flat: true }, scene), main, true);
+      const m = addMesh(B.CreateIcoSphere("m",{radius:0.62,subdivisions:1,flat:true},scene), main, true);
       const pos = m.getVerticesData(BABYLON.VertexBuffer.PositionKind);
       let s = 0; for (const ch of data.id) s += ch.charCodeAt(0);
-      for (let i = 0; i < pos.length; i += 3) {
-        const j = 0.82 + (((Math.sin(pos[i] * 12.9 + pos[i + 1] * 78.2 + s) * 43758.5) % 1) + 1) % 1 * 0.36;
-        pos[i] *= j; pos[i + 1] *= j * 0.85; pos[i + 2] *= j;
+      for (let i=0;i<pos.length;i+=3){
+        const j = 0.82 + (((Math.sin(pos[i]*12.9+pos[i+1]*78.2+s)*43758.5)%1)+1)%1*0.36;
+        pos[i]*=j; pos[i+1]*=j*0.85; pos[i+2]*=j;
       }
-      m.updateVerticesData(BABYLON.VertexBuffer.PositionKind, pos);
-      m.createNormals(true);
-      break;
-    }
+      m.updateVerticesData(BABYLON.VertexBuffer.PositionKind,pos); m.createNormals(true);
+      break; }
     case "house": {
-      const body = addMesh(B.CreateBox("body", { width: 5, height: 3, depth: 4.2 }, scene), main, true);
-      body.position.y = 1.5;
-      const roof = addMesh(B.CreateCylinder("roof", { diameterTop: 0, diameterBottom: 4.6, height: 1.9, tessellation: 4 }, scene),
-        stdMat(data.id + "_roof", "#7c4234"));
-      roof.position.y = 3.95; roof.rotation.y = Math.PI / 4; roof.scaling.set(1.28, 1, 1.06);
-      const door = addMesh(B.CreateBox("door", { width: 0.95, height: 1.9, depth: 0.1 }, scene),
-        stdMat(data.id + "_door", "#5a4030"));
-      door.position.set(-1.1, 0.95, 2.13);
-      for (const wx of [1.2, -1.9]) {
-        const win = addMesh(B.CreateBox("win", { width: 0.95, height: 0.95, depth: 0.08 }, scene),
-          stdMat(data.id + "_win", "#ffe2a8", 0.55));
-        win.position.set(wx, 1.85, 2.13);
+      const body = addMesh(B.CreateBox("body",{width:5,height:3,depth:4.2},scene), main, true); body.position.y=1.5;
+      const roof = addMesh(B.CreateCylinder("roof",{diameterTop:0,diameterBottom:4.6,height:1.9,tessellation:4},scene),
+        stdMat(data.id+"_roof","#7c4234"));
+      roof.position.y=3.95; roof.rotation.y=Math.PI/4; roof.scaling.set(1.28,1,1.06);
+      const door = addMesh(B.CreateBox("door",{width:0.95,height:1.9,depth:0.1},scene), stdMat(data.id+"_door","#5a4030"));
+      door.position.set(-1.1,0.95,2.13);
+      for (const wx of [1.2,-1.9]){
+        const win = addMesh(B.CreateBox("win",{width:0.95,height:0.95,depth:0.08},scene), stdMat(data.id+"_win","#ffe2a8",0.55));
+        win.position.set(wx,1.85,2.13);
       }
-      const step = addMesh(B.CreateBox("step", { width: 5.6, height: 0.22, depth: 4.8 }, scene),
-        stdMat(data.id + "_step", "#9a958c"));
-      step.position.y = 0.11;
-      break;
-    }
+      const step = addMesh(B.CreateBox("step",{width:5.6,height:0.22,depth:4.8},scene), stdMat(data.id+"_step","#9a958c"));
+      step.position.y=0.11; break; }
     case "coin": {
-      const m = addMesh(B.CreateCylinder("m", { diameter: 0.9, height: 0.13, tessellation: 28 }, scene), main, true);
-      m.rotation.x = Math.PI / 2;
-      const inner = addMesh(B.CreateCylinder("inner", { diameter: 0.62, height: 0.16, tessellation: 24 }, scene), main, true);
-      inner.rotation.x = Math.PI / 2;
-      rt.spinMesh = root; // whole coin spins around Y in render loop (visual only)
-      break;
-    }
+      const m = addMesh(B.CreateCylinder("m",{diameter:0.9,height:0.13,tessellation:26},scene), main, true);
+      m.rotation.x = Math.PI/2;
+      const inner = addMesh(B.CreateCylinder("inner",{diameter:0.62,height:0.16,tessellation:22},scene), main, true);
+      inner.rotation.x = Math.PI/2; break; }
     case "trigger": {
-      const m = addMesh(B.CreateBox("m", { size: 1 }, scene), null, false, true);
-      const tm = new BABYLON.StandardMaterial(data.id + "_trig", scene);
-      tm.diffuseColor = BABYLON.Color3.FromHexString(data.color);
-      tm.emissiveColor = BABYLON.Color3.FromHexString(data.color).scale(0.5);
-      tm.alpha = 0.16; tm.disableLighting = true;
-      m.material = tm; m.receiveShadows = false;
-      rt.colorMats.push(tm);
-      break;
-    }
-    case "pointLight": case "spotLight": {
-      const marker = addMesh(B.CreateSphere("marker", { diameter: 0.34, segments: 14 }, scene),
-        stdMat(data.id + "_marker", "#ffd9a0", 1.4), false, true);
-      marker.receiveShadows = false;
-      if (data.type === "pointLight") {
-        rt.light = new BABYLON.PointLight(data.id + "_light", new BABYLON.Vector3(0, 0, 0), scene);
-      } else {
-        rt.light = new BABYLON.SpotLight(data.id + "_light", new BABYLON.Vector3(0, 0, 0),
-          new BABYLON.Vector3(0, -1, 0.25), rad(50), 2, scene);
-        const cone = addMesh(B.CreateCylinder("cone", { diameterTop: 0.12, diameterBottom: 1.5, height: 2.4, tessellation: 18, cap: BABYLON.Mesh.NO_CAP }, scene),
-          null, false, true);
-        const cm = new BABYLON.StandardMaterial(data.id + "_cone", scene);
-        cm.diffuseColor = new BABYLON.Color3(1, 0.92, 0.7); cm.alpha = 0.13;
-        cm.disableLighting = true; cm.sideOrientation = BABYLON.Mesh.DOUBLESIDE;
-        cone.material = cm; cone.position.y = -1.2; cone.receiveShadows = false;
-      }
-      rt.light.parent = root;
-      break;
-    }
-    case "camera": {
-      const body = addMesh(B.CreateBox("body", { width: 0.62, height: 0.42, depth: 0.85 }, scene),
-        stdMat(data.id + "_cam", "#3c414b"), false, true);
-      const lens = addMesh(B.CreateCylinder("lens", { diameter: 0.34, height: 0.4, tessellation: 16 }, scene),
-        stdMat(data.id + "_lens", "#5d7fa8", 0.4), false, true);
-      lens.rotation.x = Math.PI / 2; lens.position.z = 0.6;
-      break;
-    }
-    case "playerStart": {
-      const cap = addMesh(B.CreateCapsule("cap", { radius: 0.36, height: 1.75, tessellation: 14 }, scene), null, false, true);
-      const cm = new BABYLON.StandardMaterial(data.id + "_ps", scene);
-      cm.diffuseColor = BABYLON.Color3.FromHexString("#3fae6a");
-      cm.emissiveColor = BABYLON.Color3.FromHexString("#3fae6a").scale(0.35);
-      cm.alpha = 0.55;
-      cap.material = cm; cap.position.y = 0.9; cap.receiveShadows = false;
-      const ring = addMesh(B.CreateTorus("ring", { diameter: 1.5, thickness: 0.07, tessellation: 32 }, scene),
-        stdMat(data.id + "_ring", "#3fae6a", 0.7), false, true);
-      ring.rotation.x = Math.PI / 2; ring.position.y = 0.05; ring.receiveShadows = false;
-      const arrow = addMesh(B.CreateCylinder("arrow", { diameterTop: 0, diameterBottom: 0.42, height: 0.7, tessellation: 14 }, scene),
-        stdMat(data.id + "_arrow", "#3fae6a", 0.7), false, true);
-      arrow.rotation.x = Math.PI / 2; arrow.position.set(0, 0.12, 1.15); arrow.receiveShadows = false;
-      break;
-    }
-    case "water": {
-      const m = addMesh(B.CreateGround("m", { width: 1, height: 1, subdivisions: 24 }, scene), main, true);
+      const m = addMesh(B.CreateBox("m",{size:1},scene), null, false, true);
+      const tm = new BABYLON.StandardMaterial(data.id+"_trig",scene);
+      tm.alpha = 0.16; tm.disableLighting = true; m.material = tm; m.receiveShadows = false;
+      rt.colorMats.push(tm); break; }
+    case "sound": {
+      const m = addMesh(B.CreateSphere("marker",{diameter:0.5,segments:14},scene),
+        stdMat(data.id+"_snd","#8b5cf6",0.9), false, true);
       m.receiveShadows = false;
-      const dt = new BABYLON.DynamicTexture(data.id + "_waterTex", { width: 256, height: 256 }, scene, true);
-      const ctx = dt.getContext();
-      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, 256, 256);
-      ctx.strokeStyle = "rgba(190,225,245,0.85)"; ctx.lineWidth = 3;
-      for (let i = 0; i < 26; i++) {
-        const y = (i * 37) % 256, x = (i * 61) % 200;
-        ctx.beginPath();
-        for (let px = 0; px <= 56; px += 8) ctx.lineTo(x + px, y + Math.sin(px * 0.35 + i) * 3.2);
-        ctx.stroke();
+      const ring = addMesh(B.CreateTorus("ring",{diameter:0.95,thickness:0.06,tessellation:24},scene),
+        stdMat(data.id+"_ring","#8b5cf6",0.7), false, true);
+      ring.rotation.x = Math.PI/2; ring.position.y = -0.45; ring.receiveShadows = false;
+      break; }
+    case "pointLight": case "spotLight": {
+      const marker = addMesh(B.CreateSphere("marker",{diameter:0.34,segments:14},scene),
+        stdMat(data.id+"_marker","#ffd9a0",1.4), false, true);
+      marker.receiveShadows = false;
+      if (data.type==="pointLight") rt.light = new BABYLON.PointLight(data.id+"_light",new BABYLON.Vector3(0,0,0),scene);
+      else {
+        rt.light = new BABYLON.SpotLight(data.id+"_light",new BABYLON.Vector3(0,0,0),
+          new BABYLON.Vector3(0,-1,0.25),rad(50),2,scene);
+        const cone = addMesh(B.CreateCylinder("cone",{diameterTop:0.12,diameterBottom:1.5,height:2.4,tessellation:18,cap:BABYLON.Mesh.NO_CAP},scene),
+          null,false,true);
+        const cm = new BABYLON.StandardMaterial(data.id+"_cone",scene);
+        cm.diffuseColor=new BABYLON.Color3(1,0.92,0.7); cm.alpha=0.13;
+        cm.disableLighting=true; cm.sideOrientation=BABYLON.Mesh.DOUBLESIDE;
+        cone.material=cm; cone.position.y=-1.2; cone.receiveShadows=false;
       }
-      dt.update();
-      dt.uScale = 3; dt.vScale = 3;
-      dt.wrapU = dt.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
-      main.albedoTexture = dt;
-      main.metallic = 0.1; main.roughness = 0.16;
-      rt.waterTex = dt;
-      break;
-    }
+      rt.light.parent = root; break; }
+    case "camera": {
+      addMesh(B.CreateBox("body",{width:0.62,height:0.42,depth:0.85},scene), stdMat(data.id+"_cam","#3c414b"), false, true);
+      const lens = addMesh(B.CreateCylinder("lens",{diameter:0.34,height:0.4,tessellation:16},scene),
+        stdMat(data.id+"_lens","#5d7fa8",0.4), false, true);
+      lens.rotation.x=Math.PI/2; lens.position.z=0.6; break; }
+    case "playerStart": {
+      const cap = addMesh(B.CreateCapsule("cap",{radius:0.36,height:1.75,tessellation:14},scene), null, false, true);
+      const cm = new BABYLON.StandardMaterial(data.id+"_ps",scene);
+      cm.diffuseColor=BABYLON.Color3.FromHexString("#3fae6a");
+      cm.emissiveColor=BABYLON.Color3.FromHexString("#3fae6a").scale(0.35); cm.alpha=0.55;
+      cap.material=cm; cap.position.y=0.9; cap.receiveShadows=false;
+      const ring = addMesh(B.CreateTorus("ring",{diameter:1.5,thickness:0.07,tessellation:30},scene),
+        stdMat(data.id+"_ring","#3fae6a",0.7), false, true);
+      ring.rotation.x=Math.PI/2; ring.position.y=0.05; ring.receiveShadows=false;
+      const arrow = addMesh(B.CreateCylinder("arrow",{diameterTop:0,diameterBottom:0.42,height:0.7,tessellation:14},scene),
+        stdMat(data.id+"_arrow","#3fae6a",0.7), false, true);
+      arrow.rotation.x=Math.PI/2; arrow.position.set(0,0.12,1.15); arrow.receiveShadows=false;
+      break; }
+    case "water": {
+      const m = addMesh(B.CreateGround("m",{width:1,height:1,subdivisions:8},scene), main, true);
+      m.receiveShadows=false; main.sideOrientation=BABYLON.Mesh.DOUBLESIDE;
+      main.specularColor=new BABYLON.Color3(0.5,0.5,0.5); main.specularPower=80; break; }
     case "fire": case "smoke": case "sparks": {
-      const base = addMesh(B.CreateCylinder("base", { diameter: 0.85, height: 0.22, tessellation: 14 }, scene),
-        stdMat(data.id + "_base", data.type === "smoke" ? "#6a6e76" : "#4c3a2c"), false, data.type !== "fire");
-      base.position.y = 0.08;
-      rt.particles = makeParticles(data.type, root);
-      break;
-    }
+      const base = addMesh(B.CreateCylinder("base",{diameter:0.85,height:0.22,tessellation:14},scene),
+        stdMat(data.id+"_base", data.type==="smoke"?"#6a6e76":"#4c3a2c"), false, data.type!=="fire");
+      base.position.y=0.08;
+      rt.particles = makeParticles(data.type, root); break; }
+    default: addMesh(B.CreateBox("m",{size:1},scene), main, true); break;
   }
   applyData(rt);
   return rt;
 }
-
-function applyData(rt) {
+function applyData(rt){
   const d = rt.data;
-  rt.root.position.set(d.pos[0], d.pos[1], d.pos[2]);
-  rt.root.rotation.set(rad(d.rot[0]), rad(d.rot[1]), rad(d.rot[2]));
-  rt.root.scaling.set(d.scale[0], d.scale[1], d.scale[2]);
+  rt.root.position.set(d.pos[0],d.pos[1],d.pos[2]);
+  rt.root.rotation.set(rad(d.rot[0]),rad(d.rot[1]),rad(d.rot[2]));
+  rt.root.scaling.set(d.scale[0],d.scale[1],d.scale[2]);
   rt.root.setEnabled(d.visible);
-  const col = BABYLON.Color3.FromHexString(d.color);
-  for (const m of rt.colorMats) {
-    if (m instanceof BABYLON.PBRMaterial) {
-      m.albedoColor = col;
-      m.metallic = d.metallic;
-      m.roughness = d.roughness;
+  let col;
+  try { col = BABYLON.Color3.FromHexString(d.color); } catch(e){ col = new BABYLON.Color3(0.7,0.7,0.7); }
+  for (const m of rt.colorMats){
+    if (m instanceof BABYLON.StandardMaterial && d.type!=="trigger"){
+      m.diffuseColor = col;
       m.emissiveColor = col.scale(d.emissive);
       m.alpha = d.opacity;
-      m.transparencyMode = d.opacity < 1 ? BABYLON.PBRMaterial.PBRMATERIAL_ALPHABLEND : BABYLON.PBRMaterial.PBRMATERIAL_OPAQUE;
+      const spec = 0.08 + d.metallic*0.55;
+      m.specularColor = new BABYLON.Color3(spec,spec,spec);
+      m.specularPower = 8 + (1-d.roughness)*90;
     } else {
       m.diffuseColor = col;
-      m.emissiveColor = col.scale(Math.max(0.4, d.emissive));
-      if (d.type === "trigger") m.alpha = 0.16;
+      m.emissiveColor = col.scale(Math.max(0.4,d.emissive));
+      if (d.type==="trigger") m.alpha = 0.16;
     }
   }
-  for (const mesh of rt.meshes) {
+  for (const mesh of rt.meshes){
     const isMarker = rt.markerMeshes.includes(mesh);
-    mesh.castShadow = d.castShadow && !isMarker && d.visible;
-    if (shadowGen) {
+    mesh.castShadow = d.castShadow && !isMarker && d.visible && state.env.shadows;
+    if (shadowGen){
       if (mesh.castShadow) shadowGen.addShadowCaster(mesh);
       else shadowGen.removeShadowCaster(mesh);
     }
   }
-  if (rt.light) {
-    rt.light.diffuse = BABYLON.Color3.FromHexString(d.light.color);
-    rt.light.intensity = d.light.intensity;
-    rt.light.range = d.light.range;
-    if (rt.light instanceof BABYLON.SpotLight) {
-      rt.light.angle = rad(d.light.angle);
-      const q = BABYLON.Quaternion.FromEulerAngles(rad(d.rot[0]), rad(d.rot[1]), rad(d.rot[2]));
-      rt.light.direction = new BABYLON.Vector3(0, -1, 0.25).applyRotationQuaternion(q).normalize();
-    }
+  if (rt.light){
+    try { rt.light.diffuse = BABYLON.Color3.FromHexString(d.light.color); } catch(e){}
+    rt.light.intensity = d.light.intensity; rt.light.range = d.light.range;
+    if (rt.light instanceof BABYLON.SpotLight) rt.light.angle = rad(d.light.angle);
     rt.light.setEnabled(d.visible);
   }
-  if (rt.particles) {
-    if (d.visible) rt.particles.start(); else rt.particles.stop();
-  }
+  if (rt.particles){ if (d.visible) rt.particles.start(); else rt.particles.stop(); }
 }
-
-function disposeRuntime(rt) {
+function disposeRuntime(rt){
   if (rt.particles) rt.particles.dispose();
   if (rt.light) rt.light.dispose();
-  for (const m of rt.meshes) { if (shadowGen) shadowGen.removeShadowCaster(m); m.dispose(false, true); }
+  for (const m of rt.meshes){ if (shadowGen) shadowGen.removeShadowCaster(m); m.dispose(false,true); }
   rt.root.dispose();
 }
-
-/* rain (environment) */
 let rainPS = null;
-function setRain(on) {
-  if (on && !rainPS) {
-    rainPS = new BABYLON.ParticleSystem("rainPS", 2600, scene);
+function setRain(on){
+  if (on && !rainPS){
+    rainPS = new BABYLON.ParticleSystem("rainPS",2200,scene);
     rainPS.particleTexture = spriteTex;
-    rainPS.emitter = new BABYLON.Vector3(0, 26, 0);
-    rainPS.minEmitBox = new BABYLON.Vector3(-34, 0, -34);
-    rainPS.maxEmitBox = new BABYLON.Vector3(34, 4, 34);
-    rainPS.color1 = new BABYLON.Color4(0.75, 0.85, 1, 0.55);
-    rainPS.color2 = new BABYLON.Color4(0.65, 0.78, 0.95, 0.4);
-    rainPS.colorDead = new BABYLON.Color4(0.7, 0.8, 0.95, 0);
-    rainPS.minSize = 0.05; rainPS.maxSize = 0.11;
-    rainPS.minLifeTime = 0.9; rainPS.maxLifeTime = 1.25;
-    rainPS.emitRate = 1500;
-    rainPS.direction1 = new BABYLON.Vector3(-1.2, -26, 0);
-    rainPS.direction2 = new BABYLON.Vector3(-0.6, -30, 0.4);
-    rainPS.minEmitPower = 0.9; rainPS.maxEmitPower = 1.1;
-    rainPS.gravity = new BABYLON.Vector3(0, -9, 0);
+    rainPS.emitter = new BABYLON.Vector3(0,26,0);
+    rainPS.minEmitBox = new BABYLON.Vector3(-34,0,-34);
+    rainPS.maxEmitBox = new BABYLON.Vector3(34,4,34);
+    rainPS.color1=new BABYLON.Color4(0.75,0.85,1,0.55); rainPS.color2=new BABYLON.Color4(0.65,0.78,0.95,0.4);
+    rainPS.colorDead=new BABYLON.Color4(0.7,0.8,0.95,0);
+    rainPS.minSize=0.05; rainPS.maxSize=0.11; rainPS.minLifeTime=0.9; rainPS.maxLifeTime=1.25;
+    rainPS.emitRate=1300;
+    rainPS.direction1=new BABYLON.Vector3(-1.2,-26,0); rainPS.direction2=new BABYLON.Vector3(-0.6,-30,0.4);
+    rainPS.minEmitPower=0.9; rainPS.maxEmitPower=1.1; rainPS.gravity=new BABYLON.Vector3(0,-9,0);
     rainPS.start();
-  } else if (!on && rainPS) {
-    rainPS.dispose(); rainPS = null;
-  }
+  } else if (!on && rainPS){ rainPS.dispose(); rainPS=null; }
 }
 
-/* ---------------- Environment / quality ---------------- */
-let pipeline = null;
-function rebuildPipeline() {
-  if (pipeline) { pipeline.dispose(); pipeline = null; }
-  const preset = state.env.preset;
-  pipeline = new BABYLON.DefaultRenderingPipeline("pipeline", true, scene, [camera]);
-  pipeline.samples = (preset === "high" || preset === "ultra") ? 4 : 1;
-  pipeline.fxaaEnabled = preset !== "low";
-  pipeline.bloomEnabled = state.env.bloomOn;
-  pipeline.bloomThreshold = 0.82;
-  pipeline.bloomWeight = state.env.bloom;
-  pipeline.bloomKernel = 48;
-  pipeline.bloomScale = 0.5;
-  pipeline.imageProcessingEnabled = true;
-  pipeline.imageProcessing.toneMappingEnabled = true;
-  pipeline.imageProcessing.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
-  pipeline.imageProcessing.exposure = 1.0;
-  pipeline.imageProcessing.contrast = 1.05;
-}
-const SHADOW_SIZES = { low: 512, medium: 1024, high: 2048, ultra: 2048 };
-function rebuildShadows() {
-  if (shadowGen) { shadowGen.dispose(); shadowGen = null; }
-  const size = SHADOW_SIZES[state.env.shadowQuality] || 1024;
-  shadowGen = new BABYLON.ShadowGenerator(size, sun);
-  shadowGen.useBlurExponentialShadowMap = state.env.shadowQuality !== "low";
-  shadowGen.blurKernel = state.env.shadowQuality === "ultra" ? 48 : 24;
-  shadowGen.bias = 0.0006;
+/* ---------------- Environment / lighting service ---------------- */
+const SHADOW_SIZES = { low:512, medium:1024, high:2048, ultra:2048 };
+function rebuildShadows(){
+  if (shadowGen){ shadowGen.dispose(); shadowGen=null; }
+  shadowGen = new BABYLON.ShadowGenerator(SHADOW_SIZES[state.env.shadowQuality]||1024, sun);
+  shadowGen.usePoissonSampling = true; shadowGen.bias = 0.0006;
+  sun.shadowEnabled = state.env.shadows;
   for (const rt of runtime.values()) applyData(rt);
 }
-function applyPreset(name) {
-  state.env.preset = name;
-  const scaling = { low: 1.8, medium: 1.3, high: 1.0, ultra: 0.8 }[name] || 1.3;
-  engine.setHardwareScalingLevel(scaling / Math.min(window.devicePixelRatio || 1, 2));
-  state.env.shadowQuality = name;
-  state.env.bloomOn = name !== "low";
-  rebuildShadows();
-  rebuildPipeline();
-  applyEnvironment();
-}
-function applyEnvironment() {
-  const env = state.env;
-  const t = env.timeOfDay;                       // 0..24
-  const sunAngle = ((t - 6) / 12) * Math.PI;     // sunrise 6, sunset 18
-  const elev = Math.sin(sunAngle);               // -1..1
-  const dayF = clamp(elev * 1.6 + 0.25, 0, 1);
-  const duskF = clamp(1 - Math.abs(elev) * 3.2, 0, 1) * (elev > -0.25 ? 1 : 0);
-  const sx = Math.cos(sunAngle) * 90, sy = Math.max(elev, -0.35) * 95 + 6, sz = 38;
-  sun.position.set(sx, sy, sz);
-  sun.direction = new BABYLON.Vector3(-sx, -sy, -sz).normalize();
-  sun.intensity = lerp(0.14, 2.05, dayF);
-  sun.diffuse = BABYLON.Color3.Lerp(new BABYLON.Color3(1, 0.55, 0.32),
-    new BABYLON.Color3(1, 0.96, 0.88), clamp(elev * 2.2, 0, 1));
-  if (elev < -0.08) sun.diffuse = new BABYLON.Color3(0.55, 0.65, 0.9); // moonlight
-  hemi.intensity = lerp(0.16, 0.55, dayF);
-  hemi.diffuse = BABYLON.Color3.Lerp(new BABYLON.Color3(0.4, 0.48, 0.72),
-    new BABYLON.Color3(0.85, 0.92, 1), dayF);
-  hemi.groundColor = BABYLON.Color3.Lerp(new BABYLON.Color3(0.1, 0.1, 0.14),
-    new BABYLON.Color3(0.42, 0.46, 0.36), dayF);
-  let sky = BABYLON.Color3.Lerp(new BABYLON.Color3(0.05, 0.07, 0.16),
-    new BABYLON.Color3(0.45, 0.68, 0.9), dayF);
-  sky = BABYLON.Color3.Lerp(sky, new BABYLON.Color3(0.96, 0.58, 0.36), duskF * 0.55);
-  scene.clearColor = new BABYLON.Color4(sky.r, sky.g, sky.b, 1);
-  scene.fogColor = BABYLON.Color3.Lerp(sky, new BABYLON.Color3(1, 1, 1), 0.22);
-  scene.fogDensity = env.fog;
-  sunDisc.position.set(sx * 2.6, sy * 2.6, sz * 2.6);
+function applyEnvironment(){
+  const env = state.env, t = env.timeOfDay;
+  const sunAngle = ((t-6)/12)*Math.PI, elev = Math.sin(sunAngle);
+  const dayF = clamp(elev*1.6+0.25,0,1);
+  const duskF = clamp(1-Math.abs(elev)*3.2,0,1)*(elev>-0.25?1:0);
+  const sx = Math.cos(sunAngle)*90, sy = Math.max(elev,-0.35)*95+6, sz = 38;
+  sun.position.set(sx,sy,sz);
+  sun.direction = new BABYLON.Vector3(-sx,-sy,-sz).normalize();
+  sun.intensity = lerp(0.14,2.05,dayF);
+  sun.diffuse = BABYLON.Color3.Lerp(new BABYLON.Color3(1,0.55,0.32),
+    new BABYLON.Color3(1,0.96,0.88), clamp(elev*2.2,0,1));
+  if (elev < -0.08) sun.diffuse = new BABYLON.Color3(0.55,0.65,0.9);
+  sun.shadowEnabled = env.shadows;
+  hemi.intensity = lerp(0.16,0.55,dayF) * (env.ambient==null?1:env.ambient);
+  hemi.diffuse = BABYLON.Color3.Lerp(new BABYLON.Color3(0.4,0.48,0.72), new BABYLON.Color3(0.85,0.92,1), dayF);
+  hemi.groundColor = BABYLON.Color3.Lerp(new BABYLON.Color3(0.1,0.1,0.14), new BABYLON.Color3(0.42,0.46,0.36), dayF);
+  let sky = BABYLON.Color3.Lerp(new BABYLON.Color3(0.05,0.07,0.16), new BABYLON.Color3(0.45,0.68,0.9), dayF);
+  sky = BABYLON.Color3.Lerp(sky, new BABYLON.Color3(0.96,0.58,0.36), duskF*0.55);
+  if (env.skyColor){ try { sky = BABYLON.Color3.FromHexString(env.skyColor); } catch(e){} }
+  scene.clearColor = new BABYLON.Color4(sky.r,sky.g,sky.b,1);
+  scene.fogColor = BABYLON.Color3.Lerp(sky, new BABYLON.Color3(1,1,1), 0.22);
+  scene.fogDensity = env.fogOn ? env.fog : 0;
+  sunDisc.position.set(sx*2.6, sy*2.6, sz*2.6);
   sunDisc.setEnabled(elev > -0.12);
   sunDisc.material.emissiveColor = BABYLON.Color3.Lerp(
-    new BABYLON.Color3(1, 0.5, 0.25), new BABYLON.Color3(1, 0.92, 0.66), clamp(elev * 2.4, 0, 1));
-  if (pipeline) {
-    pipeline.bloomEnabled = env.bloomOn;
-    pipeline.bloomWeight = env.bloom;
-  }
+    new BABYLON.Color3(1,0.5,0.25), new BABYLON.Color3(1,0.92,0.66), clamp(elev*2.4,0,1));
   setRain(env.rain);
   if (gridMesh) gridMesh.setEnabled(env.grid && !playing);
 }
+function applyPreset(name){
+  state.env.preset = name;
+  const scaling = { low:1.8, medium:1.3, high:1.0, ultra:0.8 }[name] || 1.3;
+  engine.setHardwareScalingLevel(scaling/Math.min(window.devicePixelRatio||1,2));
+  state.env.shadowQuality = name;
+  rebuildShadows(); applyEnvironment();
+}
 
 /* ---------------- History / save ---------------- */
-function serialize() { return JSON.stringify(state); }
-function pushHistory() {
+function serialize(){ return JSON.stringify(state); }
+function pushHistory(){
   undoStack.push(serialize());
-  if (undoStack.length > 60) undoStack.shift();
-  redoStack.length = 0;
-  refreshUndoButtons();
+  if (undoStack.length>60) undoStack.shift();
+  redoStack.length = 0; refreshUndoButtons();
 }
-function refreshUndoButtons() {
-  $("#undoBtn").disabled = undoStack.length === 0;
-  $("#redoBtn").disabled = redoStack.length === 0;
+function refreshUndoButtons(){
+  $("#undoBtn").disabled = undoStack.length===0;
+  $("#redoBtn").disabled = redoStack.length===0;
 }
-function restoreFrom(json) {
-  state = JSON.parse(json);
-  if (!state.objects.some(o => o.id === selectedId)) selectedId = null;
-  rebuildAll();
-  scheduleSave();
+function restoreFrom(json){
+  state = normalizeState(JSON.parse(json));
+  if (!state.objects.some(o=>o.id===selectedId)) selectedId = null;
+  if (selectedGroupId && !state.objects.some(o=>o.groupId===selectedGroupId)) selectedGroupId = null;
+  rebuildAll(); scheduleSave();
 }
-function undo() {
-  if (!undoStack.length) return;
-  redoStack.push(serialize());
-  restoreFrom(undoStack.pop());
-  refreshUndoButtons();
-  logInfo("Undo");
-}
-function redo() {
-  if (!redoStack.length) return;
-  undoStack.push(serialize());
-  restoreFrom(redoStack.pop());
-  refreshUndoButtons();
-  logInfo("Redo");
-}
+function undo(){ if(!undoStack.length)return; redoStack.push(serialize()); restoreFrom(undoStack.pop()); refreshUndoButtons(); logInfo("Undo"); }
+function redo(){ if(!redoStack.length)return; undoStack.push(serialize()); restoreFrom(redoStack.pop()); refreshUndoButtons(); logInfo("Redo"); }
 let saveTimer = null;
-function scheduleSave() {
+function scheduleSave(){
   $("#saveStatus").textContent = "Saving…";
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      localStorage.setItem(LS_KEY, serialize());
-      const t = new Date();
-      $("#saveStatus").textContent = "Saved " +
-        String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
-    } catch (e) {
-      $("#saveStatus").textContent = "Save failed";
-      logWarn("Autosave failed: " + e.message);
-    }
-  }, 350);
+  saveTimer = setTimeout(()=>saveDraft(false), 350);
+}
+function saveDraft(announce){
+  try {
+    localStorage.setItem(LS_KEY, serialize());
+    const t = new Date();
+    $("#saveStatus").textContent = "Saved " + String(t.getHours()).padStart(2,"0")+":"+String(t.getMinutes()).padStart(2,"0");
+    if (announce) studioToast("Draft saved on this device.");
+  } catch(e){
+    $("#saveStatus").textContent = "Save failed";
+    logWarn("Autosave failed: " + e.message);
+  }
 }
 
 /* ---------------- Scene rebuild / selection ---------------- */
-function rebuildAll() {
+function rebuildAll(){
   for (const rt of runtime.values()) disposeRuntime(rt);
   runtime.clear();
-  buildTerrain();
+  buildTerrain(); buildGrid();
   for (const data of state.objects) runtime.set(data.id, createRuntime(data));
   $("#projectName").value = state.projectName;
-  document.title = state.projectName + " — NexaEngine";
-  applyEnvironment();
-  refreshHierarchy();
-  refreshInspector();
-  refreshWorld();
+  document.title = state.projectName + " — Nexa Studio";
+  applyEnvironment(); refreshSelectionUI();
+  if (openTabName) renderSheet(openTabName);
 }
-function getData(id) { return state.objects.find(o => o.id === id); }
-function select(id, openSheet) {
-  selectedId = id;
-  refreshHierarchy();
-  refreshInspector();
-  if (openSheet && window.innerWidth <= 860) openMobileSheet("edit");
+const getData = id => state.objects.find(o=>o.id===id);
+const groupParts = gid => state.objects.filter(o=>o.groupId===gid);
+function selectedParts(){
+  if (selectedGroupId) return groupParts(selectedGroupId);
+  const d = getData(selectedId);
+  return d ? [d] : [];
 }
-function refreshHierarchy() {
-  const box = $("#hierarchy");
-  box.innerHTML = "";
-  $("#objCount").textContent = state.objects.length;
-  for (const o of state.objects) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "hier-item" + (o.id === selectedId ? " selected" : "") + (o.visible ? "" : " is-hidden");
-    btn.innerHTML = '<span class="glyph"></span><span class="hier-name"></span><span class="hier-type"></span>';
-    btn.querySelector(".glyph").textContent = TYPES[o.type].glyph;
-    btn.querySelector(".hier-name").textContent = o.name;
-    btn.querySelector(".hier-type").textContent = TYPES[o.type].label;
-    btn.addEventListener("click", () => select(o.id));
-    btn.addEventListener("dblclick", () => focusObject(o.id));
-    box.appendChild(btn);
-  }
+function select(id){
+  selectedId = id; selectedGroupId = null; refreshSelectionUI();
+  if (openTabName==="explorer" || openTabName==="edit") renderSheet(openTabName);
 }
-function focusObject(id) {
-  const rt = runtime.get(id);
-  if (!rt) return;
-  camera.target.copyFrom(rt.root.position).addInPlace(new BABYLON.Vector3(0, 0.8, 0));
-  camera.radius = clamp(camera.radius, 7, 18);
+function selectGroup(gid){
+  selectedGroupId = gid; selectedId = null; refreshSelectionUI();
+  if (openTabName==="explorer" || openTabName==="edit") renderSheet(openTabName);
 }
-
-/* ---------------- Add / duplicate / delete ---------------- */
-function uniqueName(base) {
-  const names = new Set(state.objects.map(o => o.name));
+function refreshSelectionUI(){
+  const has = selectedParts().length>0 && !playing;
+  $("#modeBar").classList.toggle("hidden", !has);
+  $("#stepBar").classList.toggle("hidden", !has);
+  if (has) renderStepBar();
+}
+function focusParts(parts){
+  if (!parts.length) return;
+  const c = partsCenter(parts);
+  camera.target.set(c[0], c[1]+0.6, c[2]);
+  camera.radius = clamp(camera.radius, 8, 20);
+}
+function partsCenter(parts){
+  const c = [0,0,0];
+  for (const p of parts){ c[0]+=p.pos[0]; c[1]+=p.pos[1]; c[2]+=p.pos[2]; }
+  return c.map(v=>v/parts.length);
+}
+function uniqueName(base){
+  const names = new Set(state.objects.map(o=>o.name));
   if (!names.has(base)) return base;
-  let i = 2;
-  while (names.has(base + " " + i)) i++;
-  return base + " " + i;
+  let i=2; while (names.has(base+" "+i)) i++;
+  return base+" "+i;
 }
-function addObject(type) {
-  pushHistory();
+function insertOrigin(){
   const t = camera.target;
-  const x = Math.round(t.x + (Math.random() * 4 - 2));
-  const z = Math.round(t.z + (Math.random() * 4 - 2));
-  const data = newObjectData(type, uniqueName(TYPES[type].label),
-    [x, groundHeightAt(x, z) + TYPES[type].yOff, z]);
-  if (type === "water") data.pos[1] = groundHeightAt(x, z) + 0.15;
+  const x = Math.round(t.x*2)/2, z = Math.round(t.z*2)/2;
+  return [x, groundHeightAt(x,z), z];
+}
+function addObject(type, extra){
+  pushHistory();
+  const [x,gy,z] = insertOrigin();
+  const label = extra && extra.shape==="wedge" ? "Wedge" : TYPES[type].label;
+  const data = newObjectData(type, uniqueName(label),
+    [x, gy + TYPES[type].yOff, z], extra);
+  if (type==="water") data.pos[1] = gy + 0.18;
   state.objects.push(data);
   runtime.set(data.id, createRuntime(data));
-  selectedId = data.id;
-  refreshHierarchy(); refreshInspector(); scheduleSave();
-  logOk("Added " + data.name + " (" + TYPES[type].label + ")");
+  select(data.id); scheduleSave();
+  logOk("Inserted " + data.name);
   return data;
 }
-function duplicateSelected() {
-  const src = getData(selectedId);
-  if (!src) return;
-  pushHistory();
-  const copy = clone(src);
-  copy.id = uid();
-  copy.name = uniqueName(src.name + " copy");
-  copy.pos = [src.pos[0] + 1.6, src.pos[1], src.pos[2] + 1.6];
-  state.objects.push(copy);
-  runtime.set(copy.id, createRuntime(copy));
-  selectedId = copy.id;
-  refreshHierarchy(); refreshInspector(); scheduleSave();
-  logOk("Duplicated as " + copy.name);
+/* spec: [type,name,dx,dy,dz,sx,sy,sz,color,extra] dy = centre height above origin ground */
+function specToData(spec, origin, groupId, groupName){
+  const [type,name,dx,dy,dz,sx,sy,sz,color,extra] = spec;
+  const d = newObjectData(type, name, [origin[0]+dx, origin[1]+dy, origin[2]+dz], extra||{});
+  d.scale = [sx,sy,sz];
+  if (color) d.color = color;
+  d.groupId = groupId; d.groupName = groupName;
+  return d;
 }
-function deleteSelected() {
-  const src = getData(selectedId);
-  if (!src) return;
+function addModel(modelName, specs, origin){
   pushHistory();
-  const rt = runtime.get(src.id);
-  if (rt) { disposeRuntime(rt); runtime.delete(src.id); }
-  state.objects = state.objects.filter(o => o.id !== src.id);
-  selectedId = null;
-  refreshHierarchy(); refreshInspector(); scheduleSave();
-  logInfo("Deleted " + src.name);
+  const gid = "g"+uid();
+  const parts = specs.map(s => specToData(s, origin, gid, modelName));
+  for (const d of parts){ state.objects.push(d); runtime.set(d.id, createRuntime(d)); }
+  selectGroup(gid); scheduleSave();
+  logOk("Inserted " + modelName + " (" + parts.length + " parts)");
+  return gid;
+}
+function duplicateSelection(){
+  const parts = selectedParts();
+  if (!parts.length) return;
+  pushHistory();
+  const newGid = selectedGroupId ? "g"+uid() : null;
+  const copies = parts.map(src=>{
+    const c = clone(src);
+    c.id = uid();
+    c.name = uniqueName(src.name+" copy");
+    c.pos = [src.pos[0]+1.8, src.pos[1], src.pos[2]+1.8];
+    if (newGid){ c.groupId = newGid; c.groupName = (src.groupName||"Group")+" copy"; }
+    return c;
+  });
+  for (const c of copies){ state.objects.push(c); runtime.set(c.id, createRuntime(c)); }
+  if (newGid) selectGroup(newGid); else select(copies[0].id);
+  scheduleSave(); logOk("Duplicated " + copies.length + " part(s)");
+}
+function deleteSelection(){
+  const parts = selectedParts();
+  if (!parts.length) return;
+  pushHistory();
+  const ids = new Set(parts.map(p=>p.id));
+  for (const p of parts){ const rt = runtime.get(p.id); if (rt){ disposeRuntime(rt); runtime.delete(p.id); } }
+  state.objects = state.objects.filter(o=>!ids.has(o.id));
+  selectedId = null; selectedGroupId = null;
+  refreshSelectionUI(); scheduleSave();
+  if (openTabName) renderSheet(openTabName);
+  logInfo("Deleted " + parts.length + " part(s)");
+}
+function ungroupSelection(){
+  const parts = selectedGroupId ? groupParts(selectedGroupId) : [];
+  if (!parts.length) return;
+  pushHistory();
+  for (const p of parts){ p.groupId = null; p.groupName = null; }
+  selectedGroupId = null; selectedId = parts[0].id;
+  refreshSelectionUI(); scheduleSave();
+  if (openTabName) renderSheet(openTabName);
+  logOk("Ungrouped " + parts.length + " parts");
+}
+function applyMaterialTo(parts, matName){
+  const m = MATERIALS[matName]; if (!m) return;
+  for (const d of parts){
+    d.material = matName; d.metallic = m.metallic; d.roughness = m.roughness; d.emissive = m.emissive;
+    if (m.opacity!=null) d.opacity = m.opacity;
+    else if (d.opacity<1 && matName!=="glass" && matName!=="ice") d.opacity = 1;
+    const rt = runtime.get(d.id); if (rt) applyData(rt);
+  }
 }
 
-/* ---------------- Inspector ---------------- */
-const SCRIPT_PRESETS = {
-  spin: "// Spin around Y axis\nobj.rotation.y += dt * 1.6;",
-  bob: "// Bob up and down\nobj.position.y = obj.startY + Math.sin(time * 2.2) * 0.45;",
-  key: "// Move with arrow keys / WASD\nconst speed = 6;\nif (input.left) obj.position.x -= speed * dt;\nif (input.right) obj.position.x += speed * dt;\nif (input.up) obj.position.z += speed * dt;\nif (input.down) obj.position.z -= speed * dt;",
-};
-let preEditSnapshot = null;
-function armHistoryCapture(container) {
-  container.addEventListener("focusin", () => {
-    if (preEditSnapshot === null) preEditSnapshot = serialize();
-  });
-  container.addEventListener("change", () => {
-    if (preEditSnapshot !== null && preEditSnapshot !== serialize()) {
-      undoStack.push(preEditSnapshot);
-      if (undoStack.length > 60) undoStack.shift();
-      redoStack.length = 0;
-      refreshUndoButtons();
+/* ---------------- Toolbox models (original, built from parts) ---------------- */
+/* extra helpers */
+const X = (o)=>o;
+const TOOLBOX = [
+  { id:"house", icon:"⌂", label:"House", desc:"Walls, roof, door", specs:()=>[
+    ["cube","Floor",0,0.15,0,7,0.3,6,"#9a958c",{material:"stone"}],
+    ["cube","Back Wall",0,1.8,-2.8,7,3.3,0.4,"#e8dcc4"],
+    ["cube","Left Wall",-3.3,1.8,0,0.4,3.3,6,"#e8dcc4"],
+    ["cube","Right Wall",3.3,1.8,0,0.4,3.3,6,"#e8dcc4"],
+    ["cube","Front Wall L",-2.2,1.8,2.8,2.6,3.3,0.4,"#e8dcc4"],
+    ["cube","Front Wall R",2.2,1.8,2.8,2.6,3.3,0.4,"#e8dcc4"],
+    ["cube","Front Top",0,3.05,2.8,1.8,0.8,0.4,"#e8dcc4"],
+    ["cube","Door",0,1.35,2.8,1.5,2.4,0.18,"#8a5a3b",{material:"wood",tag:"door"}],
+    ["cube","Window L",-2.2,2.1,2.85,1.2,1.1,0.1,"#bfe3ff",{material:"glass",solid:false,opacity:0.4}],
+    ["cube","Window R",2.2,2.1,2.85,1.2,1.1,0.1,"#bfe3ff",{material:"glass",solid:false,opacity:0.4}],
+    ["cube","Roof L",-1.85,4.15,0,4.3,0.28,6.8,"#b04a38",{shape:"wedge",rot:[0,90,0]}],
+    ["cube","Roof R",1.85,4.15,0,4.3,0.28,6.8,"#b04a38",{shape:"wedge",rot:[0,-90,0]}],
+  ]},
+  { id:"tree", icon:"♣", label:"Tree", desc:"Trunk + leaves", specs:()=>[
+    ["cylinder","Trunk",0,1,0,0.55,2,0.55,"#6b4a2f",{material:"wood"}],
+    ["sphere","Leaves",0,3.1,0,2.6,2.4,2.6,"#2f7d3a"],
+    ["sphere","Leaves L",-0.9,2.4,0.3,1.6,1.5,1.6,"#359145"],
+    ["sphere","Leaves R",0.9,2.5,-0.3,1.5,1.4,1.5,"#2a7034"],
+  ]},
+  { id:"car", icon:"▭", label:"Car", desc:"With driver seat", specs:()=>[
+    ["cube","Car Body",0,0.75,0,2.1,0.75,4.2,"#2563eb",{material:"metal"}],
+    ["cube","Car Cabin",0,1.45,-0.2,1.8,0.75,2,"#bfe3ff",{material:"glass",opacity:0.45}],
+    ["cube","Driver Seat",0,1.15,0.4,0.9,0.35,0.9,"#16161c",{tag:"seat",solid:false}],
+    ["cylinder","Wheel FL",-1.05,0.42,1.35,0.85,0.35,0.85,"#16161c",{rot:[0,0,90],material:"rubber"}],
+    ["cylinder","Wheel FR",1.05,0.42,1.35,0.85,0.35,0.85,"#16161c",{rot:[0,0,90],material:"rubber"}],
+    ["cylinder","Wheel BL",-1.05,0.42,-1.35,0.85,0.35,0.85,"#16161c",{rot:[0,0,90],material:"rubber"}],
+    ["cylinder","Wheel BR",1.05,0.42,-1.35,0.85,0.35,0.85,"#16161c",{rot:[0,0,90],material:"rubber"}],
+    ["cube","Headlight L",-0.65,0.85,2.12,0.45,0.3,0.08,"#fff2cc",{material:"neon",emissive:1,solid:false}],
+    ["cube","Headlight R",0.65,0.85,2.12,0.45,0.3,0.08,"#fff2cc",{material:"neon",emissive:1,solid:false}],
+  ]},
+  { id:"chair", icon:"⌐", label:"Chair / Seat", desc:"Tap in Play to sit", specs:()=>[
+    ["cube","Seat",0,0.85,0,1.15,0.22,1.15,"#8a5a3b",{material:"wood",tag:"seat"}],
+    ["cube","Backrest",0,1.55,-0.52,1.15,1.25,0.18,"#8a5a3b",{material:"wood"}],
+    ["cube","Leg FL",-0.45,0.4,0.45,0.16,0.8,0.16,"#6b4a2f",{material:"wood"}],
+    ["cube","Leg FR",0.45,0.4,0.45,0.16,0.8,0.16,"#6b4a2f",{material:"wood"}],
+    ["cube","Leg BL",-0.45,0.4,-0.45,0.16,0.8,0.16,"#6b4a2f",{material:"wood"}],
+    ["cube","Leg BR",0.45,0.4,-0.45,0.16,0.8,0.16,"#6b4a2f",{material:"wood"}],
+  ]},
+  { id:"ladder", icon:"☰", label:"Ladder", desc:"Climb in Play", specs:()=>{
+    const s = [
+      ["cube","Ladder Rail L",-0.45,2.5,0,0.16,5,0.16,"#a67c52",{material:"wood",tag:"ladder",solid:false}],
+      ["cube","Ladder Rail R",0.45,2.5,0,0.16,5,0.16,"#a67c52",{material:"wood",tag:"ladder",solid:false}],
+    ];
+    for (let i=0;i<6;i++) s.push(["cylinder","Rung "+(i+1),0,0.55+i*0.8,0,0.13,0.95,0.13,"#c9a06a",{rot:[0,0,90],material:"wood",solid:false}]);
+    s.push(["cube","Top Platform",0,5.05,-1.1,2.2,0.25,2.2,"#8a9a7b",{}]);
+    return s;
+  }},
+  { id:"pool", icon:"≈", label:"Water Pool", desc:"Swim in Play", specs:()=>[
+    ["cube","Pool Floor",0,0.12,0,8,0.24,6,"#7dd3fc",{material:"stone"}],
+    ["cube","Pool Wall N",0,0.55,-3,8,1.1,0.4,"#e5e7eb",{material:"stone"}],
+    ["cube","Pool Wall S",0,0.55,3,8,1.1,0.4,"#e5e7eb",{material:"stone"}],
+    ["cube","Pool Wall W",-4,0.55,0,0.4,1.1,6,"#e5e7eb",{material:"stone"}],
+    ["cube","Pool Wall E",4,0.55,0,0.4,1.1,6,"#e5e7eb",{material:"stone"}],
+    ["water","Pool Water",0,0.78,0,7.4,0.3,5.4,"#1f7fbf",{tag:"water",opacity:0.65}],
+  ]},
+  { id:"coin", icon:"◉", label:"Coin", desc:"+1 coin on touch", specs:()=>[
+    ["coin","Coin",0,0.95,0,1,1,1,"#f0b23e",{tag:"coin"}],
+  ]},
+  { id:"spawn", icon:"⚑", label:"Spawn Point", desc:"Players start here", specs:()=>[
+    ["cube","Spawn Pad",0,0.12,0,2.4,0.24,2.4,"#3fae6a",{material:"neon",emissive:0.5}],
+    ["playerStart","Spawn Point",0,0.24,0,1,1,1,"#3fae6a",{tag:"spawn"}],
+  ]},
+  { id:"checkpoint", icon:"⚐", label:"Checkpoint", desc:"Respawn here", specs:()=>[
+    ["cube","Checkpoint Pad",0,0.14,0,2.6,0.28,2.6,"#f0b23e",{material:"neon",emissive:0.55,tag:"checkpoint"}],
+    ["cylinder","Flag Pole",1,1.7,-1,0.12,3.2,0.12,"#9ca3af",{material:"metal",solid:false}],
+    ["cube","Flag",1.55,3,-1,1.05,0.65,0.06,"#f0b23e",{solid:false}],
+  ]},
+  { id:"kill", icon:"✕", label:"Kill Brick", desc:"Touch = respawn", specs:()=>[
+    ["cube","Kill Brick",0,0.3,0,3,0.6,3,"#dc2626",{material:"neon",emissive:0.9,tag:"kill"}],
+  ]},
+  { id:"trampoline", icon:"⇑", label:"Trampoline", desc:"Bounce high", specs:()=>[
+    ["cube","Trampoline Base",0,0.25,0,3.2,0.5,3.2,"#2563eb",{}],
+    ["cube","Trampoline Pad",0,0.62,0,2.7,0.28,2.7,"#16161c",{material:"rubber",tag:"trampoline",tagData:{power:16}}],
+  ]},
+  { id:"door", icon:"▯", label:"Door", desc:"Opens near player", specs:()=>[
+    ["cube","Door Frame L",-1.05,1.5,0,0.35,3,0.45,"#6b4a2f",{material:"wood"}],
+    ["cube","Door Frame R",1.05,1.5,0,0.35,3,0.45,"#6b4a2f",{material:"wood"}],
+    ["cube","Door Frame Top",0,3.1,0,2.45,0.35,0.45,"#6b4a2f",{material:"wood"}],
+    ["cube","Door",0,1.45,0,1.75,2.9,0.16,"#a67c52",{material:"wood",tag:"door"}],
+    ["sphere","Door Knob",0.65,1.45,0.18,0.22,0.22,0.22,"#f0b23e",{material:"metal",solid:false}],
+  ]},
+  { id:"table", icon:"⊓", label:"Table", desc:"Wooden table", specs:()=>[
+    ["cube","Table Top",0,1.05,0,2.6,0.18,1.5,"#a67c52",{material:"wood"}],
+    ["cube","Table Leg 1",-1.15,0.5,0.6,0.16,1,0.16,"#6b4a2f",{material:"wood"}],
+    ["cube","Table Leg 2",1.15,0.5,0.6,0.16,1,0.16,"#6b4a2f",{material:"wood"}],
+    ["cube","Table Leg 3",-1.15,0.5,-0.6,0.16,1,0.16,"#6b4a2f",{material:"wood"}],
+    ["cube","Table Leg 4",1.15,0.5,-0.6,0.16,1,0.16,"#6b4a2f",{material:"wood"}],
+  ]},
+  { id:"lamp", icon:"✦", label:"Lamp Post", desc:"Real light", specs:()=>[
+    ["cylinder","Lamp Pole",0,1.9,0,0.18,3.8,0.18,"#374151",{material:"metal"}],
+    ["sphere","Lamp Bulb",0,3.95,0,0.55,0.55,0.55,"#ffd9a0",{material:"neon",emissive:1.4,solid:false}],
+    ["pointLight","Lamp Light",0,3.95,0,1,1,1,"#ffd9a0",{light:{color:"#ffd9a0",intensity:7,range:16,angle:50}}],
+  ]},
+];
+function insertToolbox(id){
+  const item = TOOLBOX.find(t=>t.id===id);
+  if (!item) return;
+  addModel(item.label, item.specs(), insertOrigin());
+  closeSheet();
+  studioToast(item.label + " inserted. Use Move steps or Edit tab.");
+}
+
+/* ---------------- Templates ---------------- */
+function templateState(name, specs, envExtra, game){
+  const objs = [];
+  let curGroup = null;
+  for (const s of specs){
+    const groupName = s[10] || null;
+    if (groupName && groupName !== (curGroup && curGroup.name)) curGroup = { name:groupName, id:"g"+uid() };
+    const d = specToData(s.slice(0,10), [0,0,0], groupName?curGroup.id:null, groupName);
+    objs.push(d);
+  }
+  return normalizeState({ projectName:name, terrainSeed:7, terrainFlat:true,
+    env:Object.assign(defaultEnv(), envExtra||{}),
+    game:game||{description:"",maxPlayers:8,genre:"Adventure"}, objects:objs });
+}
+const TEMPLATES = [
+  { id:"obby", icon:"⇪", label:"Obby", desc:"Jump course + checkpoints", build:()=>{
+    const s = [
+      ["cube","Start Pad",0,0.25,14,7,0.5,7,"#3fae6a",{},"Course"],
+      ["playerStart","Spawn Point",0,0.5,15,1,1,1,"#3fae6a",{tag:"spawn",rot:[0,180,0]},"Course"],
+      ["cube","Sign Post",2.6,1.6,14,0.2,2.4,0.2,"#6b4a2f",{material:"wood"},"Course"],
+      ["cube","Sign",2.6,2.6,14,2.2,1,0.12,"#f0b23e",{scriptBlock:{action:"message",value:0,text:"Jump across! Red = danger."}},"Course"],
+    ];
+    const cols = ["#2563eb","#7c3aed","#ec4899","#f97316","#0ea5e9","#16a34a","#dc2626","#f0b23e"];
+    for (let i=0;i<8;i++){
+      const z = 8 - i*4.2, x = (i%2===0?-1:1)*(i%3), y = 0.8 + i*0.55;
+      s.push(["cube","Platform "+(i+1),x,y,z,3.2,0.45,3.2,cols[i],{},"Course"]);
+      if (i%2===0) s.push(["coin","Coin",x,y+1.1,z,1,1,1,"#f0b23e",{tag:"coin"},"Course"]);
     }
-    preEditSnapshot = null;
+    s.push(["cube","Kill Floor",0,0.18,-8,16,0.36,26,"#dc2626",{material:"neon",emissive:0.7,tag:"kill"},"Course"]);
+    s.push(["cube","Checkpoint Pad",1,3.35,-17.5,3.4,0.4,3.4,"#f0b23e",{material:"neon",emissive:0.55,tag:"checkpoint"},"Course"]);
+    s.push(["cube","Trampoline Base",1,3.75,-21.5,3.2,0.5,3.2,"#2563eb",{},"Course"]);
+    s.push(["cube","Trampoline Pad",1,4.12,-21.5,2.7,0.28,2.7,"#16161c",{material:"rubber",tag:"trampoline",tagData:{power:17}},"Course"]);
+    s.push(["cube","Win Pad",1,6.4,-27,5,0.5,5,"#16a34a",{material:"neon",emissive:0.7,
+      scriptBlock:{action:"win",value:0,text:"You finished the Obby!"}},"Course"]);
+    s.push(["coin","Win Coin",1,7.7,-27,1.3,1.3,1.3,"#f0b23e",{tag:"coin"},"Course"]);
+    return templateState("My Obby", s, {}, {description:"Jump across the platforms and reach the green win pad!",maxPlayers:8,genre:"Obby"});
+  }},
+  { id:"tycoon", icon:"▦", label:"Tycoon Base", desc:"Dropper + collector", build:()=>{
+    const s = [
+      ["cube","Baseplate",0,0.2,0,26,0.4,26,"#9ca3af",{material:"stone"},"Tycoon"],
+      ["playerStart","Spawn Point",0,0.4,10,1,1,1,"#3fae6a",{tag:"spawn",rot:[0,180,0]},"Tycoon"],
+      ["cube","Back Wall",0,2.2,-12.6,26,3.6,0.5,"#e8dcc4",{},"Tycoon"],
+      ["cube","Left Wall",-12.6,2.2,0,0.5,3.6,26,"#e8dcc4",{},"Tycoon"],
+      ["cube","Right Wall",12.6,2.2,0,0.5,3.6,26,"#e8dcc4",{},"Tycoon"],
+      ["cube","Dropper",-7,4.6,-9,3,1.6,3,"#374151",{material:"metal"},"Tycoon"],
+      ["cube","Dropper Pipe",-7,3.2,-9,1.2,1.4,1.2,"#6b7280",{material:"metal"},"Tycoon"],
+      ["cube","Conveyor",-7,0.75,-3,2.4,0.5,10,"#16161c",{material:"rubber"},"Tycoon"],
+      ["cube","Collector Pad",-7,0.65,3.4,3.4,0.5,3,"#16a34a",{material:"neon",emissive:0.6,
+        scriptBlock:{action:"coins",value:10,text:""}},"Tycoon"],
+      ["cube","Money Sign",-7,2.4,3.4,3,1.1,0.15,"#f0b23e",{scriptBlock:{action:"message",value:0,text:"Step on green to collect +10 coins!"}},"Tycoon"],
+      ["cube","Shop Counter",6,1.1,-8,6,1.4,1.6,"#a67c52",{material:"wood"},"Tycoon"],
+      ["coin","Coin",6,2.3,-8,1,1,1,"#f0b23e",{tag:"coin"},"Tycoon"],
+      ["cube","Upgrade Pad 1",3,0.6,4,3,0.4,3,"#2563eb",{material:"neon",emissive:0.5,
+        scriptBlock:{action:"message",value:0,text:"Upgrade pad — build your next machine here!"}},"Tycoon"],
+      ["cube","Upgrade Pad 2",8,0.6,4,3,0.4,3,"#7c3aed",{material:"neon",emissive:0.5,
+        scriptBlock:{action:"message",value:0,text:"Second upgrade pad — add a dropper from Toolbox."}},"Tycoon"],
+    ];
+    const house = TOOLBOX.find(t=>t.id==="house").specs();
+    for (const h of house){ const c = h.slice(); c[2]+=7.5; c[4]+=9.5; c[10]="Tycoon House"; s.push(c); }
+    return templateState("My Tycoon", s, {}, {description:"Collect coins from your dropper and grow your base!",maxPlayers:4,genre:"Tycoon"});
+  }},
+  { id:"racing", icon:"◎", label:"Racing Track", desc:"Oval track + car", build:()=>{
+    const s = [
+      ["cube","Start Pad",0,0.22,16,7,0.44,5,"#16161c",{material:"rubber"},"Track"],
+      ["cube","Start Line",0,0.48,13.6,7,0.1,0.8,"#ffffff",{solid:false},"Track"],
+      ["playerStart","Spawn Point",0,0.44,17.5,1,1,1,"#3fae6a",{tag:"spawn",rot:[0,180,0]},"Track"],
+    ];
+    const R = 17;
+    for (let i=0;i<20;i++){
+      const a = (i/20)*Math.PI*2;
+      const x = Math.sin(a)*R, z = Math.cos(a)*R;
+      const yaw = Math.atan2(Math.cos(a), -Math.sin(a))*180/Math.PI;
+      s.push(["cube","Track "+(i+1),x,0.2,z,6.4,0.4,5.6, i%2?"#374151":"#2b2f36",
+        {material:"rubber",rot:[0,yaw,0]},"Track"]);
+      s.push(["cube","Barrier "+(i+1),Math.sin(a)*(R+3.6),0.75,Math.cos(a)*(R+3.6),0.5,1.1,5.4,
+        i%2?"#dc2626":"#ffffff",{rot:[0,yaw,0]},"Track"]);
+      if (i%5===2) s.push(["cube","Checkpoint Pad",x,0.5,z,5.6,0.22,1.4,"#f0b23e",
+        {material:"neon",emissive:0.55,tag:"checkpoint",rot:[0,yaw,0]},"Track"]);
+      if (i%4===0) s.push(["coin","Coin",x,1.35,z,1,1,1,"#f0b23e",{tag:"coin"},"Track"]);
+    }
+    const car = TOOLBOX.find(t=>t.id==="car").specs();
+    for (const c of car){ const cc = c.slice(); cc[2]+=-1.6; cc[3]+=0.44; cc[4]+=15.5; cc[10]="Race Car"; s.push(cc); }
+    const tree = TOOLBOX.find(t=>t.id==="tree").specs();
+    for (const [tx,tz] of [[-24,10],[24,-8],[-22,-16],[0,0]]){
+      for (const t of tree){ const tc=t.slice(); tc[2]+=tx; tc[4]+=tz; tc[10]="Tree"; s.push(tc); }
+    }
+    return templateState("My Racing Track", s, {}, {description:"Race around the oval track and hit every checkpoint!",maxPlayers:6,genre:"Racing"});
+  }},
+  { id:"house", icon:"⌂", label:"House", desc:"Home + garden + pool", build:()=>{
+    const s = [
+      ["cube","Garden Path",0,0.12,10,2.4,0.24,10,"#d6c7a8",{material:"stone"},"Garden"],
+      ["playerStart","Spawn Point",0,0.24,14,1,1,1,"#3fae6a",{tag:"spawn",rot:[0,180,0]},"Garden"],
+    ];
+    const house = TOOLBOX.find(t=>t.id==="house").specs();
+    for (const h of house){ const c=h.slice(); c[2]*=1.5; c[3]*=1.35; c[4]*=1.5; c[5]*=1.5; c[6]*=1.35; c[7]*=1.5; c[10]="House"; s.push(c); }
+    const chair = TOOLBOX.find(t=>t.id==="chair").specs();
+    for (const c of chair){ const cc=c.slice(); cc[2]+=-2.6; cc[3]+=0.4; cc[4]+=0.5; cc[10]="Chair"; s.push(cc); }
+    const table = TOOLBOX.find(t=>t.id==="table").specs();
+    for (const t of table){ const tc=t.slice(); tc[2]+=0.4; tc[3]+=0.4; tc[4]+=0.5; tc[10]="Table"; s.push(tc); }
+    const pool = TOOLBOX.find(t=>t.id==="pool").specs();
+    for (const p of pool){ const pc=p.slice(); pc[2]+=11; pc[4]+=6; pc[10]="Water Pool"; s.push(pc); }
+    const tree = TOOLBOX.find(t=>t.id==="tree").specs();
+    for (const [tx,tz] of [[-9,6],[9,-6],[-10,-7]]){
+      for (const t of tree){ const tc=t.slice(); tc[2]+=tx; tc[4]+=tz; tc[10]="Tree"; s.push(tc); }
+    }
+    const lamp = TOOLBOX.find(t=>t.id==="lamp").specs();
+    for (const l of lamp){ const lc=l.slice(); lc[2]+=2.4; lc[4]+=9; lc[10]="Lamp Post"; s.push(lc); }
+    s.push(["coin","Coin",0,1.2,5,1,1,1,"#f0b23e",{tag:"coin"},"Garden"]);
+    s.push(["coin","Coin 2",11,1.6,6,1,1,1,"#f0b23e",{tag:"coin"},"Garden"]);
+    return templateState("My House", s, {timeOfDay:16.5}, {description:"A cosy house with garden and pool. Make it yours!",maxPlayers:8,genre:"Roleplay"});
+  }},
+];
+function applyTemplate(id){
+  const t = TEMPLATES.find(x=>x.id===id);
+  if (!t) return;
+  if (!confirm("Create a new world from the " + t.label + " template? Your current world will be replaced (Undo can bring it back).")) return;
+  pushHistory();
+  if (playing) stopPlay();
+  state = t.build();
+  selectedId = null; selectedGroupId = null;
+  rebuildAll(); scheduleSave(); closeSheet();
+  camera.target.set(0,1.2,0); camera.radius = 27;
+  studioToast(t.label + " template created. Tap Play to test it!");
+  logOk("Template applied: " + t.label + " (" + state.objects.length + " parts)");
+}
+
+/* ---------------- Sheet UI ---------------- */
+const TAB_TITLES = { home:"Home", model:"Model", explorer:"Explorer", edit:"Properties", test:"Test", view:"View — Lighting & Terrain" };
+function openSheet(tab){
+  if (openTabName === tab){ closeSheet(); return; }
+  openTabName = tab;
+  $("#sheet").classList.remove("hidden");
+  document.querySelectorAll("#bottomTabs button").forEach(b=>b.classList.toggle("active", b.dataset.tab===tab));
+  renderSheet(tab);
+}
+function closeSheet(){
+  openTabName = null;
+  $("#sheet").classList.add("hidden");
+  document.querySelectorAll("#bottomTabs button").forEach(b=>b.classList.remove("active"));
+}
+function renderSheet(tab){
+  $("#sheetTitle").textContent = TAB_TITLES[tab] || tab;
+  const body = $("#sheetBody");
+  body.innerHTML = "";
+  ({ home:renderHome, model:renderModel, explorer:renderExplorer,
+     edit:renderEdit, test:renderTest, view:renderView }[tab] || renderHome)(body);
+}
+const el = (html)=>{ const d=document.createElement("div"); d.innerHTML=html; return d; };
+function fieldHtml(label, inner){ return '<div class="field"><label>'+label+'</label>'+inner+'</div>'; }
+function sliderHtml(key, value, min, max, step, fmt){
+  return '<div class="slider-row"><input type="range" data-slider="'+key+'" min="'+min+'" max="'+max+
+    '" step="'+step+'" value="'+value+'"><span class="val" data-val="'+key+'">'+fmt(value)+'</span></div>';
+}
+
+/* ----- Home: templates, game settings, asset manager, share code ----- */
+const ASSETS_KEY = "nexastudio-assets-v1", WORLDS_KEY = "nexastudio-worlds-v1";
+const loadList = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch(e){ return []; } };
+const saveList = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){ logWarn("Storage full: "+e.message); } };
+function renderHome(body){
+  body.appendChild(el(
+    '<div class="section-title">Templates — one tap, fully editable</div>' +
+    '<div class="card-grid wide">' + TEMPLATES.map(t =>
+      '<button type="button" class="card" data-template="'+t.id+'"><span class="card-ico">'+t.icon+'</span>'+t.label+
+      '<small>'+t.desc+'</small></button>').join("") + '</div>' +
+    '<div class="section-title">Game Settings</div>' +
+    fieldHtml("Game name", '<input type="text" id="gsName" style="width:100%">') +
+    fieldHtml("Description", '<textarea id="gsDesc" style="min-height:56px" placeholder="Tell players about your game"></textarea>') +
+    fieldHtml("Genre", '<select id="gsGenre">' +
+      ["Adventure","Obby","Tycoon","Racing","Roleplay","Simulator","Horror","Other"].map(g =>
+        '<option'+(state.game.genre===g?" selected":"")+'>'+g+'</option>').join("") + '</select>') +
+    fieldHtml("Max players", sliderHtml("maxPlayers", state.game.maxPlayers, 1, 20, 1, v=>Math.round(v))) +
+    '<div class="btn-row"><button type="button" class="btn" id="homeSave">Save draft</button>' +
+    '<button type="button" class="btn btn-accent" id="homePublish">Publish to Home</button></div>' +
+    '<div class="section-title">Asset Manager — my models</div>' +
+    '<p class="hint">Select a part or group, then save it as a reusable model on this device.</p>' +
+    '<div class="btn-row"><button type="button" class="btn" id="saveModelBtn">Save selected as model</button></div>' +
+    '<div id="assetList"></div>' +
+    '<div class="section-title">My saved worlds (this device)</div>' +
+    '<div class="btn-row"><button type="button" class="btn" id="saveWorldBtn">Save world snapshot</button></div>' +
+    '<div id="worldList"></div>' +
+    '<div class="section-title">Team Create — share world code</div>' +
+    '<p class="hint">Honest local sharing: copy this code and send it to a friend. They paste it in their Studio to get an editable copy. No live co-editing yet.</p>' +
+    '<textarea id="shareCode" placeholder="World code appears here / paste a code to import"></textarea>' +
+    '<div class="btn-row"><button type="button" class="btn" id="exportCodeBtn">Create code</button>' +
+    '<button type="button" class="btn" id="copyCodeBtn">Copy</button>' +
+    '<button type="button" class="btn" id="importCodeBtn">Import code</button></div>' +
+    '<div class="section-title">File</div>' +
+    '<div class="btn-row"><button type="button" class="btn" id="exportJsonBtn">Export JSON</button>' +
+    '<button type="button" class="btn" id="importJsonBtn">Import JSON</button>' +
+    '<button type="button" class="btn btn-danger" id="newWorldBtn">New blank</button></div>' +
+    '<input type="file" id="importFile" accept=".json,application/json" class="hidden">'
+  ));
+  body.querySelectorAll("[data-template]").forEach(b =>
+    b.addEventListener("click", ()=>applyTemplate(b.dataset.template)));
+  const gsName = body.querySelector("#gsName"); gsName.value = state.projectName;
+  gsName.addEventListener("input", ()=>{ state.projectName = gsName.value; $("#projectName").value = gsName.value; });
+  const gsDesc = body.querySelector("#gsDesc"); gsDesc.value = state.game.description || "";
+  gsDesc.addEventListener("input", ()=>{ state.game.description = gsDesc.value; scheduleSave(); });
+  body.querySelector("#gsGenre").addEventListener("change", e=>{ state.game.genre = e.target.value; scheduleSave(); });
+  body.querySelector('[data-slider="maxPlayers"]').addEventListener("input", e=>{
+    state.game.maxPlayers = parseInt(e.target.value,10);
+    body.querySelector('[data-val="maxPlayers"]').textContent = state.game.maxPlayers;
     scheduleSave();
   });
+  body.querySelector("#homeSave").addEventListener("click", ()=>saveDraft(true));
+  body.querySelector("#homePublish").addEventListener("click", publishWorld);
+  body.querySelector("#saveModelBtn").addEventListener("click", ()=>{
+    const parts = selectedParts();
+    if (!parts.length){ studioToast("Select a part or group first (Explorer)."); return; }
+    const name = selectedGroupId ? (parts[0].groupName||"Model") : parts[0].name;
+    const c = partsCenter(parts);
+    const saved = parts.map(p=>{ const q = clone(p);
+      q.pos = [p.pos[0]-c[0], p.pos[1]-c[1], p.pos[2]-c[2]]; return q; });
+    const assets = loadList(ASSETS_KEY);
+    assets.unshift({ name, ts:Date.now(), parts:saved });
+    saveList(ASSETS_KEY, assets.slice(0,40));
+    studioToast("Model saved: " + name);
+    renderSheet("home");
+  });
+  const assetList = body.querySelector("#assetList");
+  const assets = loadList(ASSETS_KEY);
+  assetList.innerHTML = assets.length ? "" : '<p class="hint">No saved models yet.</p>';
+  assets.forEach((a,i)=>{
+    const row = el('<div class="asset-row"><div class="grow"><b>'+esc(a.name)+'</b><small>'+
+      a.parts.length+' part(s) · '+new Date(a.ts).toLocaleDateString()+'</small></div>'+
+      '<button type="button" class="btn">Insert</button><button type="button" class="btn btn-danger">Delete</button></div>');
+    const [ins, del] = row.querySelectorAll("button");
+    ins.addEventListener("click", ()=>{
+      pushHistory();
+      const origin = insertOrigin();
+      const gid = a.parts.length>1 ? "g"+uid() : null;
+      const minY = Math.min(...a.parts.map(p=>p.pos[1]-p.scale[1]/2));
+      const made = a.parts.map(p=>{ const q = clone(p); q.id = uid();
+        q.pos = [origin[0]+p.pos[0], origin[1]+(p.pos[1]-minY), origin[2]+p.pos[2]];
+        q.groupId = gid; q.groupName = gid ? a.name : null; return q; });
+      for (const q of made){ state.objects.push(q); runtime.set(q.id, createRuntime(q)); }
+      if (gid) selectGroup(gid); else select(made[0].id);
+      scheduleSave(); closeSheet(); studioToast("Inserted model: " + a.name);
+    });
+    del.addEventListener("click", ()=>{
+      const list = loadList(ASSETS_KEY); list.splice(i,1); saveList(ASSETS_KEY,list);
+      renderSheet("home"); logInfo("Deleted saved model: " + a.name);
+    });
+    assetList.appendChild(row);
+  });
+  body.querySelector("#saveWorldBtn").addEventListener("click", ()=>{
+    const worlds = loadList(WORLDS_KEY);
+    worlds.unshift({ name:state.projectName, ts:Date.now(), state:clone(state) });
+    saveList(WORLDS_KEY, worlds.slice(0,20));
+    studioToast("World snapshot saved: " + state.projectName);
+    renderSheet("home");
+  });
+  const worldList = body.querySelector("#worldList");
+  const worlds = loadList(WORLDS_KEY);
+  worldList.innerHTML = worlds.length ? "" : '<p class="hint">No world snapshots yet.</p>';
+  worlds.forEach((w,i)=>{
+    const row = el('<div class="asset-row"><div class="grow"><b>'+esc(w.name)+'</b><small>'+
+      (w.state.objects||[]).length+' parts · '+new Date(w.ts).toLocaleString()+'</small></div>'+
+      '<button type="button" class="btn">Open</button><button type="button" class="btn btn-danger">Delete</button></div>');
+    const [open, del] = row.querySelectorAll("button");
+    open.addEventListener("click", ()=>{
+      if (!confirm("Open snapshot \""+w.name+"\"? Current world will be replaced (Undo can bring it back).")) return;
+      pushHistory(); state = normalizeState(clone(w.state));
+      selectedId=null; selectedGroupId=null; rebuildAll(); scheduleSave(); closeSheet();
+      studioToast("Opened: " + w.name);
+    });
+    del.addEventListener("click", ()=>{
+      const list = loadList(WORLDS_KEY); list.splice(i,1); saveList(WORLDS_KEY,list); renderSheet("home");
+    });
+    worldList.appendChild(row);
+  });
+  const shareBox = body.querySelector("#shareCode");
+  body.querySelector("#exportCodeBtn").addEventListener("click", ()=>{
+    shareBox.value = "NEXA1." + btoa(unescape(encodeURIComponent(serialize())));
+    shareBox.select();
+    logOk("Share code created (" + shareBox.value.length + " characters).");
+  });
+  body.querySelector("#copyCodeBtn").addEventListener("click", async ()=>{
+    if (!shareBox.value){ studioToast("Create a code first."); return; }
+    try { await navigator.clipboard.writeText(shareBox.value); studioToast("Code copied."); }
+    catch(e){ shareBox.select(); studioToast("Copy failed — long-press the code to copy."); }
+  });
+  body.querySelector("#importCodeBtn").addEventListener("click", ()=>{
+    try {
+      const raw = shareBox.value.trim().replace(/^NEXA1\./,"");
+      const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
+      if (!parsed || !Array.isArray(parsed.objects)) throw new Error("not a Nexa world code");
+      if (!confirm("Import this world? Current world will be replaced (Undo can bring it back).")) return;
+      pushHistory(); state = normalizeState(parsed);
+      selectedId=null; selectedGroupId=null; rebuildAll(); scheduleSave(); closeSheet();
+      studioToast("World imported: " + state.projectName);
+    } catch(e){ studioToast("Import failed: " + e.message); }
+  });
+  body.querySelector("#exportJsonBtn").addEventListener("click", ()=>{
+    const blob = new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = (state.projectName||"nexa-world").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-").toLowerCase() + ".nexa.json";
+    a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    logOk("Project JSON exported.");
+  });
+  const fileInput = body.querySelector("#importFile");
+  body.querySelector("#importJsonBtn").addEventListener("click", ()=>fileInput.click());
+  fileInput.addEventListener("change", ()=>{
+    const f = fileInput.files[0]; if (!f) return;
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (!parsed || !Array.isArray(parsed.objects)) throw new Error("not a Nexa project file");
+        pushHistory(); state = normalizeState(parsed);
+        selectedId=null; selectedGroupId=null; rebuildAll(); scheduleSave(); closeSheet();
+        studioToast("Imported: " + state.projectName);
+      } catch(e){ studioToast("Import failed: " + e.message); }
+    };
+    reader.readAsText(f);
+  });
+  body.querySelector("#newWorldBtn").addEventListener("click", ()=>{
+    if (!confirm("Start a new blank world? Current world will be replaced (Undo can bring it back).")) return;
+    pushHistory();
+    state = normalizeState({ projectName:"My New World", terrainSeed:7, terrainFlat:true, env:defaultEnv(),
+      objects:[ newObjectData("playerStart","Spawn Point",[0,0,8],{rot:[0,180,0]}) ] });
+    selectedId=null; selectedGroupId=null; rebuildAll(); scheduleSave(); closeSheet();
+    studioToast("New blank world created.");
+  });
 }
-function field(labelText, innerHtml) {
-  return '<div class="field"><label>' + labelText + "</label>" + innerHtml + "</div>";
-}
-function vec3Html(key, values, step) {
-  const axes = ["X", "Y", "Z"];
-  let h = '<div class="vec3">';
-  for (let i = 0; i < 3; i++) {
-    h += '<div class="axis"><span>' + axes[i] + '</span><input type="number" step="' + step +
-      '" data-vec="' + key + '" data-axis="' + i + '" value="' + (+values[i].toFixed(3)) + '"></div>';
+function publishWorld(){
+  saveDraft(false);
+  if (window.parent && window.parent !== window){
+    window.parent.postMessage({ type:"nexaplay-studio-publish", project:clone(state) }, "*");
+    logOk("Published to NexaPlay Home: " + state.projectName);
+  } else {
+    studioToast("Draft saved. Open Studio from NexaPlay Create to publish to Home.");
   }
-  return h + "</div>";
 }
-function sliderHtml(key, value, min, max, step, fmt) {
-  return '<div class="slider-row"><input type="range" data-slider="' + key + '" min="' + min +
-    '" max="' + max + '" step="' + step + '" value="' + value + '"><span class="val" data-val="' +
-    key + '">' + fmt(value) + "</span></div>";
+
+/* ----- Model: command bar, insert parts, toolbox, material manager ----- */
+const INSERT_PARTS = [
+  ["cube","■","Block"],["sphere","●","Sphere"],["cylinder","▮","Cylinder"],
+  ["wedge","◣","Wedge"],["plane","▭","Plane"],["cone","▲","Cone"],
+  ["torus","◎","Ring"],["coin","◉","Coin"],["playerStart","⚑","Spawn"],
+  ["water","≈","Water"],["trigger","▣","Trigger"],["sound","♪","Sound"],
+  ["pointLight","✦","Light"],["spotLight","▼","Spot Light"],["tree","♣","Tree"],
+  ["rock","◆","Rock"],["fire","♨","Fire"],["sparks","✧","Sparks"],
+];
+function renderModel(body){
+  body.appendChild(el(
+    '<div class="section-title">Command Bar</div>' +
+    '<div class="cmd-row"><input id="cmdInput" placeholder="help · insert block · color red · tp 0 5 0 · print hi" autocomplete="off">' +
+    '<button type="button" class="btn btn-accent" id="cmdRun">Run</button></div>' +
+    '<p class="hint">Commands: insert &lt;part/model&gt;, color &lt;name/#hex&gt;, material &lt;name&gt;, tp x y z, print &lt;text&gt;, duplicate, delete, speed &lt;n&gt;, jump &lt;n&gt;, time &lt;hour&gt;, play, stop.</p>' +
+    '<div class="section-title">Insert Part</div>' +
+    '<div class="card-grid">' + INSERT_PARTS.map(p =>
+      '<button type="button" class="card" data-insert="'+p[0]+'"><span class="card-ico">'+p[1]+'</span>'+p[2]+'</button>').join("") + '</div>' +
+    '<div class="section-title">Toolbox — ready models</div>' +
+    '<div class="card-grid">' + TOOLBOX.map(t =>
+      '<button type="button" class="card" data-toolbox="'+t.id+'"><span class="card-ico">'+t.icon+'</span>'+t.label+
+      '<small>'+t.desc+'</small></button>').join("") + '</div>' +
+    '<div class="section-title">Material Manager — tap to apply to selected</div>' +
+    '<div class="card-grid">' + Object.keys(MATERIALS).map(m =>
+      '<button type="button" class="card" data-material="'+m+'"><span class="card-ico">▦</span>'+MATERIALS[m].label+'</button>').join("") + '</div>'
+  ));
+  const cmd = body.querySelector("#cmdInput");
+  const run = ()=>{ runCommand(cmd.value); cmd.value = ""; };
+  body.querySelector("#cmdRun").addEventListener("click", run);
+  cmd.addEventListener("keydown", e=>{ if (e.key==="Enter") run(); });
+  body.querySelectorAll("[data-insert]").forEach(b => b.addEventListener("click", ()=>{
+    const kind = b.dataset.insert;
+    if (kind==="wedge") addObject("cube", { shape:"wedge", scale:[2,2,2] });
+    else addObject(kind);
+    closeSheet();
+    studioToast("Inserted. Use Move/Scale/Rotate steps below.");
+  }));
+  body.querySelectorAll("[data-toolbox]").forEach(b =>
+    b.addEventListener("click", ()=>insertToolbox(b.dataset.toolbox)));
+  body.querySelectorAll("[data-material]").forEach(b => b.addEventListener("click", ()=>{
+    const parts = selectedParts();
+    if (!parts.length){ studioToast("Select a part or group first."); return; }
+    pushHistory();
+    applyMaterialTo(parts, b.dataset.material);
+    scheduleSave();
+    studioToast(MATERIALS[b.dataset.material].label + " applied to " + parts.length + " part(s).");
+  }));
 }
-function refreshInspector() {
-  const box = $("#inspector");
-  const d = getData(selectedId);
-  if (!d) {
-    box.innerHTML = '<div class="insp-empty">Nothing selected.<br><br>Click an object in the viewport or the Scene list, or use <b>+ Add</b> to create one.<br><br>Double-click a Scene item to focus the camera on it.</div>';
+const COLOR_NAMES = { red:"#dc2626", green:"#16a34a", blue:"#2563eb", yellow:"#f0b23e",
+  orange:"#f97316", purple:"#7c3aed", pink:"#ec4899", black:"#16161c", white:"#ffffff",
+  grey:"#9ca3af", gray:"#9ca3af", brown:"#8a5a3b", cyan:"#0ea5e9" };
+function runCommand(raw){
+  const text = String(raw||"").trim();
+  if (!text) return;
+  logInfo("> " + text);
+  const parts = text.split(/\s+/), cmd = parts[0].toLowerCase(), arg = parts.slice(1).join(" ");
+  try {
+    if (cmd==="help") logInfo("insert block|sphere|cylinder|wedge|coin|house|car|tree|chair|ladder|pool|checkpoint|kill|trampoline|door · color red/#hex · material neon · tp x y z · print text · duplicate · delete · speed n · jump n · time hour · play · stop");
+    else if (cmd==="print") logOk(arg || "(empty)");
+    else if (cmd==="insert"){
+      const name = arg.toLowerCase();
+      const tool = TOOLBOX.find(t=>t.id===name || t.label.toLowerCase()===name);
+      if (tool){ insertToolbox(tool.id); return; }
+      if (name==="wedge"){ addObject("cube",{shape:"wedge",scale:[2,2,2]}); closeSheet(); return; }
+      const type = Object.keys(TYPES).find(t=>t.toLowerCase()===name || TYPES[t].label.toLowerCase()===name);
+      if (type){ addObject(type); closeSheet(); return; }
+      logWarn("Unknown insert: " + arg);
+    }
+    else if (cmd==="color"){
+      const sel = selectedParts();
+      if (!sel.length){ logWarn("Select a part first."); return; }
+      const hex = COLOR_NAMES[arg.toLowerCase()] || (/^#[0-9a-f]{6}$/i.test(arg) ? arg : null);
+      if (!hex){ logWarn("Unknown color: " + arg); return; }
+      pushHistory();
+      for (const d of sel){ d.color = hex; const rt=runtime.get(d.id); if (rt) applyData(rt); }
+      scheduleSave(); logOk("Color set to " + hex);
+    }
+    else if (cmd==="material"){
+      const sel = selectedParts();
+      if (!sel.length || !MATERIALS[arg.toLowerCase()]){ logWarn("Select a part and use: material " + Object.keys(MATERIALS).join("|")); return; }
+      pushHistory(); applyMaterialTo(sel, arg.toLowerCase()); scheduleSave();
+      logOk("Material: " + arg.toLowerCase());
+    }
+    else if (cmd==="tp"){
+      const n = parts.slice(1).map(Number);
+      if (n.length<3 || n.some(isNaN)){ logWarn("Use: tp x y z"); return; }
+      if (playing && player){ player.mesh.position.set(n[0],n[1],n[2]); player.velY=0; logOk("Teleported player."); }
+      else {
+        const sel = selectedParts();
+        if (!sel.length){ camera.target.set(n[0],n[1],n[2]); logOk("Camera moved."); return; }
+        pushHistory();
+        const c = partsCenter(sel);
+        for (const d of sel){
+          d.pos = [d.pos[0]+n[0]-c[0], d.pos[1]+n[1]-c[1], d.pos[2]+n[2]-c[2]];
+          const rt=runtime.get(d.id); if (rt) applyData(rt);
+        }
+        scheduleSave(); logOk("Moved selection to " + n.join(", "));
+      }
+    }
+    else if (cmd==="duplicate") duplicateSelection();
+    else if (cmd==="delete") deleteSelection();
+    else if (cmd==="speed"){ state.avatar.walkSpeed = clamp(parseFloat(arg)||7,1,30); scheduleSave(); logOk("Walk speed " + state.avatar.walkSpeed); }
+    else if (cmd==="jump"){ state.avatar.jumpPower = clamp(parseFloat(arg)||8.6,1,30); scheduleSave(); logOk("Jump power " + state.avatar.jumpPower); }
+    else if (cmd==="time"){ state.env.timeOfDay = clamp(parseFloat(arg)||12,0,24); applyEnvironment(); scheduleSave(); logOk("ClockTime " + state.env.timeOfDay); }
+    else if (cmd==="play"){ closeSheet(); startPlay(false); }
+    else if (cmd==="stop") stopPlay();
+    else logWarn("Unknown command. Type: help");
+  } catch(e){ logError("Command failed: " + e.message); }
+}
+
+/* ----- Explorer tree ----- */
+function renderExplorer(body){
+  const wrap = el(
+    '<div class="tree-root">🌍 ' + esc(state.projectName) + ' <span class="tree-tag">' + state.objects.length + ' parts</span></div>' +
+    '<div class="sheet-actions">' +
+    '<button type="button" class="btn" id="groupPickBtn">' + (groupPickMode ? "Cancel grouping" : "Group parts…") + '</button>' +
+    (groupPickMode ? '<button type="button" class="btn btn-accent" id="groupMakeBtn">Make group ('+groupPick.size+')</button>' : '') +
+    '<button type="button" class="btn" id="dupBtn">Duplicate</button>' +
+    '<button type="button" class="btn btn-danger" id="delBtn">Delete</button></div>' +
+    (groupPickMode ? '<p class="hint">Tick 2 or more parts, then tap Make group.</p>' :
+      '<p class="hint">Tap to select · eye = show/hide · pencil = rename · double-tap focuses camera.</p>') +
+    '<div id="tree"></div>'
+  );
+  body.appendChild(wrap);
+  wrap.querySelector("#groupPickBtn").addEventListener("click", ()=>{
+    groupPickMode = !groupPickMode; groupPick.clear(); renderSheet("explorer");
+  });
+  const makeBtn = wrap.querySelector("#groupMakeBtn");
+  if (makeBtn) makeBtn.addEventListener("click", ()=>{
+    if (groupPick.size<2){ studioToast("Tick at least 2 parts."); return; }
+    pushHistory();
+    const gid = "g"+uid();
+    const name = uniqueName("Group");
+    for (const id of groupPick){ const d=getData(id); if (d){ d.groupId=gid; d.groupName=name; } }
+    groupPickMode=false; groupPick.clear();
+    selectGroup(gid); scheduleSave();
+    studioToast("Grouped as " + name + ". Rename it with the pencil.");
+  });
+  wrap.querySelector("#dupBtn").addEventListener("click", duplicateSelection);
+  wrap.querySelector("#delBtn").addEventListener("click", deleteSelection);
+  const tree = wrap.querySelector("#tree");
+  const seenGroups = [];
+  for (const o of state.objects) if (o.groupId && !seenGroups.includes(o.groupId)) seenGroups.push(o.groupId);
+  const partRow = (o, inGroup)=>{
+    const row = document.createElement("div");
+    row.className = "tree-item" + (inGroup?" in-group":"") + (o.id===selectedId?" selected":"") + (o.visible?"":" is-hidden");
+    row.innerHTML =
+      (groupPickMode ? '<input type="checkbox" '+(groupPick.has(o.id)?"checked":"")+'>' : '') +
+      '<span class="glyph">'+(o.shape==="wedge"?"◣":(TYPES[o.type]||TYPES.cube).glyph)+'</span>' +
+      '<span class="tree-name">'+esc(o.name)+'</span>' +
+      (o.tag ? '<span class="tree-tag">'+esc(o.tag)+'</span>' : '') +
+      '<button type="button" class="mini-btn" title="Rename">✎</button>' +
+      '<button type="button" class="eye-btn" title="Show / hide">'+(o.visible?"👁":"🚫")+'</button>';
+    const [renameBtn, eyeBtn] = row.querySelectorAll("button");
+    const check = row.querySelector("input[type=checkbox]");
+    if (check) check.addEventListener("change", ()=>{
+      if (check.checked) groupPick.add(o.id); else groupPick.delete(o.id);
+      renderSheet("explorer");
+    });
+    row.addEventListener("click", e=>{
+      if (e.target.closest("button,input")) return;
+      select(o.id);
+    });
+    row.addEventListener("dblclick", ()=>focusParts([o]));
+    eyeBtn.addEventListener("click", ()=>{
+      pushHistory(); o.visible = !o.visible;
+      const rt=runtime.get(o.id); if (rt) applyData(rt);
+      scheduleSave(); renderSheet("explorer");
+    });
+    renameBtn.addEventListener("click", ()=>startRename(row, o.name, name=>{
+      pushHistory(); o.name = name; scheduleSave(); renderSheet("explorer");
+    }));
+    return row;
+  };
+  for (const gid of seenGroups){
+    const parts = groupParts(gid);
+    const gname = parts[0].groupName || "Group";
+    const anyVisible = parts.some(p=>p.visible);
+    const head = document.createElement("div");
+    head.className = "tree-group" + (gid===selectedGroupId?" selected":"");
+    head.innerHTML = '<span>'+(collapsedGroups.has(gid)?"▸":"▾")+'</span><span class="tree-name">▦ '+esc(gname)+
+      ' <span class="tree-tag">'+parts.length+'</span></span>' +
+      '<button type="button" class="mini-btn" title="Rename group">✎</button>' +
+      '<button type="button" class="eye-btn" title="Show / hide group">'+(anyVisible?"👁":"🚫")+'</button>';
+    const [renameBtn, eyeBtn] = head.querySelectorAll("button");
+    head.addEventListener("click", e=>{
+      if (e.target.closest("button")) return;
+      if (gid===selectedGroupId){
+        if (collapsedGroups.has(gid)) collapsedGroups.delete(gid); else collapsedGroups.add(gid);
+        renderSheet("explorer");
+      } else selectGroup(gid);
+    });
+    eyeBtn.addEventListener("click", ()=>{
+      pushHistory();
+      for (const p of parts){ p.visible = !anyVisible; const rt=runtime.get(p.id); if (rt) applyData(rt); }
+      scheduleSave(); renderSheet("explorer");
+    });
+    renameBtn.addEventListener("click", ()=>startRename(head, gname, name=>{
+      pushHistory();
+      for (const p of parts) p.groupName = name;
+      scheduleSave(); renderSheet("explorer");
+    }));
+    tree.appendChild(head);
+    if (!collapsedGroups.has(gid)) for (const p of parts) tree.appendChild(partRow(p, true));
+  }
+  for (const o of state.objects) if (!o.groupId) tree.appendChild(partRow(o, false));
+  if (!state.objects.length) tree.innerHTML = '<p class="empty-note">Empty world. Insert parts from the Model tab.</p>';
+}
+function startRename(row, current, commit){
+  const nameEl = row.querySelector(".tree-name");
+  const input = document.createElement("input");
+  input.className = "rename-input"; input.value = current;
+  nameEl.replaceWith(input);
+  input.focus(); input.select();
+  let done = false;
+  const finish = save=>{
+    if (done) return; done = true;
+    if (save && input.value.trim()) commit(input.value.trim().slice(0,48));
+    else if (openTabName) renderSheet(openTabName);
+  };
+  input.addEventListener("keydown", e=>{
+    if (e.key==="Enter") finish(true);
+    if (e.key==="Escape") finish(false);
+    e.stopPropagation();
+  });
+  input.addEventListener("blur", ()=>finish(true));
+  input.addEventListener("click", e=>e.stopPropagation());
+}
+
+/* ----- Edit / Properties ----- */
+function vec3Html(key, values, step){
+  return '<div class="vec3">' + ["X","Y","Z"].map((axis,i)=>
+    '<div class="axis"><span>'+axis+'</span>' +
+    '<button type="button" class="step" data-step="'+key+':'+i+':'+(-step)+'">−</button>' +
+    '<input type="number" step="'+step+'" data-vec="'+key+'" data-axis="'+i+'" value="'+(+values[i].toFixed(3))+'">' +
+    '<button type="button" class="step" data-step="'+key+':'+i+':'+step+'">+</button></div>').join("") + '</div>';
+}
+function renderEdit(body){
+  const parts = selectedParts();
+  if (!parts.length){
+    body.appendChild(el('<p class="empty-note">Nothing selected.<br><br>Tap a part in the 3D view or in Explorer, or insert one from Model. Then edit its position, size, colour, material, behaviour and script here.</p>'));
     return;
   }
-  const isLight = d.type === "pointLight" || d.type === "spotLight";
-  let h = "";
-  h += '<div class="type-line">' + TYPES[d.type].glyph + " " + TYPES[d.type].label + "</div>";
-  h += field("Name", '<input type="text" id="inspName" value="">');
+  if (selectedGroupId){
+    const gname = parts[0].groupName || "Group";
+    body.appendChild(el(
+      '<div class="type-line">▦ ' + esc(gname) + '</div>' +
+      '<p class="hint">' + parts.length + ' parts. Close this sheet and use Move / Scale / Rotate steps to transform the whole group.</p>' +
+      fieldHtml("Group name", '<input type="text" id="groupName" style="width:100%">') +
+      '<div class="section-title">Apply to all parts</div>' +
+      fieldHtml("Colour", '<div class="color-row"><input type="color" id="groupColor" value="#7c3aed"></div>') +
+      fieldHtml("Material", '<select id="groupMaterial">' + Object.keys(MATERIALS).map(m =>
+        '<option value="'+m+'">'+MATERIALS[m].label+'</option>').join("") + '</select>') +
+      '<div class="btn-row"><button type="button" class="btn" id="groupFocus">Focus camera</button>' +
+      '<button type="button" class="btn" id="groupDup">Duplicate</button></div>' +
+      '<div class="btn-row"><button type="button" class="btn" id="groupUngroup">Ungroup</button>' +
+      '<button type="button" class="btn btn-danger" id="groupDel">Delete group</button></div>'
+    ));
+    const nameInput = body.querySelector("#groupName"); nameInput.value = gname;
+    nameInput.addEventListener("change", ()=>{
+      pushHistory();
+      for (const p of parts) p.groupName = nameInput.value.trim() || gname;
+      scheduleSave();
+    });
+    body.querySelector("#groupColor").addEventListener("input", e=>{
+      for (const p of parts){ p.color = e.target.value; const rt=runtime.get(p.id); if (rt) applyData(rt); }
+      scheduleSave();
+    });
+    body.querySelector("#groupMaterial").addEventListener("change", e=>{
+      pushHistory(); applyMaterialTo(parts, e.target.value); scheduleSave();
+      studioToast(MATERIALS[e.target.value].label + " applied to group.");
+    });
+    body.querySelector("#groupFocus").addEventListener("click", ()=>{ focusParts(parts); closeSheet(); });
+    body.querySelector("#groupDup").addEventListener("click", duplicateSelection);
+    body.querySelector("#groupUngroup").addEventListener("click", ungroupSelection);
+    body.querySelector("#groupDel").addEventListener("click", deleteSelection);
+    return;
+  }
+  const d = parts[0];
+  const label = d.shape==="wedge" ? "Wedge" : (TYPES[d.type]||TYPES.cube).label;
+  const isLight = d.type==="pointLight" || d.type==="spotLight";
+  let h = '<div class="type-line">' + (d.shape==="wedge"?"◣":(TYPES[d.type]||TYPES.cube).glyph) + ' ' + label +
+    (d.tag ? ' <span class="tree-tag">'+esc(d.tag)+'</span>' : '') + '</div>';
+  h += fieldHtml("Name", '<input type="text" id="inspName" style="width:100%">');
   h += '<div class="section-title">Transform</div>';
-  h += field("Position", vec3Html("pos", d.pos, 0.25));
-  h += field("Rotation (degrees)", vec3Html("rot", d.rot, 5));
-  h += field("Scale", vec3Html("scale", d.scale, 0.1));
-  if (!NO_MATERIAL.includes(d.type)) {
-    h += '<div class="section-title">Material</div>';
-    h += field("Colour", '<div class="color-row"><input type="color" id="inspColor" value="' +
-      d.color + '"><span class="hex" id="inspColorHex">' + d.color + "</span></div>");
-    h += field("Metallic", sliderHtml("metallic", d.metallic, 0, 1, 0.01, v => (+v).toFixed(2)));
-    h += field("Roughness", sliderHtml("roughness", d.roughness, 0, 1, 0.01, v => (+v).toFixed(2)));
-    h += field("Emissive (glow)", sliderHtml("emissive", d.emissive, 0, 2, 0.05, v => (+v).toFixed(2)));
-    h += field("Opacity", sliderHtml("opacity", d.opacity, 0.05, 1, 0.01, v => (+v).toFixed(2)));
+  h += fieldHtml("Position", vec3Html("pos", d.pos, 0.5));
+  h += fieldHtml("Size (scale)", vec3Html("scale", d.scale, 0.25));
+  h += fieldHtml("Rotation (degrees)", vec3Html("rot", d.rot, 15));
+  if (!NO_MATERIAL.includes(d.type)){
+    h += '<div class="section-title">Appearance</div>';
+    h += fieldHtml("Colour", '<div class="color-row"><input type="color" id="inspColor" value="'+esc(d.color)+'">' +
+      '<span id="inspColorHex">'+esc(d.color)+'</span></div>' +
+      '<div class="swatches">' + SWATCHES.map(c =>
+        '<button type="button" class="swatch'+(d.color===c?" active":"")+'" data-swatch="'+c+'" style="background:'+c+'" title="'+c+'"></button>').join("") + '</div>');
+    h += fieldHtml("Material", '<select id="inspMaterial">' + Object.keys(MATERIALS).map(m =>
+      '<option value="'+m+'"'+(d.material===m?" selected":"")+'>'+MATERIALS[m].label+'</option>').join("") + '</select>');
+    h += fieldHtml("Transparency", sliderHtml("transparency", Math.round((1-d.opacity)*100), 0, 95, 1, v=>Math.round(v)+"%"));
+    h += fieldHtml("Glow (emissive)", sliderHtml("emissive", d.emissive, 0, 2, 0.05, v=>(+v).toFixed(2)));
   }
-  if (isLight) {
+  if (isLight){
     h += '<div class="section-title">Light</div>';
-    h += field("Light colour", '<div class="color-row"><input type="color" id="inspLightColor" value="' +
-      d.light.color + '"><span class="hex">' + d.light.color + "</span></div>");
-    h += field("Intensity", sliderHtml("lightIntensity", d.light.intensity, 0, 120, 1, v => Math.round(v)));
-    h += field("Range", sliderHtml("lightRange", d.light.range, 2, 60, 1, v => Math.round(v) + " m"));
-    if (d.type === "spotLight") {
-      h += field("Cone angle", sliderHtml("lightAngle", d.light.angle, 10, 120, 1, v => Math.round(v) + "°"));
+    h += fieldHtml("Light colour", '<div class="color-row"><input type="color" id="inspLightColor" value="'+esc(d.light.color)+'"></div>');
+    h += fieldHtml("Intensity", sliderHtml("lightIntensity", d.light.intensity, 0, 60, 1, v=>Math.round(v)));
+    h += fieldHtml("Range", sliderHtml("lightRange", d.light.range, 2, 60, 1, v=>Math.round(v)+" m"));
+    if (d.type==="spotLight") h += fieldHtml("Cone angle", sliderHtml("lightAngle", d.light.angle, 10, 120, 1, v=>Math.round(v)+"°"));
+  }
+  if (d.tag==="trampoline")
+    h += fieldHtml("Bounce power", sliderHtml("tagPower", d.tagData.power||16, 6, 30, 1, v=>Math.round(v)));
+  if (d.tag==="sound"){
+    h += fieldHtml("Tone (Hz)", sliderHtml("tagTone", d.tagData.tone||660, 200, 1400, 20, v=>Math.round(v)+" Hz"));
+    h += '<div class="btn-row"><button type="button" class="btn" id="soundPreview">▶ Preview sound</button></div>';
+  }
+  h += '<div class="section-title">Behaviour</div>';
+  h += '<label class="check-row"><input type="checkbox" id="inspCollide"'+(d.solid?" checked":"")+'> Can collide (solid in Play)</label>';
+  h += '<label class="check-row"><input type="checkbox" id="inspAnchored"'+(d.anchored?" checked":"")+'> Anchored (off = falls in Play)</label>';
+  h += '<label class="check-row"><input type="checkbox" id="inspVisible"'+(d.visible?" checked":"")+'> Visible</label>';
+  h += '<label class="check-row"><input type="checkbox" id="inspShadow"'+(d.castShadow?" checked":"")+'> Cast shadow</label>';
+  h += '<div class="section-title">Script Block (no code)</div>';
+  h += fieldHtml("When player touches this part", '<select id="scriptBlockAction">' +
+    SCRIPT_ACTIONS.map(a=>'<option value="'+a[0]+'"'+(d.scriptBlock.action===a[0]?" selected":"")+'>'+a[1]+'</option>').join("") + '</select>');
+  h += fieldHtml("Coins amount", '<input type="number" id="scriptBlockValue" min="1" max="999" value="'+(d.scriptBlock.value||5)+'" style="width:100%">');
+  h += fieldHtml("Message text", '<input type="text" id="scriptBlockText" placeholder="e.g. You win!" style="width:100%">');
+  h += '<div class="section-title">Script Editor (JavaScript, runs in Play)</div>';
+  h += '<textarea id="scriptEditor" spellcheck="false" placeholder="// obj.rotation.y += dt;"></textarea>';
+  h += '<div class="chip-row">' +
+    '<button type="button" class="chip" data-preset="spin">Spin</button>' +
+    '<button type="button" class="chip" data-preset="bob">Bob up/down</button>' +
+    '<button type="button" class="chip" data-preset="key">Move on keys</button>' +
+    '<button type="button" class="chip" id="scriptCheck">Check script</button></div>';
+  h += '<p class="hint">API: obj.position · obj.rotation · obj.scale · obj.startY · dt · time · input.up/down/left/right/jump · log("msg") → Output (Test tab). Errors stop only this script.</p>';
+  h += '<div class="btn-row"><button type="button" class="btn" id="inspFocus">Focus</button>' +
+    '<button type="button" class="btn" id="inspDup">Duplicate</button>' +
+    '<button type="button" class="btn btn-danger" id="inspDel">Delete</button></div>';
+  body.appendChild(el(h));
+
+  const apply = ()=>{ const rt=runtime.get(d.id); if (rt) applyData(rt); };
+  const nameInput = body.querySelector("#inspName"); nameInput.value = d.name;
+  nameInput.addEventListener("input", ()=>{ d.name = nameInput.value; });
+  nameInput.addEventListener("change", scheduleSave);
+  body.querySelectorAll("[data-vec]").forEach(inp => inp.addEventListener("input", ()=>{
+    const v = parseFloat(inp.value); if (isNaN(v)) return;
+    d[inp.dataset.vec][+inp.dataset.axis] = inp.dataset.vec==="scale" ? Math.max(0.05,v) : v;
+    apply(); scheduleSave();
+  }));
+  body.querySelectorAll("[data-step]").forEach(btn => btn.addEventListener("click", ()=>{
+    const [key, axis, delta] = btn.dataset.step.split(":");
+    pushHistory();
+    d[key][+axis] = Math.round((d[key][+axis] + parseFloat(delta))*100)/100;
+    if (key==="scale") d[key][+axis] = Math.max(0.05, d[key][+axis]);
+    apply(); scheduleSave(); renderSheet("edit");
+  }));
+  const colorInput = body.querySelector("#inspColor");
+  if (colorInput) colorInput.addEventListener("input", ()=>{
+    d.color = colorInput.value;
+    body.querySelector("#inspColorHex").textContent = d.color;
+    apply(); scheduleSave();
+  });
+  body.querySelectorAll("[data-swatch]").forEach(b => b.addEventListener("click", ()=>{
+    pushHistory(); d.color = b.dataset.swatch; apply(); scheduleSave(); renderSheet("edit");
+  }));
+  const matSel = body.querySelector("#inspMaterial");
+  if (matSel) matSel.addEventListener("change", ()=>{
+    pushHistory(); applyMaterialTo([d], matSel.value); scheduleSave(); renderSheet("edit");
+  });
+  const fmtMap = { transparency:v=>Math.round(v)+"%", emissive:v=>(+v).toFixed(2),
+    lightIntensity:v=>Math.round(v), lightRange:v=>Math.round(v)+" m", lightAngle:v=>Math.round(v)+"°",
+    tagPower:v=>Math.round(v), tagTone:v=>Math.round(v)+" Hz" };
+  body.querySelectorAll("[data-slider]").forEach(inp => inp.addEventListener("input", ()=>{
+    const key = inp.dataset.slider, v = parseFloat(inp.value);
+    if (key==="transparency") d.opacity = 1 - v/100;
+    else if (key==="lightIntensity") d.light.intensity = v;
+    else if (key==="lightRange") d.light.range = v;
+    else if (key==="lightAngle") d.light.angle = v;
+    else if (key==="tagPower") d.tagData.power = v;
+    else if (key==="tagTone") d.tagData.tone = v;
+    else d[key] = v;
+    const valEl = body.querySelector('[data-val="'+key+'"]');
+    if (valEl) valEl.textContent = fmtMap[key](v);
+    apply(); scheduleSave();
+  }));
+  const lightColor = body.querySelector("#inspLightColor");
+  if (lightColor) lightColor.addEventListener("input", ()=>{ d.light.color = lightColor.value; apply(); scheduleSave(); });
+  const preview = body.querySelector("#soundPreview");
+  if (preview) preview.addEventListener("click", ()=>playTone(d.tagData.tone||660));
+  body.querySelector("#inspCollide").addEventListener("change", e=>{ d.solid = e.target.checked; scheduleSave(); });
+  body.querySelector("#inspAnchored").addEventListener("change", e=>{ d.anchored = e.target.checked; scheduleSave(); });
+  body.querySelector("#inspVisible").addEventListener("change", e=>{ d.visible = e.target.checked; apply(); scheduleSave(); });
+  body.querySelector("#inspShadow").addEventListener("change", e=>{ d.castShadow = e.target.checked; apply(); scheduleSave(); });
+  body.querySelector("#scriptBlockAction").addEventListener("change", e=>{
+    pushHistory(); d.scriptBlock.action = e.target.value; scheduleSave();
+    logInfo("Script block on " + d.name + ": " + e.target.value);
+  });
+  body.querySelector("#scriptBlockValue").addEventListener("change", e=>{
+    d.scriptBlock.value = clamp(parseInt(e.target.value,10)||5,1,999); scheduleSave();
+  });
+  const sbText = body.querySelector("#scriptBlockText"); sbText.value = d.scriptBlock.text || "";
+  sbText.addEventListener("input", ()=>{ d.scriptBlock.text = sbText.value; scheduleSave(); });
+  const scriptEd = body.querySelector("#scriptEditor"); scriptEd.value = d.script || "";
+  scriptEd.addEventListener("input", ()=>{ d.script = scriptEd.value; scheduleSave(); });
+  const PRESETS = {
+    spin:"// Spin around Y axis\nobj.rotation.y += dt * 1.6;",
+    bob:"// Bob up and down\nobj.position.y = obj.startY + Math.sin(time * 2.2) * 0.45;",
+    key:"// Move with WASD / arrows\nconst speed = 6;\nif (input.left) obj.position.x -= speed * dt;\nif (input.right) obj.position.x += speed * dt;\nif (input.up) obj.position.z += speed * dt;\nif (input.down) obj.position.z -= speed * dt;",
+  };
+  body.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", ()=>{
+    pushHistory(); d.script = PRESETS[b.dataset.preset]; scriptEd.value = d.script; scheduleSave();
+    studioToast("Script inserted. Press Play to run it.");
+  }));
+  body.querySelector("#scriptCheck").addEventListener("click", ()=>{
+    try {
+      new Function("obj","dt","time","input","log", d.script || "");
+      studioToast("Script OK — no syntax errors.");
+      logOk("Script check passed: " + d.name);
+    } catch(e){
+      studioToast("Script error: " + e.message);
+      logError("Script error in " + d.name + ": " + e.message);
+    }
+  });
+  body.querySelector("#inspFocus").addEventListener("click", ()=>{ focusParts([d]); closeSheet(); });
+  body.querySelector("#inspDup").addEventListener("click", duplicateSelection);
+  body.querySelector("#inspDel").addEventListener("click", deleteSelection);
+}
+
+/* ----- Test: play solo / server bot, avatar, output, animation ----- */
+let previewChar = null, pose = { armL:0, armR:0, legL:0, legR:0, head:0 }, poseAnim = null;
+function renderTest(body){
+  body.appendChild(el(
+    '<div class="btn-row"><button type="button" class="btn btn-accent" id="playSoloBtn">▶ Play Solo</button>' +
+    '<button type="button" class="btn" id="playServerBtn">▶ Server Test (bot)</button></div>' +
+    '<p class="hint">Play Solo tests your world as one player. Server Test adds a dummy bot player wandering the world, so you can check spawn, collisions and space. Real online rooms run in NexaPlay Play.</p>' +
+    '<div class="section-title">Avatar / Character Settings</div>' +
+    fieldHtml("Walk speed", sliderHtml("walkSpeed", state.avatar.walkSpeed, 2, 20, 0.5, v=>(+v).toFixed(1))) +
+    fieldHtml("Jump power", sliderHtml("jumpPower", state.avatar.jumpPower, 3, 20, 0.2, v=>(+v).toFixed(1))) +
+    fieldHtml("Health", sliderHtml("health", state.avatar.health, 10, 500, 10, v=>Math.round(v))) +
+    '<div class="section-title">Output</div>' +
+    '<div id="outputLog"></div>' +
+    '<div class="btn-row"><button type="button" class="btn" id="clearOutputBtn">Clear output</button>' +
+    '<span class="hint" id="statsLine" style="align-self:center"></span></div>' +
+    '<div class="section-title">Animation Editor (basic poses)</div>' +
+    '<p class="hint">Show the preview character, move the pose sliders, save keyframes, then play the animation. Keyframes are saved in the world.</p>' +
+    '<div class="btn-row"><button type="button" class="btn" id="previewBtn">'+(previewChar?"Hide preview character":"Show preview character")+'</button></div>' +
+    ["armL","armR","legL","legR","head"].map(k =>
+      '<div class="pose-row"><label>'+({armL:"Left arm",armR:"Right arm",legL:"Left leg",legR:"Right leg",head:"Head turn"})[k]+'</label>' +
+      '<input type="range" data-pose="'+k+'" min="-160" max="160" step="5" value="'+pose[k]+'">' +
+      '<span class="val" data-pose-val="'+k+'">'+pose[k]+'°</span></div>').join("") +
+    '<div class="btn-row"><button type="button" class="btn" id="addKeyframeBtn">+ Keyframe ('+state.animation.keyframes.length+')</button>' +
+    '<button type="button" class="btn" id="playAnimBtn">▶ Play animation</button>' +
+    '<button type="button" class="btn btn-danger" id="clearAnimBtn">Clear</button></div>'
+  ));
+  body.querySelector("#playSoloBtn").addEventListener("click", ()=>{ closeSheet(); startPlay(false); });
+  body.querySelector("#playServerBtn").addEventListener("click", ()=>{ closeSheet(); startPlay(true); });
+  const fmt = { walkSpeed:v=>(+v).toFixed(1), jumpPower:v=>(+v).toFixed(1), health:v=>Math.round(v) };
+  body.querySelectorAll("[data-slider]").forEach(inp => inp.addEventListener("input", ()=>{
+    state.avatar[inp.dataset.slider] = parseFloat(inp.value);
+    body.querySelector('[data-val="'+inp.dataset.slider+'"]').textContent = fmt[inp.dataset.slider](inp.value);
+    scheduleSave();
+  }));
+  const out = body.querySelector("#outputLog");
+  for (const line of outputLines){
+    const div = document.createElement("div");
+    div.className = "log-" + line.kind;
+    div.textContent = "[" + line.t.toTimeString().slice(0,8) + "] " + line.msg;
+    out.appendChild(div);
+  }
+  out.scrollTop = out.scrollHeight;
+  body.querySelector("#clearOutputBtn").addEventListener("click", ()=>{ outputLines.length=0; out.innerHTML=""; });
+  body.querySelector("#statsLine").textContent =
+    state.objects.length + " parts · FPS " + Math.round(engine.getFps());
+  body.querySelector("#previewBtn").addEventListener("click", ()=>{
+    if (previewChar){ disposeCharacter(previewChar); previewChar = null; }
+    else {
+      const o = insertOrigin();
+      previewChar = makeCharacter({ shirt:"#2563eb", pants:"#374151", skin:"#f2c79b", hair:"#3b2a1a" });
+      previewChar.root.position.set(o[0], o[1], o[2]);
+      applyPose(previewChar, pose);
+      camera.target.set(o[0], o[1]+1.2, o[2]); camera.radius = 9;
+      logInfo("Preview character shown. Pose it with the sliders.");
+    }
+    renderSheet("test");
+  });
+  body.querySelectorAll("[data-pose]").forEach(inp => inp.addEventListener("input", ()=>{
+    pose[inp.dataset.pose] = parseInt(inp.value,10);
+    body.querySelector('[data-pose-val="'+inp.dataset.pose+'"]').textContent = pose[inp.dataset.pose] + "°";
+    if (previewChar) applyPose(previewChar, pose);
+  }));
+  body.querySelector("#addKeyframeBtn").addEventListener("click", ()=>{
+    pushHistory();
+    state.animation.keyframes.push(clone(pose));
+    scheduleSave(); renderSheet("test");
+    logOk("Keyframe " + state.animation.keyframes.length + " saved.");
+  });
+  body.querySelector("#playAnimBtn").addEventListener("click", ()=>{
+    if (!previewChar){ studioToast("Show the preview character first."); return; }
+    if (state.animation.keyframes.length<2){ studioToast("Save at least 2 keyframes."); return; }
+    poseAnim = { t:0 };
+    logInfo("Playing animation (" + state.animation.keyframes.length + " keyframes, looping). Hide preview to stop.");
+  });
+  body.querySelector("#clearAnimBtn").addEventListener("click", ()=>{
+    pushHistory(); state.animation.keyframes = []; poseAnim = null; scheduleSave(); renderSheet("test");
+  });
+}
+function applyPose(char, p){
+  char.armL.rotation.x = rad(p.armL); char.armR.rotation.x = rad(p.armR);
+  char.legL.rotation.x = rad(p.legL); char.legR.rotation.x = rad(p.legR);
+  char.head.rotation.y = rad(p.head);
+}
+
+/* ----- View: lighting service + terrain ----- */
+function renderView(body){
+  const env = state.env;
+  const hh = Math.floor(env.timeOfDay), mm = Math.floor((env.timeOfDay-hh)*60);
+  const timeLabel = String(hh).padStart(2,"0")+":"+String(mm).padStart(2,"0");
+  body.appendChild(el(
+    '<div class="section-title">Lighting</div>' +
+    fieldHtml("ClockTime — " + timeLabel, sliderHtml("timeOfDay", env.timeOfDay, 0, 24, 0.1, v=>{
+      const H=Math.floor(v), M=Math.floor((v-H)*60);
+      return String(H).padStart(2,"0")+":"+String(M).padStart(2,"0"); })) +
+    '<label class="check-row"><input type="checkbox" id="fogOn"'+(env.fogOn?" checked":"")+'> Fog on</label>' +
+    fieldHtml("Fog density", sliderHtml("fog", env.fog*1000, 0, 30, 0.5, v=>(+v).toFixed(1))) +
+    fieldHtml("Ambient light", sliderHtml("ambient", env.ambient, 0, 2, 0.05, v=>(+v).toFixed(2))) +
+    fieldHtml("Sky colour", '<div class="color-row"><input type="color" id="skyColor" value="'+(env.skyColor||"#73aee6")+'">' +
+      '<button type="button" class="btn" id="skyAuto">Auto sky</button></div>') +
+    '<label class="check-row"><input type="checkbox" id="shadowsOn"'+(env.shadows?" checked":"")+'> Shadows</label>' +
+    '<label class="check-row"><input type="checkbox" id="rainOn"'+(env.rain?" checked":"")+'> Rain</label>' +
+    '<label class="check-row"><input type="checkbox" id="gridOn"'+(env.grid?" checked":"")+'> Editor grid</label>' +
+    fieldHtml("Graphics quality", '<div class="chip-row">' +
+      ["low","medium","high"].map(q=>'<button type="button" class="chip'+(env.preset===q?" active":"")+'" data-quality="'+q+'">'+q[0].toUpperCase()+q.slice(1)+'</button>').join("") + '</div>') +
+    '<div class="section-title">Terrain</div>' +
+    '<div class="chip-row">' +
+      [["off","Off"],["raise","Raise"],["lower","Lower"],["paint","Paint"]].map(t =>
+        '<button type="button" class="chip'+(terrainTool===t[0]?" active":"")+'" data-terrain="'+t[0]+'">'+t[1]+'</button>').join("") + '</div>' +
+    '<p class="hint">Pick Raise / Lower / Paint, close this sheet, then tap the ground. Or apply at the camera centre:</p>' +
+    fieldHtml("Brush size", sliderHtml("brush", brushSize, 2, 12, 1, v=>Math.round(v)+" m")) +
+    fieldHtml("Paint colour", '<div class="color-row"><input type="color" id="paintColor" value="'+paintColor+'"></div>') +
+    '<div class="btn-row"><button type="button" class="btn" id="brushCentre">Apply at centre</button>' +
+    '<button type="button" class="btn" id="terrainReset">Reset terrain</button></div>' +
+    '<label class="check-row"><input type="checkbox" id="flatTerrain"'+(state.terrainFlat?" checked":"")+'> Flat terrain (off = seed hills)</label>' +
+    '<div class="section-title">Studio</div>' +
+    '<div class="btn-row"><button type="button" class="btn" id="themeToggle">White / dark theme</button>' +
+    '<button type="button" class="btn" id="camReset">Reset camera</button></div>'
+  ));
+  body.querySelectorAll("[data-slider]").forEach(inp => inp.addEventListener("input", ()=>{
+    const key = inp.dataset.slider, v = parseFloat(inp.value);
+    if (key==="fog") state.env.fog = v/1000;
+    else if (key==="brush") brushSize = v;
+    else state.env[key] = v;
+    const valEl = body.querySelector('[data-val="'+key+'"]');
+    if (valEl){
+      if (key==="timeOfDay"){
+        const H=Math.floor(v), M=Math.floor((v-H)*60);
+        valEl.textContent = String(H).padStart(2,"0")+":"+String(M).padStart(2,"0");
+      } else if (key==="fog") valEl.textContent = v.toFixed(1);
+      else if (key==="brush") valEl.textContent = Math.round(v)+" m";
+      else valEl.textContent = v.toFixed(2);
+    }
+    applyEnvironment(); scheduleSave();
+  }));
+  body.querySelector("#fogOn").addEventListener("change", e=>{ state.env.fogOn=e.target.checked; applyEnvironment(); scheduleSave(); });
+  body.querySelector("#skyColor").addEventListener("input", e=>{ state.env.skyColor=e.target.value; applyEnvironment(); scheduleSave(); });
+  body.querySelector("#skyAuto").addEventListener("click", ()=>{ state.env.skyColor=null; applyEnvironment(); scheduleSave(); studioToast("Sky back to auto (follows ClockTime)."); });
+  body.querySelector("#shadowsOn").addEventListener("change", e=>{
+    state.env.shadows=e.target.checked; applyEnvironment();
+    for (const rt of runtime.values()) applyData(rt);
+    scheduleSave();
+  });
+  body.querySelector("#rainOn").addEventListener("change", e=>{ state.env.rain=e.target.checked; applyEnvironment(); scheduleSave(); });
+  body.querySelector("#gridOn").addEventListener("change", e=>{ state.env.grid=e.target.checked; applyEnvironment(); scheduleSave(); });
+  body.querySelectorAll("[data-quality]").forEach(b => b.addEventListener("click", ()=>{
+    pushHistory(); applyPreset(b.dataset.quality); scheduleSave(); renderSheet("view");
+    logOk("Graphics quality: " + b.dataset.quality);
+  }));
+  body.querySelectorAll("[data-terrain]").forEach(b => b.addEventListener("click", ()=>{
+    terrainTool = b.dataset.terrain; renderSheet("view");
+    if (terrainTool!=="off") studioToast("Terrain " + terrainTool + " armed — close sheet and tap the ground.");
+  }));
+  body.querySelector("#paintColor").addEventListener("input", e=>{ paintColor = e.target.value; });
+  body.querySelector("#brushCentre").addEventListener("click", ()=>{
+    if (terrainTool==="off"){ studioToast("Pick Raise, Lower or Paint first."); return; }
+    applyTerrainBrush(camera.target.x, camera.target.z);
+  });
+  body.querySelector("#terrainReset").addEventListener("click", ()=>{
+    pushHistory(); state.terrain = { edits:{}, paint:{} };
+    buildTerrain(); scheduleSave(); studioToast("Terrain reset.");
+  });
+  body.querySelector("#flatTerrain").addEventListener("change", e=>{
+    pushHistory(); state.terrainFlat = e.target.checked; buildTerrain(); scheduleSave();
+    logInfo("Terrain mode: " + (state.terrainFlat ? "flat" : "seed hills"));
+  });
+  body.querySelector("#themeToggle").addEventListener("click", toggleTheme);
+  body.querySelector("#camReset").addEventListener("click", ()=>{
+    camera.alpha = rad(138); camera.beta = rad(55); camera.radius = 24;
+    camera.target.set(0,1.2,0); closeSheet();
+  });
+}
+function toggleTheme(){
+  const dark = document.body.classList.toggle("dark");
+  try { localStorage.setItem("nexastudio-theme", dark?"dark":"white"); } catch(e){}
+  logInfo("Theme: " + (dark?"dark":"white"));
+}
+
+/* ----- Transform step bar ----- */
+function renderStepBar(){
+  const bar = $("#stepBar");
+  const axes = ["X","Y","Z"];
+  let h = "";
+  if (mode==="move") h = axes.map(a =>
+    '<button type="button" data-xform="move:'+a+':-1">'+a+'−</button><button type="button" data-xform="move:'+a+':1">'+a+'+</button>').join("");
+  else if (mode==="scale") h = axes.map(a =>
+    '<button type="button" data-xform="scale:'+a+':-1">'+a+'−</button><button type="button" data-xform="scale:'+a+':1">'+a+'+</button>').join("");
+  else h = (selectedGroupId ? ["Y"] : axes).map(a =>
+    '<button type="button" data-xform="rotate:'+a+':-1">'+a+'⟲</button><button type="button" data-xform="rotate:'+a+':1">'+a+'⟳</button>').join("");
+  h += '<button type="button" data-xform="dup">Copy</button><button type="button" data-xform="del">Del</button>';
+  bar.innerHTML = h;
+  bar.querySelectorAll("[data-xform]").forEach(b => b.addEventListener("click", ()=>{
+    const [op, axis, dir] = b.dataset.xform.split(":");
+    if (op==="dup") return duplicateSelection();
+    if (op==="del") return deleteSelection();
+    transformSelection(op, axis, parseInt(dir,10));
+  }));
+}
+function transformSelection(op, axis, dir){
+  const parts = selectedParts();
+  if (!parts.length) return;
+  pushHistory();
+  const ai = "XYZ".indexOf(axis);
+  if (op==="move"){
+    for (const d of parts){ d.pos[ai] = Math.round((d.pos[ai]+dir*0.5)*100)/100; }
+  } else if (op==="scale"){
+    if (parts.length>1){
+      const c = partsCenter(parts), f = dir>0 ? 1.15 : 1/1.15;
+      for (const d of parts){
+        d.pos[ai] = c[ai] + (d.pos[ai]-c[ai])*f;
+        d.scale[ai] = Math.max(0.05, d.scale[ai]*f);
+      }
+    } else {
+      parts[0].scale[ai] = Math.max(0.05, Math.round((parts[0].scale[ai]+dir*0.25)*100)/100);
+    }
+  } else if (op==="rotate"){
+    if (parts.length>1 && axis==="Y"){
+      const c = partsCenter(parts), a = rad(dir*15);
+      const cos = Math.cos(a), sin = Math.sin(a);
+      for (const d of parts){
+        const dx = d.pos[0]-c[0], dz = d.pos[2]-c[2];
+        d.pos[0] = c[0] + dx*cos + dz*sin;
+        d.pos[2] = c[2] - dx*sin + dz*cos;
+        d.rot[1] = (d.rot[1] + dir*15) % 360;
+      }
+    } else {
+      parts[0].rot[ai] = (parts[0].rot[ai] + dir*15) % 360;
     }
   }
-  h += '<div class="section-title">Object</div>';
-  h += '<label class="check-row"><input type="checkbox" id="inspVisible"' + (d.visible ? " checked" : "") + "> Visible</label>";
-  h += '<label class="check-row"><input type="checkbox" id="inspShadow"' + (d.castShadow ? " checked" : "") + "> Cast shadow</label>";
-  h += '<label class="check-row"><input type="checkbox" id="inspSolid"' + (d.solid ? " checked" : "") + "> Solid in Play mode (player collides)</label>";
-  h += '<div class="btn-row"><button type="button" class="btn" id="inspDup">Duplicate</button>' +
-       '<button type="button" class="btn btn-danger" id="inspDel">Delete</button></div>';
-  h += '<div class="section-title">Script (runs in Play mode)</div>';
-  h += '<textarea id="scriptEditor" spellcheck="false" placeholder="// JavaScript, runs every frame in Play mode"></textarea>';
-  h += '<div class="preset-row">' +
-    '<button type="button" data-preset="spin">Spin</button>' +
-    '<button type="button" data-preset="bob">Bob up/down</button>' +
-    '<button type="button" data-preset="key">Move on key</button></div>';
-  h += '<p class="api-hint">API: <code>obj.position</code> <code>obj.rotation</code> <code>obj.scale</code> ' +
-    '<code>obj.startY</code> <code>obj.name</code> <code>dt</code> (seconds) <code>time</code> ' +
-    '<code>input.up/down/left/right/jump</code> <code>log("msg")</code>. ' +
-    'Example: <code>obj.rotation.y += dt;</code> Errors appear in the console and stop only that script.</p>';
-  box.innerHTML = h;
+  for (const d of parts){ const rt=runtime.get(d.id); if (rt) applyData(rt); }
+  scheduleSave();
+  if (openTabName==="edit") renderSheet("edit");
+}
 
-  const rt = () => runtime.get(d.id);
-  const apply = () => { const r = rt(); if (r) applyData(r); };
-  const nameInput = $("#inspName");
-  nameInput.value = d.name;
-  nameInput.addEventListener("input", () => {
-    d.name = nameInput.value;
-    refreshHierarchy();
-  });
-  box.querySelectorAll("[data-vec]").forEach(inp => {
-    inp.addEventListener("input", () => {
-      const v = parseFloat(inp.value);
-      if (Number.isNaN(v)) return;
-      d[inp.dataset.vec][+inp.dataset.axis] = v;
-      apply();
-    });
-  });
-  const colorInput = $("#inspColor");
-  if (colorInput) colorInput.addEventListener("input", () => {
-    d.color = colorInput.value;
-    $("#inspColorHex").textContent = d.color;
-    apply();
-  });
-  const lightColor = $("#inspLightColor");
-  if (lightColor) lightColor.addEventListener("input", () => {
-    d.light.color = lightColor.value;
-    apply();
-  });
-  const fmtMap = {
-    metallic: v => (+v).toFixed(2), roughness: v => (+v).toFixed(2),
-    emissive: v => (+v).toFixed(2), opacity: v => (+v).toFixed(2),
-    lightIntensity: v => Math.round(v), lightRange: v => Math.round(v) + " m",
-    lightAngle: v => Math.round(v) + "°",
+/* ---------------- Character (original blocky avatar) ---------------- */
+function makeCharacter(colors){
+  const root = new BABYLON.TransformNode("char", scene);
+  const B = BABYLON.MeshBuilder;
+  const part = (mesh, parent, x,y,z, color)=>{
+    mesh.parent = parent; mesh.position.set(x,y,z);
+    mesh.material = stdMat("cm"+Math.random(), color);
+    mesh.castShadow = true; mesh.isPickable = false;
+    if (shadowGen) shadowGen.addShadowCaster(mesh);
+    return mesh;
   };
-  box.querySelectorAll("[data-slider]").forEach(inp => {
-    inp.addEventListener("input", () => {
-      const key = inp.dataset.slider, v = parseFloat(inp.value);
-      if (key === "lightIntensity") d.light.intensity = v;
-      else if (key === "lightRange") d.light.range = v;
-      else if (key === "lightAngle") d.light.angle = v;
-      else d[key] = v;
-      const valEl = box.querySelector('[data-val="' + key + '"]');
-      if (valEl) valEl.textContent = fmtMap[key](v);
-      apply();
-    });
-  });
-  $("#inspVisible").addEventListener("change", (e) => { d.visible = e.target.checked; apply(); refreshHierarchy(); });
-  $("#inspShadow").addEventListener("change", (e) => { d.castShadow = e.target.checked; apply(); });
-  $("#inspSolid").addEventListener("change", (e) => { d.solid = e.target.checked; });
-  $("#inspDup").addEventListener("click", duplicateSelected);
-  $("#inspDel").addEventListener("click", deleteSelected);
-  const scriptEd = $("#scriptEditor");
-  scriptEd.value = d.script || "";
-  scriptEd.addEventListener("input", () => { d.script = scriptEd.value; scheduleSave(); });
-  box.querySelectorAll("[data-preset]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      pushHistory();
-      d.script = SCRIPT_PRESETS[btn.dataset.preset];
-      scriptEd.value = d.script;
-      scheduleSave();
-      logInfo("Inserted '" + btn.textContent + "' script into " + d.name + " — press Play to run it.");
-    });
-  });
+  const torso = part(B.CreateBox("torso",{width:0.95,height:1.05,depth:0.5},scene), root, 0,1.35,0, colors.shirt);
+  const headPivot = new BABYLON.TransformNode("headPivot",scene); headPivot.parent=root; headPivot.position.set(0,1.9,0);
+  part(B.CreateBox("head",{width:0.72,height:0.68,depth:0.66},scene), headPivot, 0,0.34,0, colors.skin);
+  part(B.CreateBox("hair",{width:0.78,height:0.22,depth:0.72},scene), headPivot, 0,0.72,-0.02, colors.hair);
+  part(B.CreateBox("eyeL",{width:0.09,height:0.13,depth:0.03},scene), headPivot, -0.16,0.36,0.34, "#16161c");
+  part(B.CreateBox("eyeR",{width:0.09,height:0.13,depth:0.03},scene), headPivot, 0.16,0.36,0.34, "#16161c");
+  part(B.CreateBox("smile",{width:0.3,height:0.05,depth:0.03},scene), headPivot, 0,0.14,0.34, "#16161c");
+  const mkLimb = (x,y,w,len,color)=>{
+    const pivot = new BABYLON.TransformNode("limb",scene);
+    pivot.parent = root; pivot.position.set(x,y,0);
+    part(B.CreateBox("limbMesh",{width:w,height:len,depth:w},scene), pivot, 0,-len/2,0, color);
+    return pivot;
+  };
+  const armL = mkLimb(-0.66,1.82,0.34,0.95,colors.shirt);
+  const armR = mkLimb(0.66,1.82,0.34,0.95,colors.shirt);
+  const legL = mkLimb(-0.26,0.85,0.4,0.85,colors.pants);
+  const legR = mkLimb(0.26,0.85,0.4,0.85,colors.pants);
+  return { root, head:headPivot, armL, armR, legL, legR, torso };
+}
+function disposeCharacter(char){
+  char.root.getChildMeshes().forEach(m=>{ if (shadowGen) shadowGen.removeShadowCaster(m); m.dispose(false,true); });
+  char.root.dispose();
+}
+function animateCharacter(char, t, speed, airborne, sitting){
+  if (sitting){
+    char.legL.rotation.x = rad(-88); char.legR.rotation.x = rad(-88);
+    char.armL.rotation.x = rad(-18); char.armR.rotation.x = rad(-18);
+    return;
+  }
+  if (airborne){
+    char.armL.rotation.x = rad(-150); char.armR.rotation.x = rad(-150);
+    char.legL.rotation.x = rad(-25); char.legR.rotation.x = rad(20);
+    return;
+  }
+  const swing = clamp(speed/7,0,1.4) * 0.75;
+  const s = Math.sin(t*9) * swing;
+  char.armL.rotation.x = s; char.armR.rotation.x = -s;
+  char.legL.rotation.x = -s; char.legR.rotation.x = s;
 }
 
-/* ---------------- World panel ---------------- */
-function refreshWorld() {
-  const box = $("#worldPanel");
-  const env = state.env;
-  const hh = Math.floor(env.timeOfDay), mm = Math.floor((env.timeOfDay - hh) * 60);
-  const timeLabel = String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
-  let h = "";
-  h += '<div class="section-title">Sky &amp; Sun</div>';
-  h += field("Time of day — " + timeLabel, sliderHtml("timeOfDay", env.timeOfDay, 0, 24, 0.1, v => {
-    const H = Math.floor(v), M = Math.floor((v - H) * 60);
-    return String(H).padStart(2, "0") + ":" + String(M).padStart(2, "0");
-  }));
-  h += field("Fog density", sliderHtml("fog", env.fog * 1000, 0, 30, 0.5, v => (+v).toFixed(1)));
-  h += '<label class="check-row"><input type="checkbox" id="worldRain"' + (env.rain ? " checked" : "") + "> Rain</label>";
-  h += '<label class="check-row"><input type="checkbox" id="worldGrid"' + (env.grid ? " checked" : "") + "> Editor grid</label>";
-  h += '<div class="section-title">Graphics</div>';
-  h += field("Quality preset", '<div class="preset-grid">' +
-    ["low", "medium", "high", "ultra"].map(p =>
-      '<button type="button" data-quality="' + p + '"' + (env.preset === p ? ' class="active"' : "") + ">" +
-      p[0].toUpperCase() + p.slice(1) + "</button>").join("") + "</div>");
-  h += '<label class="check-row"><input type="checkbox" id="worldBloom"' + (env.bloomOn ? " checked" : "") + "> Bloom (glow)</label>";
-  h += field("Bloom strength", sliderHtml("bloom", env.bloom, 0, 1.6, 0.05, v => (+v).toFixed(2)));
-  h += field("Shadow quality", '<select id="worldShadow">' +
-    ["low", "medium", "high", "ultra"].map(q =>
-      '<option value="' + q + '"' + (env.shadowQuality === q ? " selected" : "") + ">" +
-      q[0].toUpperCase() + q.slice(1) + " (" + SHADOW_SIZES[q] + "px)</option>").join("") + "</select>");
-  h += '<div class="section-title">Terrain</div>';
-  h += field("Terrain seed", '<div class="seed-row"><input type="number" id="terrainSeed" value="' +
-    state.terrainSeed + '"><button type="button" class="btn" id="regenTerrain">Regenerate</button></div>');
-  h += '<p class="api-hint">Regenerating rebuilds the hills and pond from the seed. Objects stay where they are — you may need to lift or lower some afterwards.</p>';
-  box.innerHTML = h;
-
-  box.querySelectorAll("[data-slider]").forEach(inp => {
-    inp.addEventListener("input", () => {
-      const key = inp.dataset.slider, v = parseFloat(inp.value);
-      if (key === "fog") state.env.fog = v / 1000;
-      else state.env[key] = v;
-      const valEl = box.querySelector('[data-val="' + key + '"]');
-      if (valEl) {
-        if (key === "timeOfDay") {
-          const H = Math.floor(v), M = Math.floor((v - H) * 60);
-          valEl.textContent = String(H).padStart(2, "0") + ":" + String(M).padStart(2, "0");
-        } else valEl.textContent = key === "fog" ? v.toFixed(1) : v.toFixed(2);
-      }
-      applyEnvironment();
-    });
-  });
-  $("#worldRain").addEventListener("change", (e) => { state.env.rain = e.target.checked; applyEnvironment(); });
-  $("#worldGrid").addEventListener("change", (e) => { state.env.grid = e.target.checked; applyEnvironment(); });
-  $("#worldBloom").addEventListener("change", (e) => { state.env.bloomOn = e.target.checked; applyEnvironment(); });
-  box.querySelectorAll("[data-quality]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      pushHistory();
-      applyPreset(btn.dataset.quality);
-      refreshWorld();
-      scheduleSave();
-      logOk("Graphics preset: " + btn.dataset.quality + " (resolution, shadows and post-processing updated)");
-    });
-  });
-  $("#worldShadow").addEventListener("change", (e) => {
-    state.env.shadowQuality = e.target.value;
-    rebuildShadows();
-    logInfo("Shadow quality: " + e.target.value);
-  });
-  $("#regenTerrain").addEventListener("click", () => {
-    pushHistory();
-    const seedVal = parseInt($("#terrainSeed").value, 10);
-    state.terrainSeed = Number.isNaN(seedVal) ? Math.floor(Math.random() * 9999) : seedVal;
-    buildTerrain();
-    scheduleSave();
-    logOk("Terrain regenerated with seed " + state.terrainSeed);
-  });
+/* ---------------- Sound (WebAudio tones, original) ---------------- */
+let audioCtx = null;
+function playTone(freq, seconds){
+  try {
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    if (audioCtx.state==="suspended") audioCtx.resume();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine"; o.frequency.value = freq || 660;
+    g.gain.setValueAtTime(0.16, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (seconds||0.35));
+    o.connect(g).connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + (seconds||0.35));
+  } catch(e){ logWarn("Sound unavailable: " + e.message); }
 }
 
-/* ---------------- Play mode ---------------- */
+/* ---------------- Play test ---------------- */
 const keys = {};
-let player = null;          // {mesh, velY, grounded}
-let coinsCollected = 0, coinsTotal = 0;
-const collectedCoins = new Set();
-const enteredTriggers = new Set();
-let playScripts = [];
-let playTime = 0;
-let editorCamState = null;
-const joyVec = { x: 0, y: 0 };
-
-function showToast(msg) {
+const joyVec = { x:0, y:0 };
+let player = null, bot = null;
+let coinsCollected = 0, coinsTotal = 0, health = 100;
+let respawnPoint = null, spawnPoint = null;
+const collectedCoins = new Set(), firedBlocks = new Set(), soundCooldown = new Map();
+let playScripts = [], playTime = 0, editorCamState = null;
+let doorStates = [], fallingParts = [];
+function showToast(msg){
   const t = $("#toast");
-  t.textContent = msg;
-  t.classList.remove("hidden");
-  clearTimeout(showToast._timer);
-  showToast._timer = setTimeout(() => t.classList.add("hidden"), 2600);
+  t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(()=>t.classList.add("hidden"), 2800);
+  logInfo(msg);
 }
-function updateCoinHud() {
+function updateHud(){
   $("#coinHud").textContent = "Coins " + coinsCollected + " / " + coinsTotal;
+  $("#healthHud").textContent = "Health " + Math.max(0, Math.round(health));
 }
-function compileScripts() {
+function compileScripts(){
   playScripts = [];
-  for (const d of state.objects) {
+  for (const d of state.objects){
     if (!d.script || !d.script.trim()) continue;
-    const rt = runtime.get(d.id);
-    if (!rt) continue;
+    const rt = runtime.get(d.id); if (!rt) continue;
     try {
-      const fn = new Function("obj", "dt", "time", "input", "log", d.script);
-      const obj = {
-        name: d.name,
-        position: rt.root.position,
-        rotation: rt.root.rotation,
-        scale: rt.root.scaling,
-        startY: d.pos[1],
-        mesh: rt.root,
-      };
-      playScripts.push({ data: d, fn, obj, dead: false });
-    } catch (e) {
-      logError("Script compile error in " + d.name + ": " + e.message);
-    }
+      const fn = new Function("obj","dt","time","input","log", d.script);
+      playScripts.push({ data:d, fn, dead:false, obj:{
+        name:d.name, position:rt.root.position, rotation:rt.root.rotation,
+        scale:rt.root.scaling, startY:d.pos[1], mesh:rt.root }});
+    } catch(e){ logError("Script compile error in " + d.name + ": " + e.message); }
   }
   if (playScripts.length) logInfo(playScripts.length + " object script(s) running.");
 }
-function startPlay() {
+function findSpawn(){
+  const s = state.objects.find(o=>o.type==="playerStart" || o.tag==="spawn");
+  if (s) return { x:s.pos[0], y:Math.max(groundHeightAt(s.pos[0],s.pos[2]), s.pos[1]||0), z:s.pos[2], yaw:rad(s.rot[1]||0) };
+  return { x:0, y:groundHeightAt(0,8), z:8, yaw:Math.PI };
+}
+function startPlay(withBot){
   if (playing) return;
-  playing = true;
-  playTime = 0;
-  coinsCollected = 0;
-  collectedCoins.clear();
-  enteredTriggers.clear();
-  coinsTotal = state.objects.filter(o => o.type === "coin" && o.visible).length;
-  updateCoinHud();
-
-  const start = state.objects.find(o => o.type === "playerStart");
-  const sx = start ? start.pos[0] : 0, sz = start ? start.pos[2] : 6;
-  const sy = groundHeightAt(sx, sz);
-  const mesh = new BABYLON.TransformNode("player", scene);
-  const body = BABYLON.MeshBuilder.CreateCapsule("playerBody", { radius: 0.36, height: 1.72, tessellation: 16 }, scene);
-  body.parent = mesh; body.position.y = 0.88;
-  body.material = stdMat("playerMat", "#33526e");
-  body.castShadow = true;
-  if (shadowGen) shadowGen.addShadowCaster(body);
-  const visor = BABYLON.MeshBuilder.CreateSphere("visor", { diameter: 0.52, segments: 16 }, scene);
-  visor.parent = mesh; visor.position.set(0, 1.42, 0.16); visor.scaling.set(1, 0.72, 0.8);
-  visor.material = stdMat("visorMat", "#f0b23e", 0.5);
-  const pack = BABYLON.MeshBuilder.CreateBox("pack", { width: 0.5, height: 0.66, depth: 0.24 }, scene);
-  pack.parent = mesh; pack.position.set(0, 1.05, -0.4);
-  pack.material = stdMat("packMat", "#8a4a3a");
-  pack.castShadow = true;
-  if (shadowGen) shadowGen.addShadowCaster(pack);
-  mesh.position.set(sx, sy + 0.05, sz);
-  if (start) mesh.rotation.y = rad(start.rot[1]);
-  player = { mesh, velY: 0, grounded: false, yaw: start ? rad(start.rot[1]) : Math.PI };
-
-  editorCamState = { alpha: camera.alpha, beta: camera.beta, radius: camera.radius, target: camera.target.clone() };
-  camera.target.copyFrom(mesh.position).addInPlace(new BABYLON.Vector3(0, 1.7, 0));
-  camera.radius = 9.5;
-  camera.beta = rad(66);
-  camera.alpha = -player.yaw - Math.PI / 2;
-
-  for (const rt of runtime.values()) {
+  playing = true; serverTest = !!withBot;
+  playTime = 0; coinsCollected = 0; health = state.avatar.health;
+  collectedCoins.clear(); firedBlocks.clear(); soundCooldown.clear();
+  coinsTotal = state.objects.filter(o=>o.tag==="coin" && o.visible).length;
+  spawnPoint = findSpawn(); respawnPoint = clone(spawnPoint);
+  const char = makeCharacter({ shirt:"#16a34a", pants:"#2563eb", skin:"#f2c79b", hair:"#3b2a1a" });
+  char.root.position.set(spawnPoint.x, spawnPoint.y+0.05, spawnPoint.z);
+  char.root.rotation.y = spawnPoint.yaw;
+  player = { char, mesh:char.root, velY:0, grounded:false, sitting:null, climbing:false, inWater:false, walkT:0 };
+  bot = null;
+  if (serverTest){
+    const bchar = makeCharacter({ shirt:"#ec4899", pants:"#374151", skin:"#e8b48c", hair:"#16161c" });
+    bchar.root.position.set(spawnPoint.x+3, spawnPoint.y+0.05, spawnPoint.z);
+    bot = { char:bchar, mesh:bchar.root, target:null, wait:0, velY:0, walkT:0 };
+    logOk("Server test: bot player joined.");
+    showToast("Bot player joined (server test)");
+  }
+  editorCamState = { alpha:camera.alpha, beta:camera.beta, radius:camera.radius, target:camera.target.clone() };
+  camera.target.copyFrom(char.root.position).addInPlace(new BABYLON.Vector3(0,1.8,0));
+  camera.radius = 10; camera.beta = rad(64);
+  camera.alpha = Math.atan2(-Math.cos(spawnPoint.yaw), -Math.sin(spawnPoint.yaw));
+  for (const rt of runtime.values()){
     for (const m of rt.markerMeshes) m.setEnabled(false);
-    if (rt.data.type === "playerStart") rt.root.setEnabled(false);
+    if (rt.data.type==="playerStart" || rt.data.type==="trigger" || rt.data.type==="sound") rt.root.setEnabled(false);
   }
   if (gridMesh) gridMesh.setEnabled(false);
   selBox.setEnabled(false);
+  $("#modeBar").classList.add("hidden"); $("#stepBar").classList.add("hidden");
+  doorStates = state.objects.filter(o=>o.tag==="door" && o.visible)
+    .map(d=>({ data:d, closed:d.rot[1], open:0 }));
+  fallingParts = state.objects.filter(o=>!o.anchored && o.visible)
+    .map(d=>({ data:d, velY:0 }));
   compileScripts();
   $("#playHud").classList.remove("hidden");
   $("#viewportHint").classList.add("hidden");
   const btn = $("#playBtn");
-  btn.innerHTML = "&#9632; Stop";
-  btn.classList.add("playing");
-  closeMobileSheets();
-  logOk("Play mode — WASD/arrows or joystick to move, Space/JUMP to jump, Esc to stop.");
+  btn.innerHTML = "&#9632; Stop"; btn.classList.add("playing");
+  closeSheet(); updateHud();
+  logOk((serverTest?"Server test":"Play Solo") + " started — joystick/WASD move, JUMP/Space jump, Esc stop.");
   if (coinsTotal) showToast("Collect " + coinsTotal + " coins!");
 }
-function stopPlay() {
+function stopPlay(){
   if (!playing) return;
-  playing = false;
-  if (player) {
-    player.mesh.getChildMeshes().forEach(m => { if (shadowGen) shadowGen.removeShadowCaster(m); m.dispose(false, true); });
-    player.mesh.dispose();
-    player = null;
-  }
-  playScripts = [];
-  /* restore every object exactly as the editor had it (scripts/coins undone) */
-  for (const rt of runtime.values()) {
+  playing = false; serverTest = false;
+  if (player){ disposeCharacter(player.char); player = null; }
+  if (bot){ disposeCharacter(bot.char); bot = null; }
+  playScripts = []; doorStates = []; fallingParts = [];
+  for (const rt of runtime.values()){
     applyData(rt);
     for (const m of rt.markerMeshes) m.setEnabled(true);
   }
-  if (editorCamState) {
-    camera.alpha = editorCamState.alpha;
-    camera.beta = editorCamState.beta;
-    camera.radius = editorCamState.radius;
-    camera.target.copyFrom(editorCamState.target);
+  if (editorCamState){
+    camera.alpha = editorCamState.alpha; camera.beta = editorCamState.beta;
+    camera.radius = editorCamState.radius; camera.target.copyFrom(editorCamState.target);
   }
   if (gridMesh) gridMesh.setEnabled(state.env.grid);
   $("#playHud").classList.add("hidden");
   $("#viewportHint").classList.remove("hidden");
   const btn = $("#playBtn");
-  btn.innerHTML = "&#9654; Play";
-  btn.classList.remove("playing");
-  logInfo("Back to editor. Scene unchanged. Coins collected: " + coinsCollected + "/" + coinsTotal);
+  btn.innerHTML = "&#9654; Play"; btn.classList.remove("playing");
+  refreshSelectionUI();
+  logInfo("Back to editor. World unchanged. Coins: " + coinsCollected + "/" + coinsTotal);
 }
-function solidAABBs() {
+function respawn(reason){
+  if (!player) return;
+  player.mesh.position.set(respawnPoint.x, respawnPoint.y+0.1, respawnPoint.z);
+  player.velY = 0; player.sitting = null; health = state.avatar.health;
+  updateHud();
+  showToast(reason || "Respawned");
+  playTone(320, 0.25);
+}
+function partAABB(d){
+  /* manual AABB from data (hierarchy bounds are unreliable for scaled roots) */
+  let sx=d.scale[0], sy=d.scale[1], sz=d.scale[2], cy=d.pos[1];
+  if (d.type==="house"){ sx*=5.6; sy*=4.9; sz*=4.8; cy=d.pos[1]+sy/2; }
+  else if (d.type==="tree"){ sx*=2.8; sy*=4.3; sz*=2.8; cy=d.pos[1]+sy/2; }
+  else if (d.type==="coin"){ sx=0.9; sy=0.95; sz=0.9; }
+  else if (d.type==="playerStart"){ sx=1.5; sy=1.8; sz=1.5; cy=d.pos[1]+0.9; }
+  else if (d.type==="fire"||d.type==="smoke"||d.type==="sparks"){ sx=0.9; sy=1.4; sz=0.9; cy=d.pos[1]+0.7; }
+  else if (d.type==="sound"){ sx=0.95; sy=0.95; sz=0.95; }
+  const yaw=rad(d.rot[1]||0), cos=Math.abs(Math.cos(yaw)), sin=Math.abs(Math.sin(yaw));
+  const hx=(cos*sx+sin*sz)/2, hz=(sin*sx+cos*sz)/2;
+  const hy=sy/2 + (Math.abs(Math.sin(rad(d.rot[0]||0)))*sz + Math.abs(Math.sin(rad(d.rot[2]||0)))*sx)/4;
+  return { min:new BABYLON.Vector3(d.pos[0]-hx, cy-hy, d.pos[2]-hz),
+           max:new BABYLON.Vector3(d.pos[0]+hx, cy+hy, d.pos[2]+hz) };
+}
+function solidAABBs(){
   const boxes = [];
-  for (const d of state.objects) {
+  for (const d of state.objects){
     if (!d.solid || !d.visible) continue;
-    const rt = runtime.get(d.id);
-    if (!rt) continue;
-    rt.root.computeWorldMatrix(true);
-    const bb = rt.root.getHierarchyBoundingVectors(true);
-    boxes.push({ min: bb.min, max: bb.max, data: d });
+    const bb = partAABB(d);
+    boxes.push({ min:bb.min, max:bb.max, data:d });
   }
   return boxes;
 }
 let cachedSolids = [], solidsTimer = 0;
-function updatePlayer(dt) {
+const overlaps = (p, bb, pad)=> p.x>bb.min.x-pad && p.x<bb.max.x+pad &&
+  p.z>bb.min.z-pad && p.z<bb.max.z+pad && p.y+1.7>bb.min.y && p.y<bb.max.y+pad;
+function updatePlayer(dt){
   if (!player) return;
   const input = {
-    up: !!(keys["KeyW"] || keys["ArrowUp"]),
-    down: !!(keys["KeyS"] || keys["ArrowDown"]),
-    left: !!(keys["KeyA"] || keys["ArrowLeft"]),
-    right: !!(keys["KeyD"] || keys["ArrowRight"]),
-    jump: !!(keys["Space"]),
+    up:!!(keys["KeyW"]||keys["ArrowUp"]), down:!!(keys["KeyS"]||keys["ArrowDown"]),
+    left:!!(keys["KeyA"]||keys["ArrowLeft"]), right:!!(keys["KeyD"]||keys["ArrowRight"]),
+    jump:!!keys["Space"],
   };
-  let mx = (input.right ? 1 : 0) - (input.left ? 1 : 0) + joyVec.x;
-  let mz = (input.up ? 1 : 0) - (input.down ? 1 : 0) - joyVec.y;
-  const len = Math.hypot(mx, mz);
-  if (len > 1) { mx /= len; mz /= len; }
-  /* camera-relative movement: forward = away from camera */
-  const fwd = new BABYLON.Vector3(-Math.cos(camera.alpha), 0, -Math.sin(camera.alpha));
-  const right = new BABYLON.Vector3(-fwd.z, 0, fwd.x);
-  const move = right.scale(mx).add(fwd.scale(mz));
-  const speed = 7;
   const p = player.mesh.position;
-  p.x += move.x * speed * dt;
-  p.z += move.z * speed * dt;
-  if (len > 0.12) {
-    const targetYaw = Math.atan2(move.x, move.z);
-    let diff = targetYaw - player.mesh.rotation.y;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    player.mesh.rotation.y += diff * Math.min(1, dt * 12);
+  /* behaviour zones */
+  let ladder = null, water = null, seatNear = null;
+  for (const d of state.objects){
+    if (!d.visible || !d.tag) continue;
+    if (d.tag==="ladder" && overlaps(p, partAABB(d), 0.55)) ladder = d;
+    else if (d.tag==="water" && overlaps(p, partAABB(d), 0.1)) water = d;
+    else if (d.tag==="seat" && Math.hypot(p.x-d.pos[0], p.z-d.pos[2])<0.85 &&
+             Math.abs(p.y-(d.pos[1]+d.scale[1]/2))<1.1) seatNear = d;
   }
-  /* gravity + ground */
-  player.velY -= 24 * dt;
-  p.y += player.velY * dt;
-  let groundY = groundHeightAt(p.x, p.z);
-  solidsTimer -= dt;
-  if (solidsTimer <= 0) { cachedSolids = solidAABBs(); solidsTimer = 0.4; }
-  const R = 0.38;
-  for (const b of cachedSolids) {
-    const overlapX = p.x > b.min.x - R && p.x < b.max.x + R;
-    const overlapZ = p.z > b.min.z - R && p.z < b.max.z + R;
-    if (!overlapX || !overlapZ) continue;
-    if (p.y >= b.max.y - 0.45 && player.velY <= 0.5) {
-      groundY = Math.max(groundY, b.max.y);          // stand on top
-    } else if (p.y + 1.6 > b.min.y && p.y < b.max.y - 0.45) {
-      /* push out horizontally along smallest penetration */
-      const pushL = (p.x + R) - b.min.x, pushR = b.max.x - (p.x - R);
-      const pushB = (p.z + R) - b.min.z, pushF = b.max.z - (p.z - R);
-      const m = Math.min(pushL, pushR, pushB, pushF);
-      if (m === pushL) p.x = b.min.x - R;
-      else if (m === pushR) p.x = b.max.x + R;
-      else if (m === pushB) p.z = b.min.z - R;
-      else p.z = b.max.z + R;
+  player.inWater = !!water;
+  player.climbing = !!ladder;
+  if (player.sitting){
+    if (input.jump){
+      player.sitting = null; player.velY = state.avatar.jumpPower*0.75; p.y += 0.3;
+      showToast("Stood up");
+    } else {
+      animateCharacter(player.char, playTime, 0, false, true);
+      followCamera(dt); runPlayScripts(dt, input); return;
     }
-  }
-  if (p.y <= groundY) {
-    p.y = groundY;
+  } else if (seatNear && player.grounded && !input.jump){
+    player.sitting = seatNear;
+    p.set(seatNear.pos[0], seatNear.pos[1]+seatNear.scale[1]/2+0.02, seatNear.pos[2]);
+    player.mesh.rotation.y = rad(seatNear.rot[1]||0);
     player.velY = 0;
-    player.grounded = true;
-  } else player.grounded = false;
-  if (input.jump && player.grounded) {
-    player.velY = 8.6;
-    player.grounded = false;
+    showToast("Sitting. Tap JUMP to stand.");
+    animateCharacter(player.char, playTime, 0, false, true);
+    followCamera(dt); runPlayScripts(dt, input); return;
   }
-  p.x = clamp(p.x, -72, 72); p.z = clamp(p.z, -72, 72);
-  /* follow camera */
-  const camTarget = p.clone().add(new BABYLON.Vector3(0, 1.7, 0));
-  camera.target.copyFrom(BABYLON.Vector3.Lerp(camera.target, camTarget, Math.min(1, dt * 9)));
-  /* coins + triggers */
-  for (const d of state.objects) {
-    if (!d.visible) continue;
-    const dx = p.x - d.pos[0], dz = p.z - d.pos[2];
-    if (d.type === "coin" && !collectedCoins.has(d.id)) {
-      if (dx * dx + dz * dz < 1.7 && Math.abs(p.y + 0.9 - d.pos[1]) < 1.9) {
-        collectedCoins.add(d.id);
-        coinsCollected++;
-        const rt = runtime.get(d.id);
-        if (rt) rt.root.setEnabled(false);
-        updateCoinHud();
-        logOk("Coin collected: " + coinsCollected + "/" + coinsTotal);
-        if (coinsCollected === coinsTotal && coinsTotal > 0) showToast("All coins collected. Well done!");
-        else showToast("Coin " + coinsCollected + " / " + coinsTotal);
-      }
-    } else if (d.type === "trigger" && !enteredTriggers.has(d.id)) {
-      if (Math.abs(dx) < d.scale[0] / 2 + 0.4 && Math.abs(dz) < d.scale[2] / 2 + 0.4 &&
-          p.y > d.pos[1] - d.scale[1] / 2 - 1 && p.y < d.pos[1] + d.scale[1] / 2 + 1) {
-        enteredTriggers.add(d.id);
-        logOk("Trigger entered: " + d.name);
-        showToast("Trigger: " + d.name);
-      }
+  let mx = (input.right?1:0)-(input.left?1:0)+joyVec.x;
+  let mz = (input.up?1:0)-(input.down?1:0)-joyVec.y;
+  const len = Math.hypot(mx,mz);
+  if (len>1){ mx/=len; mz/=len; }
+  const fwd = camera.target.subtract(camera.position); fwd.y = 0; fwd.normalize();
+  const right = new BABYLON.Vector3(-fwd.z,0,fwd.x);
+  const move = right.scale(mx).add(fwd.scale(mz));
+  const speed = state.avatar.walkSpeed * (player.inWater?0.55:1) * (player.climbing?0.35:1);
+  p.x += move.x*speed*dt; p.z += move.z*speed*dt;
+  if (len>0.12){
+    const targetYaw = Math.atan2(move.x,move.z);
+    let diff = targetYaw - player.mesh.rotation.y;
+    while (diff>Math.PI) diff-=Math.PI*2;
+    while (diff<-Math.PI) diff+=Math.PI*2;
+    player.mesh.rotation.y += diff*Math.min(1,dt*12);
+    player.walkT += dt*speed;
+  }
+  /* vertical */
+  if (player.climbing){
+    const climbInput = (input.up?1:0)-(input.down?1:0)-joyVec.y;
+    player.velY = climbInput*3.4;
+    p.y += player.velY*dt;
+    if (input.jump){ player.velY = state.avatar.jumpPower*0.8; p.y += 0.2; }
+    player.grounded = false;
+  } else if (player.inWater){
+    player.velY -= 7*dt;
+    player.velY = clamp(player.velY,-2.2,3.4);
+    if (input.jump) player.velY = 3.2;
+    p.y += player.velY*dt;
+    player.grounded = false;
+  } else {
+    player.velY -= 24*dt;
+    p.y += player.velY*dt;
+  }
+  let groundY = groundHeightAt(p.x,p.z);
+  solidsTimer -= dt;
+  if (solidsTimer<=0){ cachedSolids = solidAABBs(); solidsTimer = 0.35; }
+  const R = 0.38;
+  let standingOn = null;
+  for (const b of cachedSolids){
+    if (!(p.x>b.min.x-R && p.x<b.max.x+R && p.z>b.min.z-R && p.z<b.max.z+R)) continue;
+    if (p.y >= b.max.y-0.5 && player.velY <= 0.6){
+      if (b.max.y > groundY){ groundY = b.max.y; standingOn = b.data; }
+    } else if (p.y+1.6 > b.min.y && p.y < b.max.y-0.5 && !player.climbing){
+      const pushL=(p.x+R)-b.min.x, pushR=b.max.x-(p.x-R), pushB=(p.z+R)-b.min.z, pushF=b.max.z-(p.z-R);
+      const m = Math.min(pushL,pushR,pushB,pushF);
+      if (m===pushL) p.x=b.min.x-R; else if (m===pushR) p.x=b.max.x+R;
+      else if (m===pushB) p.z=b.min.z-R; else p.z=b.max.z+R;
     }
   }
-  /* scripts */
-  playTime += dt;
-  for (const s of playScripts) {
-    if (s.dead) continue;
-    try {
-      s.fn(s.obj, dt, playTime, input, (m) => logInfo("[" + s.data.name + "] " + m));
-    } catch (e) {
-      s.dead = true;
-      logError("Script error in " + s.data.name + " (script stopped): " + e.message);
+  if (p.y <= groundY){
+    p.y = groundY; player.velY = 0; player.grounded = true;
+    if (standingOn && standingOn.tag==="trampoline"){
+      player.velY = standingOn.tagData.power || 16;
+      player.grounded = false; p.y += 0.1;
+      playTone(520,0.18); showToast("Boing!");
+    }
+  } else player.grounded = false;
+  if (input.jump && player.grounded && !player.climbing && !player.inWater){
+    player.velY = state.avatar.jumpPower; player.grounded = false;
+  }
+  p.x = clamp(p.x,-72,72); p.z = clamp(p.z,-72,72);
+  if (p.y < -14) respawn("You fell — respawned");
+  animateCharacter(player.char, player.walkT, len>0.12?speed:0, !player.grounded && !player.climbing, false);
+  followCamera(dt);
+  checkTouchBehaviours(p);
+  runPlayScripts(dt, input);
+  updateBot(dt);
+  updateDoors(dt, p);
+  updateFalling(dt);
+}
+function followCamera(dt){
+  const p = player.mesh.position;
+  const target = p.clone().add(new BABYLON.Vector3(0,1.8,0));
+  camera.target.copyFrom(BABYLON.Vector3.Lerp(camera.target, target, Math.min(1,dt*9)));
+}
+function checkTouchBehaviours(p){
+  for (const d of state.objects){
+    if (!d.visible) continue;
+    const dx = p.x-d.pos[0], dz = p.z-d.pos[2];
+    if (d.tag==="coin" && !collectedCoins.has(d.id)){
+      if (dx*dx+dz*dz<1.8 && Math.abs(p.y+0.95-d.pos[1])<2){
+        collectedCoins.add(d.id); coinsCollected++;
+        const rt = runtime.get(d.id); if (rt) rt.root.setEnabled(false);
+        updateHud(); playTone(990,0.15);
+        showToast(coinsCollected===coinsTotal && coinsTotal>0
+          ? "All coins collected. Well done!" : "Coin " + coinsCollected + " / " + coinsTotal);
+      }
+      continue;
+    }
+    if (!d.tag && (!d.scriptBlock || d.scriptBlock.action==="none")) continue;
+    if (!overlaps(p, partAABB(d), 0.35)) continue;
+    if (d.tag==="kill"){ health = 0; updateHud(); respawn("Ouch! Kill brick — respawned"); return; }
+    if (d.tag==="checkpoint"){
+      const nx = d.pos[0], nz = d.pos[2];
+      if (Math.hypot(respawnPoint.x-nx, respawnPoint.z-nz) > 0.5){
+        respawnPoint = { x:nx, y:d.pos[1]+d.scale[1]/2, z:nz, yaw:player.mesh.rotation.y };
+        showToast("Checkpoint saved!"); playTone(740,0.2);
+      }
+    }
+    if (d.tag==="sound"){
+      const last = soundCooldown.get(d.id) || 0;
+      if (playTime-last > 1.2){ soundCooldown.set(d.id, playTime); playTone(d.tagData.tone||660); }
+    }
+    const sb = d.scriptBlock;
+    if (sb && sb.action!=="none" && !firedBlocks.has(d.id)){
+      firedBlocks.add(d.id);
+      if (sb.action==="coins"){
+        coinsCollected += sb.value||5; updateHud(); playTone(880,0.2);
+        showToast("+" + (sb.value||5) + " coins!");
+        setTimeout(()=>firedBlocks.delete(d.id), 4000);
+      } else if (sb.action==="message"){
+        showToast(sb.text || d.name);
+        setTimeout(()=>firedBlocks.delete(d.id), 4000);
+      } else if (sb.action==="teleportSpawn"){
+        p.set(spawnPoint.x, spawnPoint.y+0.1, spawnPoint.z); player.velY = 0;
+        showToast("Teleported to spawn"); playTone(600,0.2);
+        setTimeout(()=>firedBlocks.delete(d.id), 1500);
+      } else if (sb.action==="kill"){
+        health = 0; updateHud(); respawn(sb.text || "Respawned"); return;
+      } else if (sb.action==="win"){
+        showToast("🏆 " + (sb.text || "You win!")); playTone(784,0.3);
+        setTimeout(()=>playTone(1046,0.4), 220);
+        logOk("Win triggered by " + d.name);
+      }
     }
   }
 }
+function updateDoors(dt, p){
+  for (const door of doorStates){
+    const d = door.data, rt = runtime.get(d.id); if (!rt) continue;
+    const near = Math.hypot(p.x-d.pos[0], p.z-d.pos[2]) < 2.6;
+    door.open = clamp(door.open + (near?dt*2.2:-dt*2.2), 0, 1);
+    rt.root.rotation.y = rad(door.closed + door.open*105);
+  }
+}
+function updateFalling(dt){
+  for (const f of fallingParts){
+    const rt = runtime.get(f.data.id); if (!rt) continue;
+    const floor = groundHeightAt(rt.root.position.x, rt.root.position.z) + f.data.scale[1]/2;
+    if (rt.root.position.y > floor+0.02){
+      f.velY -= 24*dt;
+      rt.root.position.y = Math.max(floor, rt.root.position.y + f.velY*dt);
+    } else f.velY = 0;
+  }
+}
+function updateBot(dt){
+  if (!bot) return;
+  const p = bot.mesh.position;
+  bot.wait -= dt;
+  if (!bot.target || Math.hypot(p.x-bot.target[0], p.z-bot.target[1])<0.8){
+    if (bot.wait<=0){
+      bot.target = [spawnPoint.x + (Math.random()*20-10), spawnPoint.z + (Math.random()*20-10)];
+      bot.wait = 1+Math.random()*2;
+    }
+  }
+  let speed = 0;
+  if (bot.target && bot.wait<1.6){
+    const dx = bot.target[0]-p.x, dz = bot.target[1]-p.z;
+    const len = Math.hypot(dx,dz) || 1;
+    speed = 4.6;
+    p.x += dx/len*speed*dt; p.z += dz/len*speed*dt;
+    bot.mesh.rotation.y = Math.atan2(dx,dz);
+    bot.walkT += dt*speed;
+  }
+  bot.velY -= 24*dt; p.y += bot.velY*dt;
+  const gy = groundHeightAt(p.x,p.z);
+  if (p.y<=gy){ p.y=gy; bot.velY=0; if (Math.random()<dt*0.25) bot.velY=7.5; }
+  animateCharacter(bot.char, bot.walkT, speed, p.y>gy+0.05, false);
+}
+function runPlayScripts(dt, input){
+  playTime += dt;
+  for (const s of playScripts){
+    if (s.dead) continue;
+    try { s.fn(s.obj, dt, playTime, input, m=>logInfo("["+s.data.name+"] "+m)); }
+    catch(e){ s.dead = true; logError("Script error in " + s.data.name + " (stopped): " + e.message); }
+  }
+}
 
-/* keyboard */
-window.addEventListener("keydown", (e) => {
-  const tag = (document.activeElement || {}).tagName;
-  const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+/* ---------------- Input: keyboard, joystick, picking ---------------- */
+window.addEventListener("keydown", e=>{
+  const tag = (document.activeElement||{}).tagName;
+  const typing = tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT";
   keys[e.code] = true;
-  if (playing && ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
-  if (e.code === "Escape") {
-    if (playing) stopPlay();
-    $("#addMenu").classList.add("hidden");
-    $("#fileMenu").classList.add("hidden");
-    closeMobileSheets();
+  if (playing && ["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code)) e.preventDefault();
+  if (e.code==="Escape"){
+    if (playing) stopPlay(); else closeSheet();
     return;
   }
   if (typing || playing) return;
-  if ((e.ctrlKey || e.metaKey) && e.code === "KeyZ") { e.preventDefault(); undo(); }
-  else if ((e.ctrlKey || e.metaKey) && (e.code === "KeyY" || (e.shiftKey && e.code === "KeyZ"))) { e.preventDefault(); redo(); }
-  else if ((e.ctrlKey || e.metaKey) && e.code === "KeyD") { e.preventDefault(); duplicateSelected(); }
-  else if (e.code === "Delete" || e.code === "Backspace") { deleteSelected(); }
+  if ((e.ctrlKey||e.metaKey) && e.code==="KeyZ" && !e.shiftKey){ e.preventDefault(); undo(); }
+  else if ((e.ctrlKey||e.metaKey) && (e.code==="KeyY" || (e.shiftKey && e.code==="KeyZ"))){ e.preventDefault(); redo(); }
+  else if ((e.ctrlKey||e.metaKey) && e.code==="KeyD"){ e.preventDefault(); duplicateSelection(); }
+  else if (e.code==="Delete" || e.code==="Backspace") deleteSelection();
 });
-window.addEventListener("keyup", (e) => { keys[e.code] = false; });
-
-/* joystick + jump */
-(function setupTouch() {
+window.addEventListener("keyup", e=>{ keys[e.code] = false; });
+(function setupTouch(){
   const joy = $("#joystick"), knob = $("#joystickKnob");
   let joyId = null;
-  const setKnob = (dx, dy) => {
-    knob.style.transform = "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px))";
-  };
-  joy.addEventListener("pointerdown", (e) => { joyId = e.pointerId; joy.setPointerCapture(joyId); move(e); });
-  joy.addEventListener("pointermove", (e) => { if (e.pointerId === joyId) move(e); });
-  const end = (e) => {
-    if (e.pointerId !== joyId) return;
-    joyId = null; joyVec.x = 0; joyVec.y = 0; setKnob(0, 0);
-  };
-  joy.addEventListener("pointerup", end);
-  joy.addEventListener("pointercancel", end);
-  function move(e) {
+  const setKnob = (dx,dy)=>{ knob.style.transform =
+    "translate(calc(-50% + "+dx+"px), calc(-50% + "+dy+"px))"; };
+  function move(e){
     const r = joy.getBoundingClientRect();
-    let dx = e.clientX - (r.left + r.width / 2);
-    let dy = e.clientY - (r.top + r.height / 2);
-    const max = r.width / 2 - 8;
-    const len = Math.hypot(dx, dy);
-    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
-    joyVec.x = dx / max; joyVec.y = dy / max;
-    setKnob(dx, dy);
+    let dx = e.clientX-(r.left+r.width/2), dy = e.clientY-(r.top+r.height/2);
+    const max = r.width/2-8, len = Math.hypot(dx,dy);
+    if (len>max){ dx=dx/len*max; dy=dy/len*max; }
+    joyVec.x = dx/max; joyVec.y = dy/max; setKnob(dx,dy);
   }
+  joy.addEventListener("pointerdown", e=>{ joyId=e.pointerId; joy.setPointerCapture(joyId); move(e); });
+  joy.addEventListener("pointermove", e=>{ if (e.pointerId===joyId) move(e); });
+  const end = e=>{ if (e.pointerId!==joyId) return; joyId=null; joyVec.x=0; joyVec.y=0; setKnob(0,0); };
+  joy.addEventListener("pointerup", end); joy.addEventListener("pointercancel", end);
   const jump = $("#jumpBtn");
-  jump.addEventListener("pointerdown", (e) => { e.preventDefault(); keys["Space"] = true; });
-  jump.addEventListener("pointerup", () => { keys["Space"] = false; });
-  jump.addEventListener("pointercancel", () => { keys["Space"] = false; });
-  jump.addEventListener("pointerleave", () => { keys["Space"] = false; });
+  jump.addEventListener("pointerdown", e=>{ e.preventDefault(); keys["Space"]=true; });
+  ["pointerup","pointercancel","pointerleave"].forEach(ev =>
+    jump.addEventListener(ev, ()=>{ keys["Space"]=false; }));
 })();
-
-/* viewport picking (click, not drag) */
-(function setupPicking() {
-  let downX = 0, downY = 0, downT = 0;
-  canvas.addEventListener("pointerdown", (e) => { downX = e.clientX; downY = e.clientY; downT = performance.now(); });
-  canvas.addEventListener("pointerup", (e) => {
+(function setupPicking(){
+  let downX=0, downY=0, downT=0;
+  canvas.addEventListener("pointerdown", e=>{ downX=e.clientX; downY=e.clientY; downT=performance.now(); });
+  canvas.addEventListener("pointerup", e=>{
     if (playing) return;
-    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
-    if (performance.now() - downT > 450) return;
+    if (Math.hypot(e.clientX-downX, e.clientY-downY)>7) return;
+    if (performance.now()-downT>500) return;
     const rect = canvas.getBoundingClientRect();
-    const pick = scene.pick(e.clientX - rect.left, e.clientY - rect.top,
-      (m) => m.isPickable && m.isEnabled() && m !== selBox);
-    if (pick && pick.hit && pick.pickedMesh && pick.pickedMesh.metadata && pick.pickedMesh.metadata.id) {
-      select(pick.pickedMesh.metadata.id);
-    } else {
-      select(null);
+    const pick = scene.pick(e.clientX-rect.left, e.clientY-rect.top,
+      m=>m.isPickable && m.isEnabled() && m!==selBox);
+    if (pick && pick.hit && pick.pickedMesh){
+      const meta = pick.pickedMesh.metadata;
+      if (meta && meta.terrain){
+        if (terrainTool!=="off" && pick.pickedPoint) applyTerrainBrush(pick.pickedPoint.x, pick.pickedPoint.z);
+        else select(null);
+        return;
+      }
+      if (meta && meta.id){ select(meta.id); return; }
     }
+    select(null);
   });
 })();
 
-/* ---------------- Render loop + stats ---------------- */
-const instrumentation = new BABYLON.SceneInstrumentation(scene);
+/* ---------------- Render loop ---------------- */
 let lastT = performance.now();
-engine.runRenderLoop(() => {
+engine.runRenderLoop(()=>{
   const now = performance.now();
-  const dt = Math.min(0.05, (now - lastT) / 1000);
+  const dt = Math.min(0.05, (now-lastT)/1000);
   lastT = now;
-  const t = now / 1000;
-  for (const rt of runtime.values()) {
-    if (rt.data.type === "coin" && rt.root.isEnabled()) rt.root.rotation.y += dt * 2.4;
-    if (rt.waterTex) { rt.waterTex.uOffset = (t * 0.018) % 1; rt.waterTex.vOffset = (t * 0.011) % 1; }
+  const t = now/1000;
+  for (const rt of runtime.values()){
+    if (rt.data.tag==="coin" && rt.root.isEnabled() && !(playing && collectedCoins.has(rt.data.id)))
+      rt.root.rotation.y += dt*2.4;
   }
-  cloudGroup.position.x = Math.sin(t * 0.008) * 9;
-  if (rainPS) rainPS.emitter = camera.target.clone().add(new BABYLON.Vector3(0, 26, 0));
+  cloudGroup.position.x = Math.sin(t*0.008)*9;
+  if (rainPS) rainPS.emitter = camera.target.clone().add(new BABYLON.Vector3(0,26,0));
   if (playing) updatePlayer(dt);
-  /* selection box */
-  const selRt = selectedId ? runtime.get(selectedId) : null;
-  if (selRt && !playing && selRt.data.visible) {
-    selRt.root.computeWorldMatrix(true);
-    const bb = selRt.root.getHierarchyBoundingVectors(true);
-    const size = bb.max.subtract(bb.min);
-    selBox.position = bb.min.add(bb.max).scale(0.5);
-    selBox.scaling.set(Math.max(size.x, 0.1) + 0.12, Math.max(size.y, 0.1) + 0.12, Math.max(size.z, 0.1) + 0.12);
-    selBox.setEnabled(true);
+  if (previewChar && poseAnim && state.animation.keyframes.length>=2){
+    poseAnim.t += dt;
+    const frames = state.animation.keyframes;
+    const seg = 0.65, total = seg*frames.length;
+    const tt = poseAnim.t % total;
+    const idx = Math.floor(tt/seg), frac = (tt-idx*seg)/seg;
+    const a = frames[idx], b = frames[(idx+1)%frames.length];
+    const smooth = frac*frac*(3-2*frac);
+    const p = {};
+    for (const k of ["armL","armR","legL","legR","head"]) p[k] = lerp(a[k]||0, b[k]||0, smooth);
+    applyPose(previewChar, p);
+  }
+  const parts = selectedParts();
+  if (parts.length && !playing){
+    let min = null, max = null;
+    for (const d of parts){
+      const bb = partAABB(d);
+      if (!isFinite(bb.min.x)) continue;
+      if (!min){ min = bb.min.clone(); max = bb.max.clone(); }
+      else { min = BABYLON.Vector3.Minimize(min,bb.min); max = BABYLON.Vector3.Maximize(max,bb.max); }
+    }
+    if (min){
+      const size = max.subtract(min);
+      selBox.position = min.add(max).scale(0.5);
+      selBox.scaling.set(Math.max(size.x,0.1)+0.14, Math.max(size.y,0.1)+0.14, Math.max(size.z,0.1)+0.14);
+      selBox.setEnabled(true);
+    } else selBox.setEnabled(false);
   } else selBox.setEnabled(false);
   scene.render();
 });
-window.addEventListener("resize", () => engine.resize());
-setInterval(() => {
-  $("#statFps").textContent = "FPS " + Math.round(engine.getFps());
-  $("#statObjects").textContent = "Objects " + state.objects.length;
-  let tris = 0;
-  for (const m of scene.meshes) {
-    if (m.isEnabled() && m.getTotalIndices) tris += m.getTotalIndices() / 3;
-  }
-  $("#statTris").textContent = "Triangles " + Math.round(tris).toLocaleString("en-IN");
-  const dc = instrumentation.drawCallsCounter ? instrumentation.drawCallsCounter.current : 0;
-  $("#statDraws").textContent = "Draw calls " + dc;
-}, 600);
+window.addEventListener("resize", ()=>engine.resize());
 
-/* ---------------- Export / import ---------------- */
-function download(filename, text, mime) {
-  const blob = new Blob([text], { type: mime || "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-}
-function safeName() {
-  return (state.projectName || "nexaengine-game").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").toLowerCase() || "nexaengine-game";
-}
-function exportProjectJSON() {
-  download(safeName() + ".nexa.json", JSON.stringify(state, null, 2));
-  logOk("Project JSON exported.");
-}
-function importProjectJSON(file) {
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const parsed = JSON.parse(reader.result);
-      if (!parsed || !Array.isArray(parsed.objects) || !parsed.env) throw new Error("not a NexaEngine project file");
-      pushHistory();
-      state = parsed;
-      selectedId = null;
-      rebuildAll();
-      scheduleSave();
-      logOk("Imported project: " + (state.projectName || "Untitled") + " (" + state.objects.length + " objects)");
-    } catch (e) {
-      logError("Import failed: " + e.message);
-    }
-  };
-  reader.readAsText(file);
-}
-
-/* Standalone runtime for exported playable HTML. Self-contained: uses only
-   BABYLON, PROJECT, terrainHeightFor, clamp, lerp globals provided by the export. */
-function playableRuntime() {
-  var canvas = document.getElementById("c");
-  var engine = new BABYLON.Engine(canvas, true);
-  var scene = new BABYLON.Scene(engine);
-  var env = PROJECT.env;
-  scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
-  scene.fogDensity = env.fog;
-  var camera = new BABYLON.ArcRotateCamera("cam", -2.2, 1.15, 10, new BABYLON.Vector3(0, 2, 0), scene);
-  camera.lowerRadiusLimit = 4; camera.upperRadiusLimit = 40; camera.upperBetaLimit = 1.54;
-  camera.attachControl(canvas, true);
-  camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
-  var hemi = new BABYLON.HemisphericLight("hemi", new BABYLON.Vector3(0, 1, 0), scene);
-  var sun = new BABYLON.DirectionalLight("sun", new BABYLON.Vector3(-0.5, -1, -0.35), scene);
-  sun.shadowMinZ = 1; sun.shadowMaxZ = 220;
-  var shadow = new BABYLON.ShadowGenerator(1024, sun);
-  shadow.useBlurExponentialShadowMap = true; shadow.blurKernel = 24;
-  (function applyEnv() {
-    var t = env.timeOfDay, ang = ((t - 6) / 12) * Math.PI, elev = Math.sin(ang);
-    var dayF = clamp(elev * 1.6 + 0.25, 0, 1);
-    var sx = Math.cos(ang) * 90, sy = Math.max(elev, -0.35) * 95 + 6, sz = 38;
-    sun.position.set(sx, sy, sz);
-    sun.direction = new BABYLON.Vector3(-sx, -sy, -sz).normalize();
-    sun.intensity = lerp(0.14, 2.05, dayF);
-    hemi.intensity = lerp(0.16, 0.55, dayF);
-    var sky = BABYLON.Color3.Lerp(new BABYLON.Color3(0.05, 0.07, 0.16), new BABYLON.Color3(0.45, 0.68, 0.9), dayF);
-    scene.clearColor = new BABYLON.Color4(sky.r, sky.g, sky.b, 1);
-    scene.fogColor = BABYLON.Color3.Lerp(sky, new BABYLON.Color3(1, 1, 1), 0.22);
-  })();
-  try {
-    var pipe = new BABYLON.DefaultRenderingPipeline("p", true, scene, [camera]);
-    pipe.bloomEnabled = !!env.bloomOn; pipe.bloomThreshold = 0.82; pipe.bloomWeight = env.bloom;
-    pipe.imageProcessing.toneMappingEnabled = true;
-    pipe.imageProcessing.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
-  } catch (e) { /* post-processing optional */ }
-  /* terrain */
-  var seed = PROJECT.terrainSeed;
-  var ground = BABYLON.MeshBuilder.CreateGround("terrain", { width: 150, height: 150, subdivisions: 110, updatable: true }, scene);
-  var pos = ground.getVerticesData(BABYLON.VertexBuffer.PositionKind);
-  var cols = new Float32Array((pos.length / 3) * 4);
-  for (var i = 0; i < pos.length; i += 3) {
-    var h = terrainHeightFor(pos[i], pos[i + 2], seed);
-    pos[i + 1] = h;
-    var c = h < -0.9 ? [0.76, 0.68, 0.5] : h < 2.2 ? [0.36, 0.55, 0.31] : h < 5.2 ? [0.48, 0.47, 0.46] : [0.92, 0.94, 0.96];
-    var vi = (i / 3) * 4;
-    cols[vi] = c[0]; cols[vi + 1] = c[1]; cols[vi + 2] = c[2]; cols[vi + 3] = 1;
-  }
-  ground.updateVerticesData(BABYLON.VertexBuffer.PositionKind, pos);
-  ground.setVerticesData(BABYLON.VertexBuffer.ColorKind, cols);
-  ground.createNormals(true);
-  ground.material = new BABYLON.StandardMaterial("tm", scene);
-  ground.receiveShadows = true;
-  function pbr(d) {
-    var m = new BABYLON.PBRMaterial("m" + d.id, scene);
-    m.albedoColor = BABYLON.Color3.FromHexString(d.color);
-    m.metallic = d.metallic; m.roughness = d.roughness;
-    m.emissiveColor = m.albedoColor.scale(d.emissive);
-    m.alpha = d.opacity;
-    if (d.opacity < 1) m.transparencyMode = BABYLON.PBRMaterial.PBRMATERIAL_ALPHABLEND;
-    return m;
-  }
-  function std(hex, em) {
-    var m = new BABYLON.StandardMaterial("s", scene);
-    m.diffuseColor = BABYLON.Color3.FromHexString(hex);
-    if (em) m.emissiveColor = m.diffuseColor.scale(em);
-    return m;
-  }
-  var roots = {}, coinList = [], solids = [], scripts = [], waters = [];
-  PROJECT.objects.forEach(function (d) {
-    if (!d.visible) return;
-    var root = new BABYLON.TransformNode(d.id, scene);
-    root.position.set(d.pos[0], d.pos[1], d.pos[2]);
-    root.rotation.set(d.rot[0] * Math.PI / 180, d.rot[1] * Math.PI / 180, d.rot[2] * Math.PI / 180);
-    root.scaling.set(d.scale[0], d.scale[1], d.scale[2]);
-    roots[d.id] = root;
-    var B = BABYLON.MeshBuilder, main = pbr(d), mesh = null;
-    function add(m, mat) { m.parent = root; if (mat) m.material = mat; m.receiveShadows = true; if (d.castShadow) shadow.addShadowCaster(m); return m; }
-    switch (d.type) {
-      case "cube": add(B.CreateBox("m", { size: 1 }, scene), main); break;
-      case "sphere": add(B.CreateSphere("m", { diameter: 1, segments: 24 }, scene), main); break;
-      case "cylinder": add(B.CreateCylinder("m", { diameter: 1, height: 1, tessellation: 24 }, scene), main); break;
-      case "plane": main.sideOrientation = BABYLON.Mesh.DOUBLESIDE; add(B.CreateGround("m", { width: 1, height: 1 }, scene), main); break;
-      case "cone": add(B.CreateCylinder("m", { diameterTop: 0, diameterBottom: 1, height: 1, tessellation: 24 }, scene), main); break;
-      case "torus": add(B.CreateTorus("m", { diameter: 1.1, thickness: 0.34, tessellation: 28 }, scene), main); break;
-      case "tree": {
-        var trunk = add(B.CreateCylinder("t", { diameterTop: 0.26, diameterBottom: 0.4, height: 1.7, tessellation: 10 }, scene), std("#6b4a2f"));
-        trunk.position.y = 0.85;
-        [[0, 2.6, 0, 2.3], [0.75, 2.0, 0.3, 1.5], [-0.7, 2.1, -0.25, 1.4], [0.1, 3.4, -0.2, 1.5]].forEach(function (b) {
-          var m = add(B.CreateSphere("l", { diameter: b[3], segments: 12 }, scene), main);
-          m.position.set(b[0], b[1], b[2]); m.scaling.y = 0.88;
-        });
-        break;
-      }
-      case "rock": add(B.CreateIcoSphere("m", { radius: 0.62, subdivisions: 1, flat: true }, scene), main); break;
-      case "house": {
-        var body = add(B.CreateBox("b", { width: 5, height: 3, depth: 4.2 }, scene), main); body.position.y = 1.5;
-        var roof = add(B.CreateCylinder("r", { diameterTop: 0, diameterBottom: 4.6, height: 1.9, tessellation: 4 }, scene), std("#8a4a3a"));
-        roof.position.y = 3.95; roof.rotation.y = Math.PI / 4; roof.scaling.set(1.28, 1, 1.06);
-        var door = add(B.CreateBox("d", { width: 0.95, height: 1.9, depth: 0.1 }, scene), std("#5a4030"));
-        door.position.set(-1.1, 0.95, 2.13);
-        break;
-      }
-      case "coin": {
-        var cm = add(B.CreateCylinder("m", { diameter: 0.9, height: 0.13, tessellation: 28 }, scene), main);
-        cm.rotation.x = Math.PI / 2;
-        coinList.push({ d: d, root: root, taken: false });
-        break;
-      }
-      case "water": {
-        var wm = add(B.CreateGround("m", { width: 1, height: 1 }, scene), main);
-        wm.receiveShadows = false;
-        waters.push(main);
-        break;
-      }
-      case "pointLight": case "spotLight": {
-        var light = d.type === "pointLight"
-          ? new BABYLON.PointLight("l", new BABYLON.Vector3(0, 0, 0), scene)
-          : new BABYLON.SpotLight("l", new BABYLON.Vector3(0, 0, 0), new BABYLON.Vector3(0, -1, 0.25), d.light.angle * Math.PI / 180, 2, scene);
-        light.parent = root;
-        light.diffuse = BABYLON.Color3.FromHexString(d.light.color);
-        light.intensity = d.light.intensity; light.range = d.light.range;
-        break;
-      }
-      default: break; /* markers, triggers, particles, player start: no visible mesh */
-    }
-    if (d.solid) {
-      root.computeWorldMatrix(true);
-      var bb = root.getHierarchyBoundingVectors(true);
-      if (isFinite(bb.min.x)) solids.push(bb);
-    }
-    if (d.script && d.script.trim()) {
-      try {
-        scripts.push({
-          fn: new Function("obj", "dt", "time", "input", "log", d.script),
-          obj: { name: d.name, position: root.position, rotation: root.rotation, scale: root.scaling, startY: d.pos[1], mesh: root },
-          dead: false
-        });
-      } catch (e) { console.error("Script error in " + d.name, e); }
-    }
-  });
-  /* player */
-  var start = PROJECT.objects.filter(function (o) { return o.type === "playerStart"; })[0];
-  var sx = start ? start.pos[0] : 0, sz = start ? start.pos[2] : 6;
-  var player = new BABYLON.TransformNode("player", scene);
-  var body = BABYLON.MeshBuilder.CreateCapsule("pb", { radius: 0.36, height: 1.72, tessellation: 16 }, scene);
-  body.parent = player; body.position.y = 0.88; body.material = std("#33526e");
-  shadow.addShadowCaster(body);
-  var visor = BABYLON.MeshBuilder.CreateSphere("v", { diameter: 0.52, segments: 16 }, scene);
-  visor.parent = player; visor.position.set(0, 1.42, 0.16); visor.scaling.set(1, 0.72, 0.8);
-  visor.material = std("#f0b23e", 0.5);
-  player.position.set(sx, terrainHeightFor(sx, sz, seed) + 0.05, sz);
-  player.rotation.y = start ? start.rot[1] * Math.PI / 180 : 0;
-  camera.alpha = -player.rotation.y - Math.PI / 2;
-  camera.target.copyFrom(player.position).addInPlace(new BABYLON.Vector3(0, 1.7, 0));
-  var keys = {}, velY = 0, grounded = false, got = 0, playTime = 0;
-  var hud = document.getElementById("hud");
-  function hudUpdate() { hud.textContent = "Coins " + got + " / " + coinList.length; }
-  hudUpdate();
-  window.addEventListener("keydown", function (e) { keys[e.code] = true; if (e.code === "Space") e.preventDefault(); });
-  window.addEventListener("keyup", function (e) { keys[e.code] = false; });
-  var joy = { x: 0, y: 0 };
-  var joyEl = document.getElementById("joy"), knob = document.getElementById("knob"), joyId = null;
-  function joyMove(e) {
-    var r = joyEl.getBoundingClientRect();
-    var dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-    var max = r.width / 2 - 8, len = Math.hypot(dx, dy);
-    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
-    joy.x = dx / max; joy.y = dy / max;
-    knob.style.transform = "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px))";
-  }
-  joyEl.addEventListener("pointerdown", function (e) { joyId = e.pointerId; joyEl.setPointerCapture(joyId); joyMove(e); });
-  joyEl.addEventListener("pointermove", function (e) { if (e.pointerId === joyId) joyMove(e); });
-  function joyEnd(e) { if (e.pointerId !== joyId) return; joyId = null; joy.x = 0; joy.y = 0; knob.style.transform = "translate(-50%,-50%)"; }
-  joyEl.addEventListener("pointerup", joyEnd); joyEl.addEventListener("pointercancel", joyEnd);
-  var jumpBtn = document.getElementById("jump");
-  jumpBtn.addEventListener("pointerdown", function (e) { e.preventDefault(); keys["Space"] = true; });
-  jumpBtn.addEventListener("pointerup", function () { keys["Space"] = false; });
-  jumpBtn.addEventListener("pointercancel", function () { keys["Space"] = false; });
-  var last = performance.now();
-  engine.runRenderLoop(function () {
-    var now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
-    playTime += dt;
-    var input = {
-      up: !!(keys["KeyW"] || keys["ArrowUp"]), down: !!(keys["KeyS"] || keys["ArrowDown"]),
-      left: !!(keys["KeyA"] || keys["ArrowLeft"]), right: !!(keys["KeyD"] || keys["ArrowRight"]),
-      jump: !!keys["Space"]
-    };
-    var mx = (input.right ? 1 : 0) - (input.left ? 1 : 0) + joy.x;
-    var mz = (input.up ? 1 : 0) - (input.down ? 1 : 0) - joy.y;
-    var len = Math.hypot(mx, mz); if (len > 1) { mx /= len; mz /= len; }
-    var fwd = new BABYLON.Vector3(-Math.cos(camera.alpha), 0, -Math.sin(camera.alpha));
-    var right = new BABYLON.Vector3(-fwd.z, 0, fwd.x);
-    var move = right.scale(mx).add(fwd.scale(mz));
-    var p = player.position;
-    p.x += move.x * 7 * dt; p.z += move.z * 7 * dt;
-    if (len > 0.12) player.rotation.y = Math.atan2(move.x, move.z);
-    velY -= 24 * dt; p.y += velY * dt;
-    var groundY = terrainHeightFor(p.x, p.z, seed), R = 0.38;
-    solids.forEach(function (b) {
-      if (p.x > b.min.x - R && p.x < b.max.x + R && p.z > b.min.z - R && p.z < b.max.z + R) {
-        if (p.y >= b.max.y - 0.45 && velY <= 0.5) groundY = Math.max(groundY, b.max.y);
-        else if (p.y + 1.6 > b.min.y && p.y < b.max.y - 0.45) {
-          var pl = (p.x + R) - b.min.x, pr = b.max.x - (p.x - R), pb = (p.z + R) - b.min.z, pf = b.max.z - (p.z - R);
-          var m = Math.min(pl, pr, pb, pf);
-          if (m === pl) p.x = b.min.x - R; else if (m === pr) p.x = b.max.x + R;
-          else if (m === pb) p.z = b.min.z - R; else p.z = b.max.z + R;
-        }
-      }
-    });
-    if (p.y <= groundY) { p.y = groundY; velY = 0; grounded = true; } else grounded = false;
-    if (input.jump && grounded) { velY = 8.6; grounded = false; }
-    p.x = clamp(p.x, -72, 72); p.z = clamp(p.z, -72, 72);
-    camera.target.copyFrom(BABYLON.Vector3.Lerp(camera.target, p.clone().add(new BABYLON.Vector3(0, 1.7, 0)), Math.min(1, dt * 9)));
-    coinList.forEach(function (c) {
-      if (c.taken) return;
-      c.root.rotation.y += dt * 2.4;
-      var dx = p.x - c.d.pos[0], dz = p.z - c.d.pos[2];
-      if (dx * dx + dz * dz < 1.7 && Math.abs(p.y + 0.9 - c.d.pos[1]) < 1.9) {
-        c.taken = true; c.root.setEnabled(false); got++; hudUpdate();
-        if (got === coinList.length) hud.textContent = "All coins collected. Well done!";
-      }
-    });
-    scripts.forEach(function (s) {
-      if (s.dead) return;
-      try { s.fn(s.obj, dt, playTime, input, function (m) { console.log(m); }); }
-      catch (e) { s.dead = true; console.error(e); }
-    });
-    scene.render();
-  });
-  window.addEventListener("resize", function () { engine.resize(); });
-  window.__nexaExportReady = true;
-}
-
-function buildPlayableHTML() {
-  const projectJson = JSON.stringify(state).replace(/</g, "\\u003c");
-  return "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"UTF-8\">" +
-    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\">" +
-    "<link rel=\"icon\" href=\"data:,\"><title>" + state.projectName.replace(/</g, "") + " — made with NexaEngine</title>" +
-    "<style>html,body{margin:0;height:100%;overflow:hidden;background:#0d0f12;font-family:system-ui,sans-serif}" +
-    "#c{width:100%;height:100%;display:block;touch-action:none;outline:none}" +
-    "#hud{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(18,20,24,.82);color:#ffd97a;" +
-    "font-weight:700;padding:7px 18px;border-radius:20px;border:1px solid #5c4a1e}" +
-    "#help{position:fixed;left:10px;bottom:10px;color:#c9cdd6;background:rgba(18,20,24,.7);font-size:12px;padding:5px 10px;border-radius:7px}" +
-    "#joy{position:fixed;left:22px;bottom:26px;width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.08);" +
-    "border:1.5px solid rgba(255,255,255,.35);touch-action:none}" +
-    "#knob{position:absolute;left:50%;top:50%;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.85);transform:translate(-50%,-50%)}" +
-    "#jump{position:fixed;right:26px;bottom:40px;width:84px;height:84px;border-radius:50%;background:rgba(240,178,62,.92);" +
-    "border:none;color:#191407;font-weight:800;touch-action:none}</style></head><body>" +
-    "<canvas id=\"c\"></canvas><div id=\"hud\">Coins 0 / 0</div>" +
-    "<div id=\"help\">WASD / joystick: move · Space: jump · Drag: camera</div>" +
-    "<div id=\"joy\"><div id=\"knob\"></div></div><button id=\"jump\">JUMP</button>" +
-    "<script src=\"https://cdn.babylonjs.com/babylon.js\"><\/script>" +
-    "<script>var clamp=function(v,a,b){return Math.min(b,Math.max(a,v));};" +
-    "var lerp=function(a,b,t){return a+(b-a)*t;};" +
-    "var terrainHeightFor=" + terrainHeightFor.toString() + ";" +
-    "var PROJECT=" + projectJson + ";" +
-    "(" + playableRuntime.toString() + ")();<\/script></body></html>";
-}
-function exportPlayableHTML() {
-  download(safeName() + ".html", buildPlayableHTML(), "text/html");
-  logOk("Playable HTML exported. It loads Babylon.js from CDN, so it needs internet the first time it opens.");
-}
-
-/* ---------------- UI wiring ---------------- */
-function buildAddMenu() {
-  const grid = $("#addGrid");
-  grid.innerHTML = "";
-  for (const type of ADD_ORDER) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.innerHTML = '<span class="glyph"></span><span></span>';
-    btn.querySelector(".glyph").textContent = TYPES[type].glyph;
-    btn.querySelector("span:last-child").textContent = TYPES[type].label;
-    btn.addEventListener("click", () => {
-      addObject(type);
-      $("#addMenu").classList.add("hidden");
-      closeMobileSheets();
-      if (window.innerWidth <= 860) openMobileSheet("edit");
-    });
-    grid.appendChild(btn);
-  }
-}
-function toggleAddMenu(anchorBtn) {
-  const menu = $("#addMenu");
-  const willShow = menu.classList.contains("hidden");
-  menu.classList.toggle("hidden");
-  if (willShow && anchorBtn && window.innerWidth > 860) {
-    const r = anchorBtn.getBoundingClientRect();
-    menu.style.left = clamp(r.left, 8, window.innerWidth - 345) + "px";
-    menu.style.top = (r.bottom + 8) + "px";
-  }
-}
-let openSheetName = null;
-function openMobileSheet(name) {
-  if (name === "add") { toggleAddMenu(null); $("#addMenu").classList.remove("hidden"); }
-  const sheets = { scene: "#hierarchyPanel", edit: "#rightPanel", world: "#rightPanel", console: "#bottomBar" };
-  document.querySelectorAll(".sheet").forEach(s => s.classList.remove("open"));
-  document.querySelectorAll("#mobileTabs button").forEach(b =>
-    b.classList.toggle("active", b.dataset.mobile === name));
-  if (name === "world") switchTab("world");
-  if (name === "edit") switchTab("inspector");
-  if (sheets[name]) $(sheets[name]).classList.add("open");
-  openSheetName = name;
-}
-function closeMobileSheets() {
-  document.querySelectorAll(".sheet").forEach(s => s.classList.remove("open"));
-  document.querySelectorAll("#mobileTabs button").forEach(b => b.classList.remove("active"));
-  openSheetName = null;
-}
-function switchTab(tab) {
-  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
-  $("#inspector").classList.toggle("hidden", tab !== "inspector");
-  $("#worldPanel").classList.toggle("hidden", tab !== "world");
-}
-
-function wireUI() {
-  buildAddMenu();
-  armHistoryCapture($("#inspector"));
-  armHistoryCapture($("#worldPanel"));
-  $("#addBtn").addEventListener("click", (e) => { e.stopPropagation(); toggleAddMenu(e.currentTarget); });
-  $("#playBtn").addEventListener("click", () => playing ? stopPlay() : startPlay());
+/* ---------------- UI wiring + init ---------------- */
+let preEditSnapshot = null;
+function wireUI(){
+  document.querySelectorAll("#bottomTabs button").forEach(b =>
+    b.addEventListener("click", ()=>openSheet(b.dataset.tab)));
+  $("#sheetClose").addEventListener("click", closeSheet);
+  document.querySelectorAll("#modeBar button").forEach(b => b.addEventListener("click", ()=>{
+    mode = b.dataset.mode;
+    document.querySelectorAll("#modeBar button").forEach(x=>x.classList.toggle("active", x===b));
+    renderStepBar();
+  }));
+  $("#playBtn").addEventListener("click", ()=> playing ? stopPlay() : startPlay(false));
+  $("#stopPlayBtn").addEventListener("click", stopPlay);
   $("#undoBtn").addEventListener("click", undo);
   $("#redoBtn").addEventListener("click", redo);
-  $("#clearConsoleBtn").addEventListener("click", () => { $("#consoleLog").innerHTML = ""; });
-  document.querySelectorAll(".tab").forEach(t =>
-    t.addEventListener("click", () => switchTab(t.dataset.tab)));
-  document.querySelectorAll("#mobileTabs button").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const name = btn.dataset.mobile;
-      if (openSheetName === name && name !== "add") { closeMobileSheets(); $("#addMenu").classList.add("hidden"); }
-      else {
-        if (name !== "add") $("#addMenu").classList.add("hidden");
-        openMobileSheet(name);
-      }
-    });
+  $("#saveBtn").addEventListener("click", ()=>saveDraft(true));
+  $("#themeBtn").addEventListener("click", toggleTheme);
+  $("#npPublish").addEventListener("click", publishWorld);
+  $("#npBack").addEventListener("click", ()=>{
+    saveDraft(false);
+    if (window.parent && window.parent!==window)
+      window.parent.postMessage({ type:"nexaplay-studio-close", project:clone(state) }, "*");
+    else studioToast("Draft saved. (Back works inside NexaPlay.)");
   });
   const nameInput = $("#projectName");
-  nameInput.addEventListener("focus", () => { if (preEditSnapshot === null) preEditSnapshot = serialize(); });
-  nameInput.addEventListener("input", () => {
+  nameInput.addEventListener("focus", ()=>{ if (preEditSnapshot===null) preEditSnapshot = serialize(); });
+  nameInput.addEventListener("input", ()=>{
     state.projectName = nameInput.value;
-    document.title = state.projectName + " — NexaEngine";
+    document.title = state.projectName + " — Nexa Studio";
   });
-  nameInput.addEventListener("change", () => {
-    if (preEditSnapshot !== null && preEditSnapshot !== serialize()) {
-      undoStack.push(preEditSnapshot); redoStack.length = 0; refreshUndoButtons();
+  nameInput.addEventListener("change", ()=>{
+    if (preEditSnapshot!==null && preEditSnapshot!==serialize()){
+      undoStack.push(preEditSnapshot); redoStack.length=0; refreshUndoButtons();
     }
-    preEditSnapshot = null;
-    scheduleSave();
+    preEditSnapshot = null; scheduleSave();
   });
-  const fileBtn = $("#fileBtn"), fileMenu = $("#fileMenu");
-  fileBtn.addEventListener("click", (e) => { e.stopPropagation(); fileMenu.classList.toggle("hidden"); });
-  document.addEventListener("click", (e) => {
-    if (!fileMenu.contains(e.target)) fileMenu.classList.add("hidden");
-    const addMenu = $("#addMenu");
-    if (!addMenu.contains(e.target) && e.target.id !== "addBtn") addMenu.classList.add("hidden");
-  });
-  fileMenu.querySelectorAll("[data-file]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      fileMenu.classList.add("hidden");
-      const action = btn.dataset.file;
-      if (action === "exportJson") exportProjectJSON();
-      else if (action === "exportHtml") exportPlayableHTML();
-      else if (action === "importJson") $("#importFile").click();
-      else if (action === "new") {
-        if (confirm("Start a new project with the starter scene? Your current project will be replaced (Undo can bring it back).")) {
-          pushHistory();
-          if (playing) stopPlay();
-          state = starterState();
-          selectedId = null;
-          rebuildAll();
-          scheduleSave();
-          logOk("New project created with starter scene.");
-        }
-      }
-    });
-  });
-  $("#importFile").addEventListener("change", (e) => {
-    if (e.target.files[0]) importProjectJSON(e.target.files[0]);
-    e.target.value = "";
+  const sheetBody = $("#sheetBody");
+  sheetBody.addEventListener("focusin", ()=>{ if (preEditSnapshot===null) preEditSnapshot = serialize(); });
+  sheetBody.addEventListener("change", ()=>{
+    if (preEditSnapshot!==null && preEditSnapshot!==serialize()){
+      undoStack.push(preEditSnapshot);
+      if (undoStack.length>60) undoStack.shift();
+      redoStack.length = 0; refreshUndoButtons();
+    }
+    preEditSnapshot = null; scheduleSave();
   });
 }
-
-/* ---------------- Init ---------------- */
-function init() {
+function init(){
+  try {
+    if (localStorage.getItem("nexastudio-theme")==="dark") document.body.classList.add("dark");
+  } catch(e){}
   let loaded = false;
   try {
     const saved = localStorage.getItem(LS_KEY);
-    if (saved) {
+    if (saved){
       const parsed = JSON.parse(saved);
-      if (parsed && Array.isArray(parsed.objects) && parsed.env) {
-        state = parsed;
-        loaded = true;
+      if (parsed && Array.isArray(parsed.objects) && parsed.env){
+        state = normalizeState(parsed); loaded = true;
       }
     }
-  } catch (e) { logWarn("Saved project could not be loaded: " + e.message); }
+  } catch(e){ logWarn("Saved project could not be loaded: " + e.message); }
   wireUI();
   rebuildShadows();
-  rebuildPipeline();
   applyPreset(state.env.preset || "medium");
   rebuildAll();
   refreshUndoButtons();
   engine.resize();
-  logOk("NexaEngine ready — " + (loaded ? "your saved project was restored." : "starter scene loaded."));
-  logInfo("Add objects with + Add, click to select, edit in the Inspector, then press Play. World tab has sun, fog, rain and quality presets.");
+  logOk("Nexa Studio ready — " + (loaded ? "your saved project was restored." : "starter scene loaded."));
+  logInfo("Model = insert parts & toolbox · Explorer = tree · Edit = properties & scripts · Test = Play Solo, bot, Output · View = lighting & terrain.");
   scheduleSave();
 }
 init();
 
-/* small API for automated tests */
+/* API for automated tests + app bridge compatibility */
 window.NexaEngine = {
-  get state() { return state; },
-  get playing() { return playing; },
-  addObject, select, startPlay, stopPlay, undo, redo,
-  buildPlayableHTML, exportProjectJSON,
-  objectCount: () => state.objects.length,
-  coins: () => ({ collected: coinsCollected, total: coinsTotal }),
-  playerPos: () => player ? player.mesh.position.asArray() : null,
+  get state(){ return state; },
+  get playing(){ return playing; },
+  addObject, insertToolbox, applyTemplate, select, selectGroup, startPlay, stopPlay,
+  undo, redo, runCommand, openSheet, closeSheet, publishWorld,
+  objectCount: ()=>state.objects.length,
+  coins: ()=>({ collected:coinsCollected, total:coinsTotal }),
+  playerPos: ()=> player ? player.mesh.position.asArray() : null,
+  botPos: ()=> bot ? bot.mesh.position.asArray() : null,
   scene, engine, camera,
 };
+window.NexaStudio = window.NexaEngine;

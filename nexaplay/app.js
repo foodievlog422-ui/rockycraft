@@ -106,12 +106,15 @@ const FREE_ITEMS=ITEMS.filter(i=>i.price===0).map(i=>i.id);
 
 /* ---------- state (multi-profile, v1 migrated) ---------- */
 let S=null;
+function defaultStats(){return {wins:0,winsByGame:{},coinsCollected:0,gamesPlayed:0,checkpoints:0,
+  trampolines:0,flyRings:0,coinRushGoalWins:0,worldsPublished:0,roomsJoined:0};}
 function newProfile(username){
   return {id:uid(),username,coins:50,friends:[],
     avatar:{skin:"#eceef0",shirt:"#2563eb",pants:"#23272e",hat:"none",face:"smile",background:"city",hairColor:"#b45a1b",hairStyle:"spiky",jacket:"#191b1e",shoes:"#f8fafc"},
     settings:{quality:"medium",sound:true,theme:"light"},
     worlds:[],recent:[],favorites:[],ratings:{},playCounts:{},moments:[],chats:{},unread:{},
-    communities:[],inventory:[...FREE_ITEMS],notifications:[],partyBanner:true,partyCode:null,createdAt:Date.now()};
+    communities:[],inventory:[...FREE_ITEMS],notifications:[],partyBanner:true,partyCode:null,createdAt:Date.now(),
+    stats:defaultStats(),badges:[],likes:{},best:{},knownRooms:[],updatedAt:Date.now()};
 }
 function ensureProfile(p){
   const d=newProfile(p.username||"Player");
@@ -120,7 +123,11 @@ function ensureProfile(p){
   p.settings=Object.assign({},d.settings,p.settings||{});
   for(const k of ["friends","worlds","recent","favorites","moments","communities","inventory","notifications"])
     if(!Array.isArray(p[k]))p[k]=d[k];
-  for(const k of ["ratings","playCounts","chats","unread"])if(!p[k]||typeof p[k]!=="object")p[k]={};
+  for(const k of ["ratings","playCounts","chats","unread","likes","best"])if(!p[k]||typeof p[k]!=="object")p[k]={};
+  for(const k of ["badges","knownRooms"])if(!Array.isArray(p[k]))p[k]=[];
+  p.stats=Object.assign(defaultStats(),p.stats||{});
+  if(!p.stats.winsByGame||typeof p.stats.winsByGame!=="object")p.stats.winsByGame={};
+  if(!p.updatedAt)p.updatedAt=p.createdAt||Date.now();
   FREE_ITEMS.forEach(id=>{if(!p.inventory.includes(id))p.inventory.push(id);});
   return p;
 }
@@ -136,7 +143,9 @@ function load(){
     S={profiles:[p],activeId:p.id};save();
   }else S={profiles:[],activeId:null};
 }
-function save(){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){toast("Save failed — is phone storage full?");}}
+function save(){try{const p=P();if(p)p.updatedAt=Date.now();
+  localStorage.setItem(LS,JSON.stringify(S));}catch(e){toast("Save failed — is phone storage full?");}
+  scheduleCloudSave();}
 function P(){return S.profiles.find(p=>p.id===S.activeId)||S.profiles[0]||null;}
 function profile(){return P();}
 let toastT=null;
@@ -147,6 +156,56 @@ function notify(text){
   p.notifications=p.notifications.slice(0,60);save();
 }
 function beep(f,d){if(!P()||!P().settings.sound)return;try{const ctx=beep.ctx||(beep.ctx=new(window.AudioContext||window.webkitAudioContext)());const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;g.gain.setValueAtTime(.12,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+(d||.15));o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+(d||.15));}catch(e){}}
+/* ---------- stats + badges (real local counts only) ---------- */
+function checkBadges(){
+  const p=P();if(!p||!window.NEXA_EVALUATE_BADGES||!window.NEXA_BADGES)return [];
+  const newly=window.NEXA_EVALUATE_BADGES(p.stats,p.badges);
+  if(!newly.length)return newly;
+  p.badges.push(...newly);
+  const titles=newly.map(id=>{const b=window.NEXA_BADGES.find(x=>x.id===id);return b?b.title:id;});
+  titles.forEach(t=>notify("Badge earned: "+t));
+  save();toast("Badge earned: "+titles.join(", "));beep(880,.15);
+  setTimeout(()=>beep(1174,.2),160);
+  return newly;
+}
+function bumpStat(key,n){
+  const p=P();if(!p)return;
+  if(!p.stats)p.stats=defaultStats();
+  p.stats[key]=(p.stats[key]||0)+(n==null?1:n);
+  save();checkBadges();
+}
+function updateBest(gameId,coinsGot,timeSec,won){
+  const p=P();if(!p||!gameId)return;
+  const b=p.best[gameId]||(p.best[gameId]={coins:0,bestTimeSec:null,wins:0});
+  if(coinsGot!=null)b.coins=Math.max(b.coins||0,coinsGot);
+  if(won){b.wins=(b.wins||0)+1;
+    if(timeSec!=null&&(b.bestTimeSec==null||timeSec<b.bestTimeSec))b.bestTimeSec=Math.round(timeSec*10)/10;}
+  save();
+}
+function recordWin(game,opts){
+  opts=opts||{};const p=P();if(!p||!game)return;
+  if(!p.stats)p.stats=defaultStats();
+  p.stats.wins=(p.stats.wins||0)+1;
+  p.stats.winsByGame[game.id]=(p.stats.winsByGame[game.id]||0)+1;
+  if(opts.coinRushGoal)p.stats.coinRushGoalWins=(p.stats.coinRushGoalWins||0)+1;
+  updateBest(game.id,opts.coins,opts.timeSec,true);
+  notify("You won "+game.name+".");
+  save();checkBadges();
+}
+function recordKnownRoom(code,gameId,created){
+  const p=P();if(!p||!code)return;
+  code=String(code).toUpperCase();
+  const ex=p.knownRooms.find(r=>r.code===code&&r.gameId===gameId);
+  if(ex){ex.ts=Date.now();if(created)ex.created=true;}
+  else p.knownRooms.unshift({code,gameId,created:!!created,ts:Date.now()});
+  p.knownRooms=p.knownRooms.slice(0,30);save();
+}
+function badgeCardHTML(b,earned){
+  return `<div class="badge-card ${earned?"":"locked"}">
+    <div class="badge-ico">${esc(b.icon||"★")}</div><b>${esc(b.title)}</b>
+    <small>${esc(b.desc)}</small>
+    <span class="badge-state">${earned?"Earned":"Locked"}</span></div>`;
+}
 function timeAgo(ts){
   const s=Math.max(0,(Date.now()-ts)/1000);
   if(s<60)return "now"; if(s<3600)return Math.floor(s/60)+"m";
@@ -180,7 +239,12 @@ function starterProject(name){
   o.push(obj("fire","Campfire",7.5,.1,8,"#e07b39"));
   return {projectName:name||"My Worlds",terrainSeed:7,env:{timeOfDay:10.5,fog:.0045,bloomOn:true,bloom:.55,shadowQuality:"medium",preset:"medium",rain:false,grid:true},objects:o};
 }
-const TEST_WORLD={id:"test-world",name:"Test World",desc:"The first NexaPlay test world — explore, collect coins, and invite a friend with a room code. Build your own world from Create in the menu!",category:"Adventure",creator:"NexaPlay",published:true,builtin:true,project:starterProject("Test World")};
+const TEST_WORLD={id:"test-world",name:"Test World",desc:"The first NexaPlay test world — explore, collect coins, swim in the pond, climb the ladder, sit on the bench, fly, and invite a friend with a room code. Build your own world from Create in the menu!",category:"Adventure",creator:"NexaPlay",published:true,builtin:true,project:starterProject("Test World")};
+TEST_WORLD.project.objects.push(
+  obj("water","Pond",11,0,11,"#1f7fbf",[9,1,7]),
+  obj("cube","Ladder",-4,2.5,-8,"#8a6a3b",[1.2,5,.4]),
+  obj("cube","Lookout Platform",-4,4.8,-9.6,"#5d7fa8",[4,.4,3]),
+  obj("cube","Seat",4,.35,7,"#a67c52",[2.2,.7,1]));
 
 /* ---------- navigation ---------- */
 let curScreen="home", homeTab="foryou";
@@ -269,9 +333,21 @@ function applyTheme(){
 }
 
 /* ---------- games / tiles ---------- */
-function allGames(){return [TEST_WORLD,...P().worlds.filter(w=>w.published)];}
-function findGame(id){return id===TEST_WORLD.id?TEST_WORLD:P().worlds.find(w=>w.id===id);}
-function thumbHTML(g){return `<div class="thumb" style="background:${CAT_GRAD[g.category]||CAT_GRAD.Sandbox}"><span class="thumb-art">${CAT_ICON[g.category]||"🎮"}</span></div>`;}
+function builtinGames(){return (window.NEXA_GAMES||[]).map(g=>{g.name=g.name||g.title;return g;});}
+function allGames(){return [...builtinGames(),TEST_WORLD,...P().worlds.filter(w=>w.published)];}
+function findGame(id){
+  return builtinGames().find(g=>g.id===id)||(id===TEST_WORLD.id?TEST_WORLD:P().worlds.find(w=>w.id===id));
+}
+function gameDesc(g){
+  return g.desc||(g.project&&g.project.game&&g.project.game.description)||"";
+}
+function gameGenre(g){
+  return g.genre||(g.project&&g.project.game&&g.project.game.genre)||g.category||"Adventure";
+}
+function thumbHTML(g){
+  const th=(window.NEXA_THUMBS&&window.NEXA_THUMBS[g.id])||g.thumb; if(th)return `<div class="thumb"><img class="thumb-img" src="${esc(th)}" alt="${esc(g.name)} thumbnail" loading="lazy"></div>`;
+  return `<div class="thumb" style="background:${CAT_GRAD[g.category]||CAT_GRAD.Sandbox}"><span class="thumb-art">${CAT_ICON[g.category]||"🎮"}</span></div>`;
+}
 function ratingHTML(g){
   const r=P().ratings[g.id];
   if(r)return `<span class="tile-meta">${icon("thumb")}${r*20}% Rating</span>`;
@@ -331,23 +407,56 @@ function renderHome(){
 let sheetGame=null;
 function openSheet(id){
   const g=findGame(id);if(!g)return;sheetGame=g;
-  const p=P(),fav=p.favorites.includes(g.id),rating=p.ratings[g.id]||0;
+  const p=P(),fav=p.favorites.includes(g.id),rating=p.ratings[g.id]||0,liked=!!p.likes[g.id];
+  const best=p.best[g.id]||{};
+  const rooms=p.knownRooms.filter(r=>r.gameId===g.id);
+  const gameBadges=(window.NEXA_BADGES||[]).filter(b=>
+    b.condition.gameId===g.id||(g.id==="coin-rush"&&b.condition.type==="coinRushGoal")||
+    b.condition.type==="wins");
+  const maxPlayers=g.project&&g.project.game&&g.project.game.maxPlayers;
   $("#sheetBody").innerHTML=`
-    <div class="thumb sheet-thumb" style="background:${CAT_GRAD[g.category]||CAT_GRAD.Sandbox}"><span class="thumb-art">${CAT_ICON[g.category]||"🎮"}</span></div>
+    ${((window.NEXA_THUMBS&&window.NEXA_THUMBS[g.id])||g.thumb)?`<div class="thumb sheet-thumb"><img class="thumb-img" src="${esc((window.NEXA_THUMBS&&window.NEXA_THUMBS[g.id])||g.thumb)}" alt="${esc(g.name)} thumbnail"></div>`
+      :`<div class="thumb sheet-thumb" style="background:${CAT_GRAD[g.category]||CAT_GRAD.Sandbox}"><span class="thumb-art">${CAT_ICON[g.category]||"🎮"}</span></div>`}
     <h2>${esc(g.name)}</h2>
-    <p class="sub">${esc(g.category)} · by ${esc(g.creator||p.username)}${g.published?"":" · Draft (only you)"}${p.playCounts[g.id]?" · "+p.playCounts[g.id]+" plays by you":""}</p>
+    <p class="sub">${esc(g.category||gameGenre(g))} · by ${esc(g.creator||p.username)}${g.published?"":" · Draft (only you)"}${p.playCounts[g.id]?" · "+p.playCounts[g.id]+" plays by you":""}</p>
+    <div class="chip-row">
+      ${g.ageLabel?`<span class="info-chip">${esc(g.ageLabel)}</span>`:""}
+      <span class="info-chip">${esc(gameGenre(g))}</span>
+      ${maxPlayers?`<span class="info-chip">Up to ${maxPlayers} players</span>`:""}
+      ${g.rules&&g.rules.timeLimitSec?`<span class="info-chip">${g.rules.timeLimitSec} seconds</span>`:""}
+      ${g.rules&&g.rules.coinGoal?`<span class="info-chip">Goal: ${g.rules.coinGoal} coins</span>`:""}
+    </div>
     <div class="sheet-actions">
       <button class="btn-play-big" id="sheetPlay">▶&nbsp; Play</button>
+      <button class="like-btn ${liked?"on":""}" id="sheetLike" aria-label="Like">${icon("thumb",liked?"fill":"")}</button>
       <button class="fav-btn ${fav?"on":""}" id="sheetFav" aria-label="Favorite">${icon("heart",fav?"fill":"")}</button>
     </div>
+    <p class="tiny">${liked?"You liked this game. ":""}${fav?"Saved in Favorites.":""}</p>
+    ${g.objective?`<h3 class="sec" style="margin-left:0">Objective</h3><p class="sub">${esc(g.objective)}</p>`:""}
+    ${g.howToPlay&&g.howToPlay.length?`<h3 class="sec" style="margin-left:0">How to play</h3>
+      <ul class="howto">${g.howToPlay.map(s=>`<li>${esc(s)}</li>`).join("")}</ul>`:""}
     <h3 class="sec" style="margin-left:0">Rate this game</h3>
     <div class="rate-row" id="rateRow">
       ${[1,2,3,4,5].map(n=>`<button data-rate="${n}" class="${n<=rating?"on":""}" aria-label="${n} stars">★</button>`).join("")}
       <span class="tiny">${rating?"Your rating: "+(rating*20)+"%":"Not rated yet"}</span>
     </div>
     <h3 class="sec" style="margin-left:0">About</h3>
-    <p class="sub">${esc(g.desc||"No description yet.")}</p>
+    <p class="sub">${esc(gameDesc(g)||"No description yet.")}</p>
+    ${gameBadges.length?`<h3 class="sec" style="margin-left:0">Badges in this game</h3>
+      <div class="badge-grid">${gameBadges.map(b=>badgeCardHTML(b,p.badges.includes(b.id))).join("")}</div>`:""}
+    <h3 class="sec" style="margin-left:0">Your best</h3>
+    ${(best.coins||best.wins||p.playCounts[g.id])?`
+      <div class="list-row"><span class="grow"><b>Best coins in one play</b></span><b>${best.coins||0}</b></div>
+      <div class="list-row"><span class="grow"><b>Fastest win</b></span><b>${best.bestTimeSec!=null?best.bestTimeSec+"s":"No win yet"}</b></div>
+      <div class="list-row"><span class="grow"><b>Wins</b></span><b>${best.wins||0}</b></div>
+      <div class="list-row"><span class="grow"><b>Plays by you</b></span><b>${p.playCounts[g.id]||0}</b></div>`
+      :`<p class="sub">No record yet on this phone. Play to set your best.</p>`}
     <h3 class="sec" style="margin-left:0">Servers</h3>
+    ${rooms.length?rooms.map(r=>`
+      <div class="list-row"><span class="icon-tile">${icon("users")}</span>
+        <span class="grow"><b>Room ${esc(r.code)}</b><small>${r.created?"Created by you":"Joined by you"} · ${timeAgo(r.ts)} ago</small></span>
+        <button class="btn-ghost sm" data-joinroom="${esc(r.code)}">Join</button></div>`).join("")
+      :`<p class="sub">No known rooms for this game on this phone yet. Create one and share the code.</p>`}
     <div class="room-row"><button id="sheetCreateRoom" class="btn-ghost">Create Room (get a code)</button></div>
     <div class="room-row">
       <input id="joinCode" placeholder="Room code" maxlength="8" autocomplete="off">
@@ -356,6 +465,11 @@ function openSheet(id){
     <p class="tiny">Send the room code to a friend. Entering the same code brings them into your world.</p>`;
   $("#sheetWrap").classList.remove("hidden");
   $("#sheetPlay").onclick=()=>startPlay(g,null);
+  $("#sheetLike").onclick=()=>{
+    if(p.likes[g.id]){delete p.likes[g.id];toast("Like removed");}
+    else{p.likes[g.id]=true;toast("You liked "+g.name);}
+    save();openSheet(g.id);
+  };
   $("#sheetFav").onclick=()=>{
     const i=p.favorites.indexOf(g.id);
     if(i>=0){p.favorites.splice(i,1);toast("Removed from Favorites");}
@@ -366,14 +480,17 @@ function openSheet(id){
     p.ratings[g.id]=+b.dataset.rate;save();openSheet(g.id);renderScreen();
     toast("You rated "+g.name+" "+(p.ratings[g.id]*20)+"%");
   });
+  $$("#sheetBody [data-joinroom]").forEach(b=>b.onclick=()=>{
+    recordKnownRoom(b.dataset.joinroom,g.id,false);bumpStat("roomsJoined");startPlay(g,b.dataset.joinroom);
+  });
   $("#sheetCreateRoom").onclick=()=>{
-    const code=roomCodeGen();startPlay(g,code);
+    const code=roomCodeGen();recordKnownRoom(code,g.id,true);startPlay(g,code);
     setTimeout(()=>toast("Room code: "+code+" — send it to a friend"),600);
   };
   $("#sheetJoin").onclick=()=>{
     const code=$("#joinCode").value.trim().toUpperCase();
     if(code.length<4){toast("Enter the correct room code");return;}
-    startPlay(g,code);
+    recordKnownRoom(code,g.id,false);bumpStat("roomsJoined");startPlay(g,code);
   };
 }
 function closeSheet(){$("#sheetWrap").classList.add("hidden");}
@@ -395,6 +512,7 @@ function renderDrawer(){
     </div>
     <div class="drawer-coins"><span class="coin-ico">N</span><span class="grow">${p.coins}</span>
       <button id="drawerEarn">Earn coins</button></div>
+    ${item("users","Profile","profile")}
     ${item("bookmark","Favorites","favorites")}
     ${item("clock","Continue Playing","continue")}
     ${item("users","Friends","friends")}
@@ -414,7 +532,7 @@ function renderDrawer(){
   $("#drawerSwitch").onclick=()=>{closeDrawer();openPage("Switch Accounts",pageSwitch);};
   $("#drawerQuick").onclick=()=>{closeDrawer();openPage("Quick Sign-in",pageQuick);};
   const so=$("#drawerSignOut");if(so)so.onclick=()=>{closeDrawer();signOutGoogle();};
-  const pages={favorites:["Favorites",pageFavorites],continue:["Continue Playing",pageContinue],
+  const pages={profile:["Profile",pageProfile],favorites:["Favorites",pageFavorites],continue:["Continue Playing",pageContinue],
     friends:["Friends",pageFriends],communities:["Communities",pageCommunities],
     inventory:["Inventory",pageInventory],messages:["Messages",()=>{closePage();goto("chat");}],
     settings:["Settings",pageSettings],help:["Help & Safety",pageHelp],
@@ -450,10 +568,49 @@ function gameListHTML(games){
   return `<div class="grid2" style="margin:14px 0 0">${games.map(g=>tileHTML(g)).join("")}</div>`;
 }
 
+function pageProfile(body){
+  const p=P(),st=p.stats||defaultStats();
+  const creations=p.worlds.filter(w=>w.published);
+  const totalPlays=Object.values(p.playCounts).reduce((x,y)=>x+y,0);
+  const stat=(v,label)=>`<div class="stat-card"><b>${v}</b><small>${label}</small></div>`;
+  body.innerHTML=`
+    <div class="profile-head">
+      <div class="profile-av">${(p.photoURL||p.avatarThumb)
+        ?`<img src="${esc(p.photoURL||p.avatarThumb)}" alt="${esc(p.username)}">`
+        :'<div class="css-avatar" id="profileAvatar"></div>'}</div>
+      <div class="grow">
+        <h2>${esc(p.username)}</h2>
+        <p class="sub" style="margin:2px 0">@${esc(p.username.replace(/\s+/g,""))}</p>
+        <p class="sub" style="margin:0"><span class="coin-ico">N</span> ${p.coins} coins</p>
+      </div>
+    </div>
+    <div class="row2">
+      <button class="btn-ghost" id="profileFriends">${p.friends.length} friend${p.friends.length===1?"":"s"}</button>
+      <button class="btn-ghost" id="profileCustomize">Customize avatar</button>
+    </div>
+    <h3 class="sec">Stats</h3>
+    <div class="stat-grid">
+      ${stat(totalPlays,"Plays")}${stat(st.wins||0,"Wins")}${stat(st.coinsCollected||0,"Coins collected")}
+      ${stat(st.gamesPlayed||0,"Games played")}${stat(st.checkpoints||0,"Checkpoints")}${stat(st.trampolines||0,"Trampoline bounces")}
+      ${stat(st.flyRings||0,"Fly rings")}${stat(st.worldsPublished||0,"Worlds published")}${stat(p.badges.length+" / "+(window.NEXA_BADGES||[]).length,"Badges")}
+    </div>
+    <h3 class="sec">Badges</h3>
+    <div class="badge-grid">${(window.NEXA_BADGES||[]).map(b=>badgeCardHTML(b,p.badges.includes(b.id))).join("")}</div>
+    <h3 class="sec">Creations (${creations.length})</h3>
+    ${creations.length?gameListHTML(creations)
+      :emptyHTML("No published worlds yet. Build one in Create, publish it, and it will show here.")}
+    <button class="btn-primary" id="profileCreate" style="margin-top:16px">Create a World</button>`;
+  if($("#profileAvatar"))cssAvatar($("#profileAvatar"),p.avatar);
+  $("#profileFriends").onclick=()=>openPage("Friends",pageFriends);
+  $("#profileCustomize").onclick=()=>{closeAllPages();meMode="customize";goto("me");};
+  $("#profileCreate").onclick=()=>openPage("Create",pageCreate);
+  bindTiles(body);
+}
 function pageSearch(body){
   let cat="All";
+  const p=P();
   body.innerHTML=`
-    <div class="search-wrap">${icon("search")}<input id="searchBox" placeholder="Search games" autocomplete="off"></div>
+    <div class="search-wrap">${icon("search")}<input id="searchBox" placeholder="Search games and people" autocomplete="off"></div>
     <div class="chips" id="searchChips"></div>
     <div id="searchResults"></div>`;
   const draw=()=>{
@@ -461,11 +618,46 @@ function pageSearch(body){
       `<button class="chip ${c===cat?"active":""}" data-cat="${c}">${c}</button>`).join("");
     $$("#searchChips .chip").forEach(ch=>ch.onclick=()=>{cat=ch.dataset.cat;draw();});
     const q=$("#searchBox").value.trim().toLowerCase();
-    const list=allGames().filter(g=>(cat==="All"||g.category===cat)&&
-      (!q||g.name.toLowerCase().includes(q)||(g.desc||"").toLowerCase().includes(q)));
-    $("#searchResults").innerHTML=list.length?gameListHTML(list)
-      :emptyHTML("Nothing found. Try another name, or build your own world in Create.");
+    const list=allGames().filter(g=>(cat==="All"||g.category===cat||gameGenre(g)===cat)&&
+      (!q||g.name.toLowerCase().includes(q)||gameDesc(g).toLowerCase().includes(q)||
+       (g.objective||"").toLowerCase().includes(q)));
+    const friends=q?p.friends.filter(f=>f.toLowerCase().includes(q)):[];
+    const comms=q?p.communities.filter(c=>c.name.toLowerCase().includes(q)):[];
+    const profiles=q?S.profiles.filter(x=>x.id!==p.id&&x.username.toLowerCase().includes(q)):[];
+    let html="";
+    if(q&&(friends.length||comms.length||profiles.length)){
+      html+=`<h3 class="sec">People and communities</h3>`;
+      html+=friends.map(f=>`
+        <button class="list-row" data-search-friend="${esc(f)}">
+          <span class="row-av" style="background:${friendColor(f)}">${esc(f[0].toUpperCase())}
+            ${onlineFriends.has(f.toLowerCase())?'<span class="fc-dot"></span>':""}</span>
+          <span class="grow"><b>${esc(f)}</b><small>Friend · ${onlineFriends.has(f.toLowerCase())?"Online":"Offline"}</small></span>
+        </button>`).join("");
+      html+=comms.map(c=>`
+        <button class="list-row" data-search-community="${c.id}">
+          <span class="icon-tile">${icon("users")}</span>
+          <span class="grow"><b>${esc(c.name)}</b><small>Community · ${c.members.length} member${c.members.length===1?"":"s"}</small></span>
+        </button>`).join("");
+      html+=profiles.map(x=>`
+        <div class="list-row">
+          <span class="row-av" style="background:${friendColor(x.username)}">${esc(x.username[0].toUpperCase())}</span>
+          <span class="grow"><b>${esc(x.username)}</b><small>Account on this phone · ${x.worlds.filter(w=>w.published).length} published worlds</small></span>
+          <button class="btn-ghost sm" data-search-switch="${x.id}">Switch</button>
+        </div>`).join("");
+    }
+    html+=`<h3 class="sec">Games</h3>`;
+    html+=list.length?gameListHTML(list)
+      :emptyHTML("No games found. Try another name, or build your own world in Create.");
+    if(q&&!list.length&&!friends.length&&!comms.length&&!profiles.length)
+      html=emptyHTML("Nothing found for that search. Check the spelling, or add a friend from the menu.");
+    $("#searchResults").innerHTML=html;
     bindTiles($("#searchResults"));
+    $$("#searchResults [data-search-friend]").forEach(b=>b.onclick=()=>openThread(b.dataset.searchFriend));
+    $$("#searchResults [data-search-community]").forEach(b=>b.onclick=()=>{
+      const c=p.communities.find(x=>x.id===b.dataset.searchCommunity);
+      if(c)openPage(c.name,bd=>pageCommunity(bd,c));
+    });
+    $$("#searchResults [data-search-switch]").forEach(b=>b.onclick=()=>switchTo(b.dataset.searchSwitch));
   };
   $("#searchBox").addEventListener("input",draw);draw();
   setTimeout(()=>$("#searchBox").focus(),80);
@@ -540,8 +732,8 @@ function pageEarn(body){
     <div class="list-row"><span class="icon-tile">${icon("hammer")}</span>
       <span class="grow"><b>Build your own world</b><small>Add coins in Studio, publish your world, and collect them while playing.</small></span></div>
     <p class="tiny" style="margin-top:16px">Coins are in-game only. They are not real money and cannot be bought.</p>
-    <button class="btn-primary" id="earnPlay" style="margin-top:14px">Play Test World</button>`;
-  $("#earnPlay").onclick=()=>startPlay(TEST_WORLD,null);
+    <button class="btn-primary" id="earnPlay" style="margin-top:14px">Play Sky Obby</button>`;
+  $("#earnPlay").onclick=()=>startPlay(findGame("sky-obby")||TEST_WORLD,null);
 }
 function pageInventory(body){
   const p=P();
@@ -568,11 +760,13 @@ function pageSettings(body){
       <button id="soundBtn" class="btn-ghost sm">${p.settings.sound?"On":"Off"}</button></div>
     <div class="setting"><span>Username</span>
       <button id="editNameBtn" class="btn-ghost sm">${esc(p.username)}</button></div>
-    ${p.googleUid?`<div class="setting"><span>Google account<br><span class="tiny">${esc(p.email||"")}</span></span>
-      <button id="signOutBtn" class="btn-ghost sm">Sign out</button></div>`:""}
+    <div class="setting"><span>Cloud save<br><span class="tiny" id="cloudStatus">${esc(cloudStatusText())}</span></span>
+      ${p.googleUid?'<button id="cloudSaveBtn" class="btn-ghost sm">Save now</button>':""}</div>
+    <div class="setting"><span>${p.googleUid?"Google account":"Guest account"}<br><span class="tiny">${esc(p.email||"Saved on this phone")}</span></span>
+      <button id="signOutBtn" class="btn-ghost sm">Sign out</button></div>
     <div class="setting"><span>Reset all data</span>
       <button id="resetBtn" class="btn-danger sm">Reset</button></div>
-    <p class="tiny" style="margin-top:16px">NexaPlay v2 · Coins are in-game only, not real money.</p>`;
+    <p class="tiny" style="margin-top:16px">NexaPlay v3 · Coins are in-game only, not real money.</p>`;
   const setTheme=t=>{p.settings.theme=t;save();applyTheme();pageSettings(body);renderTopbar();};
   $("#themeWhite").onclick=()=>setTheme("light");
   $("#themeDark").onclick=()=>setTheme("dark");
@@ -582,7 +776,19 @@ function pageSettings(body){
     const n=prompt("Enter a new username:",p.username);
     if(n&&n.trim()){p.username=n.trim().slice(0,20);save();pageSettings(body);renderAll();toast("Name changed to "+p.username);}
   };
-  const sob=$("#signOutBtn");if(sob)sob.onclick=signOutGoogle;
+  const sob=$("#signOutBtn");
+  if(sob)sob.onclick=()=>{
+    if(p.googleUid)signOutGoogle();
+    else{closeAllPages();$("#app").classList.add("hidden");showSetup();toast("Signed out. Your guest profile is saved on this phone.");}
+  };
+  const csb=$("#cloudSaveBtn");
+  if(csb)csb.onclick=async()=>{
+    csb.disabled=true;csb.textContent="Saving…";
+    const ok=await cloudSave(true);
+    const el=$("#cloudStatus");if(el)el.textContent=cloudStatusText();
+    csb.disabled=false;csb.textContent="Save now";
+    if(ok)toast("Saved to cloud");
+  };
   $("#resetBtn").onclick=()=>{
     if(confirm("All data — profiles, coins, worlds, friends — will be deleted. Are you sure?")){
       localStorage.removeItem(LS);location.reload();
@@ -649,7 +855,7 @@ function worldAction(act,id,body){
   else if(act==="edit")openEdit(w);
   else if(act==="pub"){
     w.published=!w.published;save();
-    if(w.published)notify("Your world \""+w.name+"\" is now published.");
+    if(w.published){notify("Your world \""+w.name+"\" is now published.");bumpStat("worldsPublished");}
     toast(w.published?"Published. It now shows on Home":"Unpublished. Only you can see it now");
     if(body)pageCreate(body);renderScreen();
   }
@@ -759,6 +965,11 @@ function pageCommunities(body){
       <input id="communityName" placeholder="New community name" maxlength="30" autocomplete="off">
       <button id="communityCreate" class="btn-primary sm">Create</button>
     </div>
+    <div class="friend-add">
+      <input id="communityJoinName" placeholder="Join by exact community name" maxlength="30" autocomplete="off">
+      <button id="communityJoin" class="btn-ghost sm">Join</button>
+    </div>
+    <p class="tiny">Joining by name works for communities created by another account on this phone.</p>
     <div id="communityList"></div>`;
   const draw=()=>{
     $("#communityList").innerHTML=p.communities.length?p.communities.map(c=>`
@@ -778,6 +989,24 @@ function pageCommunities(body){
     const c={id:uid(),name:name.slice(0,30),members:[p.username],createdAt:Date.now()};
     p.communities.unshift(c);save();notify("Community \""+c.name+"\" created.");
     $("#communityName").value="";draw();
+  };
+  $("#communityJoin").onclick=()=>{
+    const name=$("#communityJoinName").value.trim();
+    if(!name){toast("Enter the community name");return;}
+    if(p.communities.some(c=>c.name.toLowerCase()===name.toLowerCase())){
+      toast("You are already in that community");return;
+    }
+    let found=null;
+    for(const other of S.profiles){
+      if(other.id===p.id)continue;
+      found=(other.communities||[]).find(c=>c.name.toLowerCase()===name.toLowerCase());
+      if(found)break;
+    }
+    if(!found){toast("No community with that name on this phone");return;}
+    if(!found.members.some(m=>m.toLowerCase()===p.username.toLowerCase()))found.members.push(p.username);
+    p.communities.unshift(JSON.parse(JSON.stringify(found)));
+    save();notify("You joined the community \""+found.name+"\".");
+    toast("Joined "+found.name);$("#communityJoinName").value="";draw();
   };
   draw();
 }
@@ -905,7 +1134,9 @@ function renderMoments(){
   }).join("")}</div>`;
   el.querySelectorAll("[data-like]").forEach(b=>b.onclick=()=>{
     const m=p.moments.find(x=>x.id===b.dataset.like);if(!m)return;
-    m.liked=!m.liked;m.likes+=m.liked?1:-1;save();renderMoments();
+    m.liked=!m.liked;m.likes+=m.liked?1:-1;save();
+    if(m.liked)notify("You liked your Moment"+(m.caption?": \""+m.caption.slice(0,60)+"\"":"")+".");
+    renderMoments();
   });
   el.querySelectorAll("[data-comments]").forEach(b=>b.onclick=()=>{
     const c=$("#comments-"+b.dataset.comments);
@@ -1140,7 +1371,7 @@ function pageParty(body){
       $("#joinParty").onclick=()=>{
         const code=$("#partyJoinCode").value.trim().toUpperCase();
         if(code.length<4){toast("Enter the correct party code");return;}
-        p.partyCode=code;save();startPartyPresence(code);draw();
+        p.partyCode=code;save();startPartyPresence(code);bumpStat("roomsJoined");draw();
         toast("Joined party "+code);
       };
     }
@@ -1157,8 +1388,15 @@ function itemEquipped(item){
   if(item.type==="preset")return a.shirt===item.value.shirt&&a.hat===item.value.hat&&a.face===item.value.face;
   return a[item.type]===item.value;
 }
+const CHAR_UNSUPPORTED=["face","hat","hairStyle"];
 function itemCardHTML(item){
   const p=P(),owned=p.inventory.includes(item.id),eq=itemEquipped(item);
+  if(CHAR_UNSUPPORTED.includes(item.type))
+    return `<button class="item-card unsupported" disabled>
+    <span class="item-thumb"><span>${item.icon||"🎁"}</span></span>
+    <b>${esc(item.name)}</b>
+    <small>Not for this character</small>
+  </button>`;
   const visual=(["skin","shirt","pants","hairColor","jacket","shoes"].includes(item.type)&&item.value!=="none")
     ?`<span class="item-swatch" style="background:${item.value}"></span>`
     :`<span>${item.icon||"🎁"}</span>`;
@@ -1228,6 +1466,9 @@ function renderMe(){
       <button class="share-moments" id="shareMomentBtn">${icon("camera")} Share to Moments</button>
     </div>
     <div class="me-sheet">
+      <div class="emote-row" id="emoteRow">
+        ${["Wave","Dance","Cheer","Punch","Kick","Sit"].map(e=>`<button class="emote-btn" data-emote="${e}">${e}</button>`).join("")}
+      </div>
       <div class="me-tabs">
         ${ME_TABS.map(t=>`<button data-metab="${t}" class="${meTab===t?"active":""}">${t}</button>`).join("")}
       </div>
@@ -1236,13 +1477,20 @@ function renderMe(){
         <span class="row-av" style="background:${friendColor(p.username)}">${esc(p.username[0].toUpperCase())}</span>
         <span class="grow"><b>${esc(p.username)}</b><br>
           <span class="tiny">@${esc(p.username.replace(/\s+/g,""))} · ${p.coins} coins · ${p.worlds.length} worlds</span></span>
+        <button class="btn-ghost sm" id="meProfile">Profile</button>
         <button class="btn-ghost sm" id="meSettings">Settings</button>
       </div>
     </div>`;
   el.querySelectorAll("[data-metab]").forEach(b=>b.onclick=()=>{meTab=b.dataset.metab;renderMe();
     window.__loadBabylon(()=>{if(curScreen==="me"&&meMode==="customize")initAvatarScene();});});
   bindItemCards(el,renderMe);
+  el.querySelectorAll("[data-emote]").forEach(b=>b.onclick=()=>{
+    if(avRoot&&playAvatarEmote(avRoot,b.dataset.emote))beep(700,.07);
+    else toast("Character is still loading");
+  });
   $("#meSettings").onclick=()=>openPage("Settings",pageSettings);
+  $("#meProfile").onclick=()=>openPage("Profile",pageProfile);
+  window.__loadBabylon(()=>{if(curScreen==="me"&&meMode==="customize")initAvatarScene();});
   $("#shareMomentBtn").onclick=()=>{
     const canvas=$("#avatarCanvas");
     if(avScene)avScene.render();
@@ -1314,11 +1562,11 @@ function initAvatarScene(){
   if(avEngine&&avEngine.getRenderingCanvas()!==canvas){
     avEngine.dispose();avEngine=null;avScene=null;avRoot=null;avBgNodes=[];
   }
-  if(avEngine){avEngine.resize();rebuildAvatarPreview();avEngine.runRenderLoop(avRender);return;}
+  if(avEngine){avEngine.resize();avEngine.runRenderLoop(avRender);return;}
   avEngine=new BABYLON.Engine(canvas,true,{preserveDrawingBuffer:true});
   avScene=new BABYLON.Scene(avEngine);
-  const cam=new BABYLON.FreeCamera("c",new BABYLON.Vector3(0,1.62,4.2),avScene);
-  cam.setTarget(new BABYLON.Vector3(0,1.05,0));
+  const cam=new BABYLON.FreeCamera("c",new BABYLON.Vector3(0,1.72,5.1),avScene);
+  cam.setTarget(new BABYLON.Vector3(0,1.18,0));
   new BABYLON.HemisphericLight("h",new BABYLON.Vector3(0,1,.4),avScene).intensity=.72;
   const dl=new BABYLON.DirectionalLight("d",new BABYLON.Vector3(-.4,-1,.6),avScene);dl.intensity=.5;dl.position=new BABYLON.Vector3(4,9,5);
   const avShadow=new BABYLON.ShadowGenerator(1024,dl);avShadow.useBlurExponentialShadowMap=true;avScene.__shadow=avShadow;
@@ -1334,7 +1582,7 @@ let avT=0;
 function avRender(){
   if(!avEngine||!avScene)return;
   avT+=avEngine.getDeltaTime()/1000;
-  if(avRoot){avRoot.position.y=Math.abs(Math.sin(avT*2))*.04;animateAvatar(avRoot,avT,.5);}
+  if(avRoot){avRoot.position.y=(avRoot.userData&&avRoot.userData.anim)?0:Math.abs(Math.sin(avT*2))*.04;animateAvatar(avRoot,avT,0);}
   avScene.render();
 }
 function stopAvatarScene(){if(avEngine)avEngine.stopRenderLoop();}
@@ -1539,7 +1787,7 @@ function buildAvatar(scene,cfg,name){
   let plate=null;
   if(name){
     plate=BABYLON.MeshBuilder.CreatePlane("plate",{width:2.2,height:.5},scene);
-    plate.position.y=3.3;plate.parent=root;plate.billboardMode=BABYLON.Mesh.BILLBOARDMODE_ALL;
+    plate.position.y=2.95;plate.parent=root;plate.billboardMode=BABYLON.Mesh.BILLBOARDMODE_ALL;
     const dt=new BABYLON.DynamicTexture("plateT",{width:512,height:116},scene,false);
     const c=dt.getContext();c.fillStyle="rgba(0,0,0,.55)";
     c.beginPath();c.roundRect(56,14,400,88,44);c.fill();
@@ -1555,8 +1803,10 @@ function buildAvatar(scene,cfg,name){
   loadGLBCharacter(scene,root,cfg);
   return root;
 }
-/* Owner's Blender character (Bacon_Hair_Character script -> GLB), with
-   procedural fallback above if the model cannot load. */
+/* Animated character (character2.glb, 16 clips: Idle Walk Run Jump Fall
+   Sit Climb Swim Fly Crouch Wave Dance Punch Kick Death Cheer).
+   Falls back to the older static character-data.js model, then to the
+   procedural blocky avatar above, if the file cannot load. */
 let characterBlobUrl=null,characterDataLoading=null;
 function ensureCharacterData(cb){
   if(window.NEXAPLAY_CHARACTER_GLB)return cb(true);
@@ -1569,9 +1819,134 @@ function ensureCharacterData(cb){
     q.forEach(f=>f(false));};
   document.head.appendChild(sc);
 }
+const CHAR_SCALE=.40;
+/* wrap Y compensation per clip (root motion is baked into the clips) */
+const CLIP_Y={Sit:.42,Fall:-.3,Swim:.05,Fly:0,Jump:-.15,Death:.1};
+function setAvatarClip(root,name,loop,speedRatio){
+  const u=root&&root.userData;if(!u||!u.anim)return false;
+  const g=u.anim.groups[name];if(!g)return false;
+  if(u.anim.current===name&&g.isPlaying){
+    if(speedRatio)g.speedRatio=speedRatio;
+    return true;
+  }
+  Object.values(u.anim.groups).forEach(o=>{if(o!==g&&o.isPlaying)o.stop();});
+  g.speedRatio=speedRatio||1;
+  g.start(loop!==false,speedRatio||1,g.from,g.to,false);
+  u.anim.current=name;
+  if(u.glbWrap)u.glbWrap.position.y=CLIP_Y[name]||0;
+  return true;
+}
+function playAvatarEmote(root,name,loops){
+  const u=root&&root.userData;if(!u||!u.anim||!u.anim.groups[name])return false;
+  const token=(u.anim.emoteToken=(u.anim.emoteToken||0)+1);
+  u.anim.emote=name;
+  setAvatarClip(root,name,false,1);
+  const g=u.anim.groups[name];
+  const dur=((g.to-g.from)/60)*(loops||1); /* glTF loader keys at 60fps */
+  setTimeout(()=>{
+    if(u.anim.emoteToken!==token)return;
+    u.anim.emote=null;
+    if(!root.isDisposed())setAvatarClip(root,"Idle",true,1);
+  },Math.max(dur*1000,600));
+  return true;
+}
+function linRgb(hex){
+  const c=BABYLON.Color3.FromHexString(hex);
+  const l=c.toLinearSpace?c.toLinearSpace():c;
+  return [l.r,l.g,l.b];
+}
+function recolorCharacter(res,cfg){
+  const shirt=linRgb(cfg.shirt),jacket=cfg.jacket==="none"?shirt:linRgb(cfg.jacket),
+    pants=linRgb(cfg.pants),shoes=linRgb(cfg.shoes),skin=linRgb(cfg.skin);
+  const keep={
+    shirt:cfg.shirt.toLowerCase()==="#2563eb",
+    jacket:cfg.jacket.toLowerCase()==="#191b1e",
+    pants:cfg.pants.toLowerCase()==="#23272e",
+    shoes:cfg.shoes.toLowerCase()==="#f8fafc",
+    skin:cfg.skin.toLowerCase()==="#eceef0",
+    hair:cfg.hairColor.toLowerCase()==="#b45a1b"};
+  res.meshes.forEach(m=>{
+    if(m.material&&(m.material.name.indexOf("HairAuburn")===0||m.material.name.indexOf("SkinGrey")===0)){
+      /* clone only tinted materials; paint materials are recoloured per-vertex */
+      try{m.material=m.material.clone(m.material.name+"_"+Math.random().toString(36).slice(2,7));}catch(e){}
+      if(m.material.name.indexOf("HairAuburn")===0&&!keep.hair)
+        m.material.albedoColor=BABYLON.Color3.FromHexString(cfg.hairColor).toLinearSpace();
+      if(m.material.name.indexOf("SkinGrey")===0&&!keep.skin)
+        m.material.albedoColor=BABYLON.Color3.FromHexString(cfg.skin).toLinearSpace();
+    }
+    let cols=null;
+    try{cols=m.getVerticesData(BABYLON.VertexBuffer.ColorKind);}catch(e){}
+    if(!cols||!cols.length)return;
+    const base=m.name.replace(/[^A-Za-z0-9]/g,"");
+    const vcount=m.getTotalVertices();
+    const stride=Math.max(3,Math.round(cols.length/Math.max(1,vcount)));
+    const out=new Float32Array(vcount*4); /* Babylon colour buffers are RGBA */
+    for(let v=0;v<vcount;v++){
+      const i=v*stride;
+      const r=cols[i],g=cols[i+1],b=cols[i+2];let rep=null;
+      if(base==="Model8"){ /* torso: blue shirt stripe + black jacket */
+        if(b>.4){if(!keep.shirt)rep=shirt;}
+        else if(!keep.jacket||cfg.jacket==="none")rep=jacket;
+      }else if(base==="Model6"||base==="Model7"){ /* arms: sleeve + forearm */
+        if(r>.4){if(!keep.skin)rep=skin;}
+        else if(!keep.jacket||cfg.jacket==="none")rep=jacket;
+      }else if(base==="Model4"||base==="Model5"){ /* legs: jeans + shoes */
+        if(r>.4){if(!keep.shoes)rep=shoes;}
+        else if(!keep.pants)rep=pants;
+      }
+      const c=rep||[r,g,b];
+      out[v*4]=c[0];out[v*4+1]=c[1];out[v*4+2]=c[2];out[v*4+3]=1;
+    }
+    m.setVerticesData(BABYLON.VertexBuffer.ColorKind,out);
+  });
+}
+let character2BlobUrl=null,character2DataLoading=false;
+function ensureCharacter2Data(cb){
+  if(window.NEXAPLAY_CHARACTER2_GLB)return cb(true);
+  if(character2DataLoading){const t=setInterval(()=>{if(window.NEXAPLAY_CHARACTER2_GLB){clearInterval(t);cb(true);}},200);setTimeout(()=>{clearInterval(t);cb(!!window.NEXAPLAY_CHARACTER2_GLB);},8000);return;}
+  character2DataLoading=true;
+  const sc=document.createElement("script");sc.src="character2-data.js";
+  sc.onload=()=>cb(true);sc.onerror=()=>cb(false);document.head.appendChild(sc);
+}
 function loadGLBCharacter(scene,root,cfg){
+  if(!BABYLON.SceneLoader||root.userData.charLoading)return;
+  root.userData.charLoading=true;
+  ensureCharacter2Data(ok=>{
+    let url="character2.glb";
+    if(ok&&window.NEXAPLAY_CHARACTER2_GLB){
+      if(!character2BlobUrl){
+        const bin=atob(window.NEXAPLAY_CHARACTER2_GLB);const bytes=new Uint8Array(bin.length);
+        for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+        character2BlobUrl=URL.createObjectURL(new Blob([bytes],{type:"model/gltf-binary"}));
+      }
+      url=character2BlobUrl;
+    }
+  BABYLON.SceneLoader.ImportMeshAsync(null,"",url,scene,undefined,".glb")
+  .then(res=>{
+    if(scene.isDisposed||root.isDisposed()){res.meshes.forEach(m=>m.dispose());return;}
+    const glbRoot=res.meshes[0];
+    const wrap=new BABYLON.TransformNode("glbWrap",scene);
+    wrap.parent=root;wrap.scaling.setAll(CHAR_SCALE);wrap.rotation.y=Math.PI; /* glTF front faces -Z */
+    glbRoot.parent=wrap;
+    try{recolorCharacter(res,cfg);}catch(e){}
+    res.meshes.forEach(m=>{m.castShadow=true;m.receiveShadows=true;});
+    root.userData.procMeshes.forEach(m=>m.setEnabled(false));
+    const groups={};
+    (res.animationGroups||[]).forEach(g=>{
+      groups[g.name]=g;g.stop();
+      /* no blending: instant clip switches stay readable on slow phones */
+    });
+    root.userData.anim={groups,current:null,emote:null,emoteToken:0};
+    root.userData.glbWrap=wrap;
+    root.userData.glb=true;
+    setAvatarClip(root,"Idle",true,1);
+    if(typeof avScene!=="undefined"&&avScene===scene)
+      setTimeout(()=>{try{captureAvatarThumb();}catch(e){}},700);
+  }).catch(()=>loadLegacyGLBCharacter(scene,root,cfg));
+  });
+}
+function loadLegacyGLBCharacter(scene,root,cfg){
   if(cfg.face!=="smile"||cfg.hairStyle==="mohawk"||cfg.hairStyle==="bun")return;
-  if(!BABYLON.SceneLoader)return;
   ensureCharacterData(ok=>{
     if(!ok||scene.isDisposed)return;
     try{
@@ -1634,8 +2009,15 @@ function loadGLBCharacter(scene,root,cfg){
     }catch(e){}
   });
 }
-function animateAvatar(root,t,speed,airborne){
+function animateAvatar(root,t,speed,airborne,clip){
   const u=root.userData;if(!u)return;
+  if(u.anim){
+    if(u.anim.emote&&!clip)return; /* emote owns the pose until it ends */
+    const name=clip||(airborne?"Fall":speed>4.6?"Run":speed>.4?"Walk":"Idle");
+    const ratio=name==="Walk"?clamp(speed/3.4,.7,1.4):name==="Run"?clamp(speed/6.4,.8,1.3):1;
+    setAvatarClip(root,name,true,ratio);
+    return;
+  }
   const bx=n=>n.userData&&n.userData.baseX?n.userData.baseX:0;
   const bz=n=>n.userData&&n.userData.baseZ?n.userData.baseZ:0;
   if(airborne){
@@ -1741,11 +2123,25 @@ function startPresence(){
 
 
 /* ---------- PLAY ---------- */
-let play=null;
+let play=null,bannerTimer=null;
+function showPlayBanner(text,ms){
+  const b=$("#playBanner");if(!b)return;
+  b.textContent=text;b.classList.remove("hidden");
+  clearTimeout(bannerTimer);
+  if(ms!==0)bannerTimer=setTimeout(()=>b.classList.add("hidden"),ms||3200);
+}
+function hidePlayBanner(){const b=$("#playBanner");if(b)b.classList.add("hidden");}
 function startPlay(game,roomCode){
   if(!window.BABYLON){toast("Loading 3D engine…");window.__loadBabylon(()=>{if(window.BABYLON)startPlay(game,roomCode);else toast("Internet is needed the first time the 3D engine loads");});return;}
   closeSheet();
-  const pp=P();pp.recent=[game.id,...pp.recent.filter(r=>r!==game.id)].slice(0,8);pp.playCounts[game.id]=(pp.playCounts[game.id]||0)+1;save();
+  const pp=P();pp.recent=[game.id,...pp.recent.filter(r=>r!==game.id)].slice(0,8);
+  const firstPlay=!pp.playCounts[game.id];
+  pp.playCounts[game.id]=(pp.playCounts[game.id]||0)+1;
+  if(!pp.stats)pp.stats=defaultStats();
+  pp.stats.gamesPlayed=Math.max(pp.stats.gamesPlayed||0,Object.keys(pp.playCounts).length);
+  save();if(firstPlay)checkBadges();
+  if(roomCode)recordKnownRoom(roomCode,game.id,false);
+  hidePlayBanner();$("#playRestart").classList.add("hidden");
   $("#playWrap").classList.remove("hidden");
   $("#playTitle").textContent=game.name;
   $("#chatLog").innerHTML="";
@@ -1753,30 +2149,70 @@ function startPlay(game,roomCode){
   const engine=new BABYLON.Engine(canvas,true,{preserveDrawingBuffer:true});
   const q=P().settings.quality;
   engine.setHardwareScalingLevel(q==="low"?1.6:q==="high"?0.85:1.15);
+  const proj=game.project||starterProject(game.name);
+  const env=proj.env||{},rules=game.rules||{};
+  const avatarCfg=proj.avatar||{};
+  const walkFactor=clamp((avatarCfg.walkSpeed||7)/7,.4,2.5);
+  const jumpVel=avatarCfg.jumpPower?clamp(avatarCfg.jumpPower,3,20)*.88:7.6;
   const scene=new BABYLON.Scene(engine);
-  scene.clearColor=new BABYLON.Color4(.53,.76,.92,1);
-  scene.fogMode=BABYLON.Scene.FOGMODE_EXP2;scene.fogDensity=.006;scene.fogColor=new BABYLON.Color3(.7,.82,.92);
+  let skyHex=env.skyColor||env.sky||null;
+  if(!skyHex&&env.timeOfDay!=null){
+    const t=env.timeOfDay;
+    skyHex=(t<5.5||t>19.5)?"#1b2340":(t<7.5||t>17.5)?"#f2a56b":"#87c2eb";
+  }
+  let skyColor=new BABYLON.Color3(.53,.76,.92);
+  if(skyHex){try{skyColor=BABYLON.Color3.FromHexString(skyHex);}catch(e){}}
+  scene.clearColor=new BABYLON.Color4(skyColor.r,skyColor.g,skyColor.b,1);
+  scene.fogMode=BABYLON.Scene.FOGMODE_EXP2;
+  scene.fogDensity=env.fogOn===false?0:(env.fog!=null?env.fog:.006);
+  scene.fogColor=skyColor;
   const cam=new BABYLON.FreeCamera("cam",new BABYLON.Vector3(0,6,12),scene);
-  new BABYLON.HemisphericLight("h",new BABYLON.Vector3(0,1,0),scene).intensity=.95;
+  const hemi=new BABYLON.HemisphericLight("h",new BABYLON.Vector3(0,1,0),scene);
+  hemi.intensity=.95*clamp(env.ambient==null?1:env.ambient,.15,2);
   const sun=new BABYLON.DirectionalLight("sun",new BABYLON.Vector3(-.5,-1,.35),scene);sun.intensity=.85;
   let shadow=null;
-  if(q!=="low"){shadow=new BABYLON.ShadowGenerator(q==="high"?2048:1024,sun);shadow.useBlurExponentialShadowMap=true;}
+  if(q!=="low"&&env.shadows!==false){shadow=new BABYLON.ShadowGenerator(q==="high"?2048:1024,sun);shadow.useBlurExponentialShadowMap=true;}
+  const hasVoid=(proj.objects||[]).some(d=>(d.tags||[]).includes("void"));
   const ground=BABYLON.MeshBuilder.CreateGround("ground",{width:140,height:140},scene);
   ground.material=mat(scene,"#58a447");ground.receiveShadows=true;
+  ground.setEnabled(!hasVoid&&!game.builtin);
   const plaza=BABYLON.MeshBuilder.CreateGround("plaza",{width:26,height:26},scene);
   plaza.position.y=.02;plaza.material=mat(scene,"#7fb069");plaza.receiveShadows=true;
+  plaza.setEnabled(!hasVoid&&!game.builtin);
 
-  const solids=[],coins=[];
-  const proj=game.project||starterProject(game.name);
+  const solids=[],coins=[],waters=[],ladders=[],zones=[],doors=[];
   let spawn=new BABYLON.Vector3(0,0,10);
   const addMesh=m=>{m.receiveShadows=true;if(shadow)shadow.addShadowCaster(m);return m;};
   for(const d of (proj.objects||[])){
     if(d.visible===false)continue;
     const [x,y,z]=d.pos||[0,0,0],sc=d.scale||[1,1,1];
-    if(d.type==="playerStart"){spawn=new BABYLON.Vector3(x,0,z);continue;}
+    const tags=new Set([...(d.tags||[]),d.tag].filter(Boolean));
+    const beh=d.behaviour||{};
+    if(d.type==="playerStart"||tags.has("spawn")&&d.type!=="cube"){spawn=new BABYLON.Vector3(x,Math.max(0,y||0),z);if(d.type==="playerStart")continue;}
     let m=null;
-    const M=()=>{const mm=mat(scene,d.color||"#b8bcc4");if(d.emissive)mm.emissiveColor=BABYLON.Color3.FromHexString(d.color).scale(d.emissive);if(d.opacity<1){mm.alpha=d.opacity;}return mm;};
-    if(d.type==="cube"||d.type==="plane"){m=BABYLON.MeshBuilder.CreateBox("o",{width:sc[0],height:Math.max(sc[1],.08),depth:sc[2]},scene);m.material=M();}
+    const M=()=>{const mm=mat(scene,d.color||"#b8bcc4");
+      const em=d.material==="neon"?Math.max(d.emissive||0,1):(d.emissive||0);
+      if(em){try{mm.emissiveColor=BABYLON.Color3.FromHexString(d.color||"#ffffff").scale(em);}catch(e){}}
+      if(d.material==="glass")mm.alpha=Math.min(d.opacity==null?.35:d.opacity,.4);
+      else if(d.material==="ice")mm.alpha=.75;
+      else if(d.opacity<1)mm.alpha=d.opacity;
+      if(d.material==="metal")mm.specularColor=new BABYLON.Color3(.6,.6,.6);
+      return mm;};
+    if(d.shape==="wedge"){
+      const p=[-.5,0,.5,.5,0,.5,.5,0,-.5,-.5,0,-.5,-.5,1,-.5,.5,1,-.5];
+      const idx=[0,2,1,0,3,2,3,5,2,3,4,5,0,1,5,0,5,4,0,4,3,1,2,5];
+      const normals=[];BABYLON.VertexData.ComputeNormals(p,idx,normals);
+      const vd=new BABYLON.VertexData();vd.positions=p;vd.indices=idx;vd.normals=normals;
+      const inner=new BABYLON.Mesh("wedge",scene);vd.applyToMesh(inner);
+      inner.position.y=-.5;inner.material=M();inner.material.sideOrientation=BABYLON.Mesh.DOUBLESIDE;
+      m=new BABYLON.TransformNode("wedgeWrap",scene);inner.parent=m;
+      m.scaling.set(sc[0],sc[1],sc[2]);addMesh(inner);
+    }
+    else if(d.type==="sound"||tags.has("sound")&&d.type==="sound"){
+      m=BABYLON.MeshBuilder.CreateSphere("sound",{diameter:.55,segments:10},scene);
+      const sm=mat(scene,d.color||"#8b5cf6");sm.emissiveColor=BABYLON.Color3.FromHexString("#5b21b6");sm.alpha=.9;m.material=sm;
+    }
+    else if(d.type==="cube"||d.type==="plane"||d.type==="ladder"||d.type==="seat"||d.type==="chair"||d.type==="bench"){m=BABYLON.MeshBuilder.CreateBox("o",{width:sc[0],height:Math.max(sc[1],.08),depth:sc[2]},scene);m.material=M();}
     else if(d.type==="sphere"||d.type==="rock"){m=BABYLON.MeshBuilder.CreateSphere("o",{diameter:sc[0],segments:14},scene);m.scaling.set(1,sc[1]/sc[0]||1,sc[2]/sc[0]||1);m.material=M();}
     else if(d.type==="cylinder"){m=BABYLON.MeshBuilder.CreateCylinder("o",{diameter:sc[0],height:sc[1],tessellation:18},scene);m.material=M();}
     else if(d.type==="cone"){m=BABYLON.MeshBuilder.CreateCylinder("o",{diameterTop:0,diameterBottom:sc[0],height:sc[1],tessellation:14},scene);m.material=M();}
@@ -1803,7 +2239,12 @@ function startPlay(game,roomCode){
       m.position.set(x,Math.max(y,.9),z);coins.push({mesh:m,taken:false,baseY:m.position.y});
       continue;
     }
-    else if(d.type==="water"){m=BABYLON.MeshBuilder.CreateBox("water",{width:sc[0],height:.25,depth:sc[2]},scene);const wm=mat(scene,"#1f7fbf");wm.alpha=.65;m.material=wm;m.position.set(x,.12,z);continue;}
+    else if(d.type==="water"||tags.has("water")&&d.type==="plane"||/water|pond|pool/i.test(d.name||"")&&d.type==="plane"){
+      const wh=Math.max(sc[1]||.25,.2),wy=(d.type==="water"&&y)?y:.12;
+      m=BABYLON.MeshBuilder.CreateBox("water",{width:sc[0],height:wh,depth:sc[2]},scene);
+      const wm=mat(scene,d.color||"#1f7fbf");wm.alpha=d.opacity<1?d.opacity:.65;m.material=wm;m.position.set(x,wy,z);
+      waters.push({minX:x-sc[0]/2,maxX:x+sc[0]/2,minZ:z-sc[2]/2,maxZ:z+sc[2]/2,top:wy+wh/2});
+      continue;}
     else if(d.type==="fire"||d.type==="sparks"||d.type==="smoke"){
       m=BABYLON.MeshBuilder.CreateSphere("fx",{diameter:.8,segments:8},scene);
       const fm=mat(scene,d.type==="smoke"?"#9aa0ab":"#f97316");fm.emissiveColor=BABYLON.Color3.FromHexString(d.type==="smoke"?"#333333":"#c2410c");fm.alpha=.85;m.material=fm;
@@ -1816,23 +2257,200 @@ function startPlay(game,roomCode){
       try{pl.diffuse=BABYLON.Color3.FromHexString((d.light&&d.light.color)||"#ffd9a0");}catch(e){}
       continue;
     }
-    else continue;
-    if(m&&d.type!=="tree"&&d.type!=="house"){m.position.set(x,y,z);if(d.rot)m.rotation.y=(d.rot[1]||0)*Math.PI/180;}
-    if(m)addMesh(m);
-    if(d.solid&&d.type!=="tree"&&d.type!=="house"){
-      const hw=Math.max(sc[0],.6)/2,hd=Math.max(sc[2],.6)/2;
-      solids.push({minX:x-hw,maxX:x+hw,minZ:z-hd,maxZ:z+hd,top:y+sc[1]/2});
+    else if(tags.size||(d.scriptBlock&&d.scriptBlock.action&&d.scriptBlock.action!=="none")){
+      m=BABYLON.MeshBuilder.CreateBox("zone",{width:sc[0],height:Math.max(sc[1],.1),depth:sc[2]},scene);
+      const zm=mat(scene,d.color||"#22c55e");zm.alpha=.25;m.material=zm;
     }
+    else continue;
+    if(m&&d.type!=="tree"&&d.type!=="house"){m.position.set(x,y,z);
+      if(d.rot)m.rotation.set((d.rot[0]||0)*Math.PI/180,(d.rot[1]||0)*Math.PI/180,(d.rot[2]||0)*Math.PI/180);}
+    if(m&&m instanceof BABYLON.Mesh)addMesh(m);
+    const isLadder=d.type==="ladder"||tags.has("ladder")||beh.climb||/ladder/i.test(d.name||"");
+    const isSeat=["seat","chair","bench"].includes(d.type)||tags.has("seat")||/\b(seat|chair|bench)\b/i.test(d.name||"");
+    if(isLadder)ladders.push({minX:x-sc[0]/2,maxX:x+sc[0]/2,minZ:z-sc[2]/2,maxZ:z+sc[2]/2,top:y+sc[1]/2,cx:x,cz:z});
+    let solidRef=null;
+    if((d.solid||isSeat)&&!isLadder&&d.type!=="tree"&&d.type!=="house"){
+      const hw=Math.max(sc[0],.6)/2,hd=Math.max(sc[2],.6)/2;
+      solidRef={minX:x-hw,maxX:x+hw,minZ:z-hd,maxZ:z+hd,top:y+sc[1]/2,kind:isSeat?"seat":"solid"};
+      solids.push(solidRef);
+    }
+    if(tags.has("door")&&m)doors.push({d,mesh:m,open:0,baseRotY:m.rotation.y,solid:solidRef});
+    if(tags.size||beh.kill||beh.win||beh.checkpointIndex!=null||beh.bounceVelocity||
+       (d.scriptBlock&&d.scriptBlock.action&&d.scriptBlock.action!=="none"))
+      zones.push({d,tags,beh,mesh:m,coolUntil:0,firedUntil:0});
   }
 
   const me=buildAvatar(scene,P().avatar,P().username);
   me.position.copyFrom(spawn);
   me.getChildMeshes().forEach(mm=>{if(shadow)shadow.addShadowCaster(mm);});
   const st={engine,scene,me,velY:0,grounded:true,yaw:Math.PI,pitch:.32,keys:{},joy:{x:0,y:0},
-    coinsGot:0,room:roomCode||null,mqtt:null,remotes:new Map(),myId:uid(),t:0,lastPub:0,game};
+    coinsGot:0,room:roomCode||null,mqtt:null,remotes:new Map(),myId:uid(),t:0,lastPub:0,game,
+    crouch:false,fly:false,swim:false,climb:null,clip:"Idle",onSeat:false,
+    respawn:spawn.clone(),checkpointKey:null,visitedCheckpoints:new Set(),
+    deadUntil:0,killCooldownUntil:0,won:false,flyUntil:0,boost:null,
+    timeLeft:rules.timeLimitSec||null,timerDone:false,rules,walkFactor,jumpVel,zones,doors,
+    now:performance.now()/1000,startReal:performance.now()/1000,dtReal:0};
   play=st;
   $("#playCoins").textContent="Coins 0 / "+coins.length;
+  const hud=$("#playHud");
+  if(rules.timeLimitSec||rules.coinGoal){
+    hud.classList.remove("hidden");
+    $("#playTimer").textContent=rules.timeLimitSec?Math.ceil(st.timeLeft)+"s":"";
+    $("#playGoal").textContent=rules.coinGoal?("Goal "+rules.coinGoal+" coins"):"";
+  }else hud.classList.add("hidden");
+  if(game.objective)showPlayBanner(game.objective,3600);
+  $("#playRestart").onclick=()=>{const g=game,rc=roomCode;exitPlay();startPlay(g,rc);};
+  updatePlayButtons();
   updateRoomUI();
+
+  /* ----- tag behaviours (built-in games tags/behaviour + Studio tag/scriptBlock) ----- */
+  const zoneOverlap=(zn,pad)=>{
+    const d=zn.d,sc=d.scale||[1,1,1],p=d.pos||[0,0,0];
+    return Math.abs(me.position.x-p[0])<sc[0]/2+(pad==null?.35:pad)&&
+      Math.abs(me.position.z-p[2])<sc[2]/2+(pad==null?.35:pad)&&
+      me.position.y<p[1]+sc[1]/2+.45&&me.position.y+1.6>p[1]-sc[1]/2-.35;
+  };
+  const respawnAtCheckpoint=msg=>{
+    me.position.copyFrom(st.respawn);st.velY=0;st.fly=false;st.flyUntil=0;
+    st.crouch=false;st.climb=null;st.boost=null;updatePlayButtons();
+    if(msg)showPlayBanner(msg,2200);
+  };
+  st.respawnAtCheckpoint=respawnAtCheckpoint;
+  const killPlayer=msg=>{
+    if(st.now<st.killCooldownUntil||st.now<st.deadUntil)return;
+    st.killCooldownUntil=st.now+2.2;st.deadUntil=st.now+.9;st.velY=0;st.fly=false;st.flyUntil=0;
+    updatePlayButtons();playAvatarEmote(me,"Death");
+    showPlayBanner(msg||"Ouch! Respawning at checkpoint…",1600);beep(220,.25);
+  };
+  st.killPlayer=killPlayer;
+  const winGame=(text,coinRushGoal)=>{
+    if(st.won)return;st.won=true;st.timerDone=true;
+    const elapsed=Math.round(st.now-st.startReal);
+    recordWin(game,{coins:st.coinsGot,timeSec:elapsed,coinRushGoal:!!coinRushGoal});
+    showPlayBanner(text||("🏆 You win! Time "+elapsed+"s · Coins "+st.coinsGot),0);
+    $("#playRestart").classList.remove("hidden");
+    beep(784,.3);setTimeout(()=>beep(1046,.4),220);
+  };
+  st.winGame=winGame;
+  const checkBehaviours=dt=>{
+    /* doors open near player */
+    for(const door of doors){
+      const p=door.d.pos||[0,0,0];
+      const near=Math.hypot(me.position.x-p[0],me.position.z-p[2])<2.8;
+      door.open=clamp(door.open+(near?dt*2.4:-dt*2.4),0,1);
+      door.mesh.rotation.y=door.baseRotY+door.open*1.85;
+      if(door.solid)door.solid.disabled=door.open>.45;
+    }
+    if(st.now<st.deadUntil)return;
+    for(const zn of zones){
+      const d=zn.d,tags=zn.tags,beh=zn.beh,p=d.pos||[0,0,0],sc=d.scale||[1,1,1];
+      const top=p[1]+sc[1]/2;
+      /* kill (incl. sky void below a height) */
+      if(tags.has("kill")||beh.kill){
+        const inXZ=Math.abs(me.position.x-p[0])<sc[0]/2+.3&&Math.abs(me.position.z-p[2])<sc[2]/2+.3;
+        if(beh.onlyBelowY!=null){if(inXZ&&me.position.y<beh.onlyBelowY&&!st.fly){killPlayer("You fell! Back to the checkpoint.");return;}}
+        else if(zoneOverlap(zn,.18)){killPlayer("Ouch! Kill brick — back to the checkpoint.");return;}
+        continue;
+      }
+      /* checkpoint */
+      if(tags.has("checkpoint")||beh.checkpointIndex!=null){
+        if(zoneOverlap(zn,.45)){
+          const key=d.id||(p[0]+","+p[2]);
+          const rp=beh.respawn?[beh.respawn[0],beh.respawn[1],beh.respawn[2]]:[p[0],top,p[2]];
+          const moved=BABYLON.Vector3.Distance(st.respawn,new BABYLON.Vector3(rp[0],rp[1],rp[2]))>.4;
+          if(moved||st.checkpointKey!==key){
+            st.respawn.set(rp[0],rp[1],rp[2]);st.checkpointKey=key;
+            if(!st.visitedCheckpoints.has(key)){
+              st.visitedCheckpoints.add(key);
+              if(beh.checkpointIndex!==0)bumpStat("checkpoints");
+            }
+            if(moved&&beh.checkpointIndex!==0){showPlayBanner("✔ "+(beh.label||"Checkpoint")+" saved",1800);beep(740,.18);}
+          }
+        }
+        continue;
+      }
+      /* win pad */
+      if(tags.has("win")||beh.win){
+        if(zoneOverlap(zn,.4))winGame();
+        continue;
+      }
+      /* trampoline */
+      if(tags.has("trampoline")||beh.bounceVelocity){
+        if(st.now>=zn.coolUntil&&Math.abs(me.position.x-p[0])<sc[0]/2+.25&&
+           Math.abs(me.position.z-p[2])<sc[2]/2+.25&&
+           me.position.y>=top-.35&&me.position.y<=top+.85&&st.velY<=2.5&&!st.fly){
+          zn.coolUntil=st.now+.8;
+          st.velY=beh.bounceVelocity||(d.tagData&&d.tagData.power)||13;
+          st.grounded=false;me.position.y=top+.12;
+          bumpStat("trampolines");beep(520,.18);showPlayBanner("Boing!",900);
+        }
+        continue;
+      }
+      /* fly ring */
+      if(tags.has("flyRing")){
+        const dist=Math.hypot(me.position.x-p[0],me.position.y+1-p[1],me.position.z-p[2]);
+        if(st.now>=zn.coolUntil&&dist<2.1){
+          zn.coolUntil=st.now+4;
+          const secs=beh.flySeconds||8;
+          st.fly=true;st.flyUntil=st.now+secs;st.climb=null;st.crouch=false;
+          if(beh.boost)st.boost={x:beh.boost[0]||0,y:beh.boost[1]||0,z:beh.boost[2]||0};
+          updatePlayButtons();bumpStat("flyRings");
+          showPlayBanner("Flight for "+secs+"s — hold UP to rise",2400);beep(880,.2);
+        }
+        continue;
+      }
+      /* sound tone */
+      if(tags.has("sound")||d.type==="sound"){
+        const dist=Math.hypot(me.position.x-p[0],me.position.z-p[2]);
+        if(st.now>=zn.coolUntil&&dist<2.3){
+          zn.coolUntil=st.now+1.3;
+          beep((d.tagData&&d.tagData.tone)||660,.35);
+        }
+        continue;
+      }
+      /* Studio script block on touch */
+      const sb=d.scriptBlock;
+      if(sb&&sb.action&&sb.action!=="none"&&st.now>=zn.firedUntil&&zoneOverlap(zn,.4)){
+        zn.firedUntil=st.now+4;
+        if(sb.action==="coins"){
+          const v=clamp(parseInt(sb.value,10)||5,1,999);
+          P().coins+=v;st.coinsGot+=0;save();renderTopbar();
+          bumpStat("coinsCollected",v);
+          showPlayBanner("+"+v+" coins!",2000);beep(880,.2);
+        }else if(sb.action==="message"){
+          showPlayBanner(sb.text||d.name||"Hello!",3000);beep(660,.15);
+        }else if(sb.action==="teleport"||sb.action==="teleportSpawn"){
+          me.position.copyFrom(spawn);st.velY=0;st.fly=false;updatePlayButtons();
+          showPlayBanner("Teleported to spawn",1800);beep(600,.2);
+        }else if(sb.action==="kill"){
+          killPlayer(sb.text||"Respawning at checkpoint…");return;
+        }else if(sb.action==="win"){
+          winGame("🏆 "+(sb.text||"You win!"));
+        }
+      }
+    }
+    /* timer + coin goal */
+    if(st.timeLeft!=null&&!st.timerDone&&!st.won){
+      st.timeLeft-=st.dtReal;
+      const tEl=$("#playTimer");
+      if(tEl)tEl.textContent=Math.max(0,Math.ceil(st.timeLeft))+"s";
+      if(rules.coinGoal&&st.coinsGot>=rules.coinGoal){
+        winGame("🏆 Goal reached! "+st.coinsGot+" coins with "+Math.ceil(st.timeLeft)+"s left",true);
+      }else if(st.timeLeft<=0){
+        st.timerDone=true;st.timeLeft=0;
+        if(tEl)tEl.textContent="0s";
+        showPlayBanner("⏰ Time up! You got "+st.coinsGot+(rules.coinGoal?" / "+rules.coinGoal:"")+" coins. Play again?",0);
+        $("#playRestart").classList.remove("hidden");beep(330,.4);
+        updateBest(game.id,st.coinsGot,null,false);
+      }
+    }
+    /* ring flight expiry */
+    if(st.fly&&st.flyUntil&&st.now>=st.flyUntil){
+      st.fly=false;st.flyUntil=0;st.velY=0;updatePlayButtons();
+      showPlayBanner("Flight ended",1400);
+    }
+  };
+  st.checkBehaviours=checkBehaviours;
 
   /* multiplayer */
   if(roomCode){
@@ -1845,7 +2463,7 @@ function startPlay(game,roomCode){
         if(!r){const root=buildAvatar(scene,d.avatar||P().avatar,d.name||"Player");
           r={root,target:new BABYLON.Vector3(d.x,d.y,d.z),yaw:d.yaw||0,last:Date.now(),speed:0};
           st.remotes.set(d.id,r);chatLine("",(d.name||"Player")+" joined the room");updateRoomUI();}
-        r.target.set(d.x,d.y,d.z);r.yaw=d.yaw||0;r.speed=d.speed||0;r.last=Date.now();
+        r.target.set(d.x,d.y,d.z);r.yaw=d.yaw||0;r.speed=d.speed||0;r.clip=d.clip||null;r.last=Date.now();
       }else if(d.kind==="chat"){chatLine(d.name||"Player",d.text||"");beep(520,.07);}
       else if(d.kind==="bye"){const r=st.remotes.get(d.id);if(r){r.root.dispose();st.remotes.delete(d.id);updateRoomUI();}}
     },ok=>{
@@ -1857,7 +2475,9 @@ function startPlay(game,roomCode){
   }else $("#netStatus").textContent="Solo mode";
 
   /* controls */
-  const kd=e=>{st.keys[e.code]=true;if(e.code==="Space")e.preventDefault();};
+  const kd=e=>{st.keys[e.code]=true;if(e.code==="Space")e.preventDefault();
+    if(e.code==="KeyF"&&!e.repeat)toggleFly();
+    if(e.code==="KeyC"&&!e.repeat)toggleCrouch();};
   const ku=e=>{st.keys[e.code]=false;};
   window.addEventListener("keydown",kd);window.addEventListener("keyup",ku);
   st.cleanup=()=>{window.removeEventListener("keydown",kd);window.removeEventListener("keyup",ku);};
@@ -1870,53 +2490,132 @@ function startPlay(game,roomCode){
   canvas.addEventListener("pointercancel",()=>drag=null);
 
   engine.runRenderLoop(()=>{
-    const dt=Math.min(engine.getDeltaTime()/1000,.05);st.t+=dt;
-    let ix=st.joy.x,iz=st.joy.y;
-    if(st.keys.KeyW||st.keys.ArrowUp)iz-=1; if(st.keys.KeyS||st.keys.ArrowDown)iz+=1;
-    if(st.keys.KeyA||st.keys.ArrowLeft)ix-=1; if(st.keys.KeyD||st.keys.ArrowRight)ix+=1;
+    const rawDt=engine.getDeltaTime()/1000;
+    const dt=Math.min(rawDt,.05);st.t+=dt;
+    st.dtReal=Math.min(rawDt,.5);st.now=performance.now()/1000;
+    const dead=st.now<st.deadUntil;
+    if(st.deadUntil&&!dead){st.deadUntil=0;respawnAtCheckpoint();}
+    let ix=dead?0:st.joy.x,iz=dead?0:st.joy.y;
+    const keyMove=st.keys.KeyW||st.keys.ArrowUp||st.keys.KeyS||st.keys.ArrowDown||
+      st.keys.KeyA||st.keys.ArrowLeft||st.keys.KeyD||st.keys.ArrowRight;
+    if(!dead){
+      if(st.keys.KeyW||st.keys.ArrowUp)iz-=1; if(st.keys.KeyS||st.keys.ArrowDown)iz+=1;
+      if(st.keys.KeyA||st.keys.ArrowLeft)ix-=1; if(st.keys.KeyD||st.keys.ArrowRight)ix+=1;
+    }
     const mag=Math.hypot(ix,iz);
+    const running=st.keys.ShiftLeft||st.keys.ShiftRight;
     let speed=0;
-    if(mag>.12){
+    /* water / ladder volumes */
+    const waterVol=waters.find(w=>me.position.x>w.minX&&me.position.x<w.maxX&&
+      me.position.z>w.minZ&&me.position.z<w.maxZ&&me.position.y<(w.top==null?.4:w.top)+.55&&
+      me.position.y>(w.top==null?.4:w.top)-1.8);
+    st.swim=!!waterVol&&!st.fly;st.waterTop=waterVol?waterVol.top:.25;
+    if(!st.climb&&!st.fly){
+      const lad=ladders.find(l=>me.position.x>l.minX-.55&&me.position.x<l.maxX+.55&&
+        me.position.z>l.minZ-.55&&me.position.z<l.maxZ+.55&&
+        me.position.y<l.top-.2&&me.position.y>l.top-6);
+      if(lad&&(iz<-.35||st.jumpHeld))st.climb=lad;
+    }
+    if(mag>.12&&!st.climb){
+      const m=Math.min(mag,1);
       ix/=Math.max(mag,1);iz/=Math.max(mag,1);
       const sin=Math.sin(st.yaw),cos=Math.cos(st.yaw);
       const wx=ix*cos-iz*sin, wz=-ix*sin-iz*cos;
-      speed=6.2;
+      speed=(st.fly?7.5:st.swim?3.4:st.crouch?2:
+        keyMove?(running?6.8:4.2):2+4.6*m)*(st.fly?1:walkFactor); /* partial tilt = Walk, full = Run */
       me.position.x=clamp(me.position.x+wx*speed*dt,-66,66);
       me.position.z=clamp(me.position.z+wz*speed*dt,-66,66);
       me.rotation.y=Math.atan2(wx,wz);
-      /* solid push-out (side se) */
-      for(const s of solids){
+      if(!st.fly&&!st.swim)for(const s of solids){if(s.disabled)continue;
         if(me.position.y<s.top-.45&&me.position.x>s.minX-.32&&me.position.x<s.maxX+.32&&me.position.z>s.minZ-.32&&me.position.z<s.maxZ+.32){
           const dxl=me.position.x-(s.minX-.32),dxr=(s.maxX+.32)-me.position.x;
           const dzl=me.position.z-(s.minZ-.32),dzr=(s.maxZ+.32)-me.position.z;
-          const m=Math.min(dxl,dxr,dzl,dzr);
-          if(m===dxl)me.position.x=s.minX-.32;else if(m===dxr)me.position.x=s.maxX+.32;
-          else if(m===dzl)me.position.z=s.minZ-.32;else me.position.z=s.maxZ+.32;
+          const mm=Math.min(dxl,dxr,dzl,dzr);
+          if(mm===dxl)me.position.x=s.minX-.32;else if(mm===dxr)me.position.x=s.maxX+.32;
+          else if(mm===dzl)me.position.z=s.minZ-.32;else me.position.z=s.maxZ+.32;
         }
       }
     }
-    /* gravity + ground/solid top */
-    let floor=0;
-    for(const s of solids){
-      if(me.position.x>s.minX-.25&&me.position.x<s.maxX+.25&&me.position.z>s.minZ-.25&&me.position.z<s.maxZ+.25)
-        if(s.top<=me.position.y+.55&&s.top>floor)floor=s.top;
+    if(st.boost&&!dead){
+      me.position.x=clamp(me.position.x+st.boost.x*dt,-66,66);
+      me.position.z=clamp(me.position.z+st.boost.z*dt,-66,66);
+      if(st.fly)me.position.y=clamp(me.position.y+st.boost.y*dt,0,42);
+      const decay=Math.max(0,1-dt*1.4);
+      st.boost.x*=decay;st.boost.y*=decay;st.boost.z*=decay;
+      if(Math.hypot(st.boost.x,st.boost.z)<.15)st.boost=null;
     }
-    if((st.keys.Space||st.jumpHeld)&&st.grounded){st.velY=7.6;st.grounded=false;beep(440,.09);}
-    st.velY-=21*dt;me.position.y+=st.velY*dt;
-    if(me.position.y<=floor){me.position.y=floor;st.velY=0;st.grounded=true;}else st.grounded=false;
-    if(me.position.y<-6){me.position.copyFrom(spawn);st.velY=0;toast("Respawned");}
-    animateAvatar(me,st.t,speed,!st.grounded);
+    /* floor under player */
+    let floor=0,floorKind=null;
+    for(const s of solids){
+      if(s.disabled)continue;
+      if(me.position.x>s.minX-.25&&me.position.x<s.maxX+.25&&me.position.z>s.minZ-.25&&me.position.z<s.maxZ+.25)
+        if(s.top<=me.position.y+.55&&s.top>floor){floor=s.top;floorKind=s.kind;}
+    }
+    st.onSeat=st.grounded&&floorKind==="seat";
+    const upHeld=st.jumpHeld||st.keys.Space||st.flyUpHeld;
+    const downHeld=st.flyDownHeld||running;
+    if(dead){st.velY=0;}
+    else if(st.fly){
+      st.velY=(upHeld?5.2:0)-(downHeld?5.2:0);
+      me.position.y=clamp(me.position.y+st.velY*dt,floor,42);
+      st.grounded=me.position.y<=floor+.01;
+    }else if(st.climb&&(me.position.x<st.climb.minX-1.2||me.position.x>st.climb.maxX+1.2||
+        me.position.z<st.climb.minZ-1.2||me.position.z>st.climb.maxZ+1.2)){
+      st.climb=null;st.velY=0;
+      st.velY-=21*dt;me.position.y+=st.velY*dt;
+      if(me.position.y<=floor){me.position.y=floor;st.velY=0;st.grounded=true;}else st.grounded=false;
+    }else if(st.climb){
+      const lad=st.climb;
+      me.rotation.y=Math.atan2(lad.cx-me.position.x,lad.cz-me.position.z);
+      const climbDir=(iz<-.2||st.jumpHeld)?1:iz>.35?-1:0;
+      me.position.y+=climbDir*3*dt;
+      st.velY=0;st.grounded=false;
+      if(me.position.y>=lad.top){me.position.y=lad.top;st.climb=null;st.grounded=true;}
+      else if(me.position.y<=0){me.position.y=0;st.climb=null;st.grounded=true;}
+      else if(Math.abs(ix)>.75&&Math.abs(iz)<.3)st.climb=null; /* step off sideways */
+    }else if(st.swim){
+      if(upHeld){st.velY=5.4;st.swim=false;me.position.y+=st.velY*dt;}
+      else{
+        st.velY*=.8;
+        me.position.y+=(Math.max(.05,(st.waterTop||.25)-.2)-me.position.y)*Math.min(1,dt*4);
+      }
+      st.grounded=false;
+    }else{
+      if(upHeld&&st.grounded&&!st.crouch&&!dead){st.velY=jumpVel;st.grounded=false;beep(440,.09);}
+      st.velY-=21*dt;me.position.y+=st.velY*dt;
+      if(me.position.y<=floor){me.position.y=floor;st.velY=0;st.grounded=true;}else st.grounded=false;
+    }
+    if(me.position.y<-6&&!dead)respawnAtCheckpoint("Back to the checkpoint");
+    /* clip state machine */
+    const u=me.userData;
+    if(speed>.4&&!dead&&u.anim&&u.anim.emote){u.anim.emote=null;u.anim.emoteToken++;}
+    let clip;
+    if(dead)clip=null; /* Death emote owns pose */
+    else if(st.fly)clip="Fly";
+    else if(st.climb)clip="Climb";
+    else if(st.swim)clip="Swim";
+    else if(u.anim&&u.anim.emote)clip=null; /* Sit emote owns pose */
+    else if(!st.grounded)clip=st.velY>1.4?"Jump":"Fall";
+    else if(st.crouch)clip="Crouch";
+    else if(st.onSeat&&speed<.4)clip="Sit";
+    else if(speed>4.6)clip="Run";
+    else if(speed>.4)clip="Walk";
+    else clip="Idle";
+    st.clip=clip||(u.anim&&u.anim.emote)||"Idle";
+    animateAvatar(me,st.t,speed,!st.grounded,clip||undefined);
     /* coins */
     for(const c of coins){
       if(c.taken)continue;
       c.mesh.rotation.z+=dt*3;c.mesh.position.y=c.baseY+Math.sin(st.t*2.4+c.baseY)*.12;
       if(BABYLON.Vector3.Distance(me.position.clone().add(new BABYLON.Vector3(0,1,0)),c.mesh.position)<1.25){
         c.taken=true;c.mesh.setEnabled(false);st.coinsGot++;
-        P().coins+=1;save();renderTopbar();
+        P().coins+=1;save();renderTopbar();bumpStat("coinsCollected");
+        updateBest(game.id,st.coinsGot,null,false);
         $("#playCoins").textContent="Coins "+st.coinsGot+" / "+coins.length;
         beep(990,.12);toast("+1 coin. Total "+P().coins);
       }
     }
+    checkBehaviours(dt);
     /* camera follow */
     const dist=8.5;
     const cx=me.position.x-Math.sin(st.yaw)*Math.cos(st.pitch)*dist;
@@ -1929,7 +2628,7 @@ function startPlay(game,roomCode){
     for(const [id,r] of st.remotes){
       if(now-r.last>7000){r.root.dispose();st.remotes.delete(id);updateRoomUI();continue;}
       BABYLON.Vector3.LerpToRef(r.root.position,r.target,.25,r.root.position);
-      r.root.rotation.y=r.yaw;animateAvatar(r.root,st.t,r.speed);
+      r.root.rotation.y=r.yaw;animateAvatar(r.root,st.t,r.speed,false,r.clip||undefined);
     }
     /* publish presence */
     if(st.mqtt&&st.mqtt.alive&&now-st.lastPub>130){
@@ -1937,7 +2636,7 @@ function startPlay(game,roomCode){
       st.mqtt.publish("nexaplay/room/"+st.room,JSON.stringify({kind:"pos",id:st.myId,
         name:P().username,avatar:P().avatar,
         x:+me.position.x.toFixed(2),y:+me.position.y.toFixed(2),z:+me.position.z.toFixed(2),
-        yaw:+me.rotation.y.toFixed(2),speed}));
+        yaw:+me.rotation.y.toFixed(2),speed,clip:st.clip}));
     }
     scene.render();
   });
@@ -1958,6 +2657,8 @@ function chatLine(name,text){
 }
 function exitPlay(){
   if(!play)return;
+  updateBest(play.game.id,play.coinsGot,null,false);
+  hidePlayBanner();$("#playRestart").classList.add("hidden");$("#playHud").classList.add("hidden");
   if(play.mqtt){play.mqtt.publish("nexaplay/room/"+play.room,JSON.stringify({kind:"bye",id:play.myId}));play.mqtt.disconnect();}
   play.cleanup&&play.cleanup();
   play.engine.dispose();play=null;window.__nexaplayPlay=null;
@@ -1966,7 +2667,26 @@ function exitPlay(){
 }
 function roomCodeGen(){const ch="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let s="";for(let i=0;i<6;i++)s+=ch[Math.floor(Math.random()*ch.length)];return s;}
 
-/* joystick */
+/* play action buttons: Fly / Crouch / Sit (Up/Down while flying) */
+function updatePlayButtons(){
+  const fly=!!(play&&play.fly),crouch=!!(play&&play.crouch);
+  const fb=$("#flyBtn"),cb=$("#crouchBtn"),sb=$("#sitBtn"),jb=$("#jumpBtn");
+  if(!fb)return;
+  fb.textContent=fly?"Land":"Fly";fb.classList.toggle("on",fly);
+  cb.textContent=fly?"▼ Down":"Crouch";cb.classList.toggle("on",crouch&&!fly);
+  sb.textContent=fly?"▲ Up":"Sit";
+  jb.textContent=fly?"UP":"JUMP";
+}
+function toggleFly(){
+  if(!play)return;
+  play.fly=!play.fly;play.climb=null;play.velY=0;play.flyUntil=0;
+  if(play.fly){play.crouch=false;toast("Flying — hold UP / ▼ Down");}
+  updatePlayButtons();beep(play.fly?760:520,.08);
+}
+function toggleCrouch(){
+  if(!play||play.fly)return;
+  play.crouch=!play.crouch;updatePlayButtons();beep(560,.06);
+}
 /* joystick */
 (function(){
   const joy=$("#joy"),knob=$("#joyKnob");let id=null;
@@ -1984,6 +2704,19 @@ function roomCodeGen(){const ch="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let s="";for(l
   const jb=$("#jumpBtn");
   jb.addEventListener("pointerdown",e=>{e.preventDefault();if(play)play.jumpHeld=true;});
   ["pointerup","pointercancel","pointerleave"].forEach(ev=>jb.addEventListener(ev,()=>{if(play)play.jumpHeld=false;}));
+  $("#flyBtn").addEventListener("click",e=>{e.preventDefault();toggleFly();});
+  const cb=$("#crouchBtn"),sb=$("#sitBtn");
+  cb.addEventListener("pointerdown",e=>{e.preventDefault();
+    if(play&&play.fly)play.flyDownHeld=true;else toggleCrouch();});
+  ["pointerup","pointercancel","pointerleave"].forEach(ev=>
+    cb.addEventListener(ev,()=>{if(play)play.flyDownHeld=false;}));
+  sb.addEventListener("pointerdown",e=>{e.preventDefault();
+    if(!play)return;
+    if(play.fly){play.flyUpHeld=true;return;}
+    if(play.grounded&&playAvatarEmote(play.me,"Sit"))beep(620,.07);
+    else if(!play.me.userData.anim)toast("Character is still loading");});
+  ["pointerup","pointercancel","pointerleave"].forEach(ev=>
+    sb.addEventListener(ev,()=>{if(play)play.flyUpHeld=false;}));
 })();
 
 
@@ -2001,10 +2734,15 @@ function closeStudio(project,publish){
     if(project&&Array.isArray(project.objects)){
       studioWorld.project=project;
       if(project.projectName&&project.projectName.trim())studioWorld.name=project.projectName.trim().slice(0,40);
+      if(project.game){
+        if(project.game.description)studioWorld.desc=String(project.game.description).slice(0,200);
+        if(project.game.genre&&CATS.includes(project.game.genre))studioWorld.category=project.game.genre;
+      }
     }
     if(publish&&!studioWorld.published){
       studioWorld.published=true;
       notify("Your world \""+studioWorld.name+"\" is now published.");
+      bumpStat("worldsPublished");
     }
     save();
   }
@@ -2034,16 +2772,124 @@ const NEXAPLAY_FIREBASE_CONFIG = {
 };
 let firebaseAuth=null, googleSigningOut=false;
 function loadFirebase(cb){
-  if(window.firebase&&window.firebase.auth)return cb(true);
+  if(window.firebase&&window.firebase.auth&&window.firebase.firestore)return cb(true);
   const base="https://www.gstatic.com/firebasejs/10.12.2/";
-  const s1=document.createElement("script");s1.src=base+"firebase-app-compat.js";
-  s1.onload=()=>{
-    const s2=document.createElement("script");s2.src=base+"firebase-auth-compat.js";
-    s2.onload=()=>cb(true);s2.onerror=()=>cb(false);
-    document.head.appendChild(s2);
+  const add=(src,next)=>{
+    const s=document.createElement("script");s.src=base+src;
+    s.onload=()=>next(true);s.onerror=()=>next(false);
+    document.head.appendChild(s);
   };
-  s1.onerror=()=>cb(false);
-  document.head.appendChild(s1);
+  const loadAuth=()=>{
+    if(window.firebase&&window.firebase.auth)return loadFirestore();
+    add("firebase-auth-compat.js",ok=>ok?loadFirestore():cb(false));
+  };
+  const loadFirestore=()=>{
+    if(window.firebase&&window.firebase.firestore)return cb(true);
+    /* Firestore is optional: if it fails to load, Auth + local save still work */
+    add("firebase-firestore-compat.js",()=>cb(!!(window.firebase&&window.firebase.auth)));
+  };
+  if(window.firebase)return loadAuth();
+  add("firebase-app-compat.js",ok=>ok?loadAuth():cb(false));
+}
+/* ---------- cloud save (Firestore users/{uid}, graceful local fallback) ---------- */
+let cloudTimer=null,cloudApplying=false,cloudToastShown=false,cloudLoadedUid=null;
+let cloudState={status:"off",error:"",lastSaved:0,lastLoaded:0};
+function cloudStatusText(){
+  const p=P();
+  if(!p||!p.googleUid)return "Sign in with Google to save to the cloud. Guest progress stays on this phone.";
+  if(cloudState.status==="saved")return "Saved to cloud"+(cloudState.lastSaved?" · "+timeAgo(cloudState.lastSaved)+" ago":"")+".";
+  if(cloudState.status==="saving")return "Saving to cloud…";
+  if(cloudState.status==="loaded")return "Loaded from cloud. Changes save automatically.";
+  if(cloudState.status==="error")return "Cloud save not enabled yet, saved on this phone. ("+cloudState.error+")";
+  return "Cloud save is on for your Google account.";
+}
+function cloudError(e,showToast){
+  const code=(e&&e.code)||(e&&e.message)||"unknown error";
+  cloudState={status:"error",error:String(code),lastSaved:cloudState.lastSaved,lastLoaded:cloudState.lastLoaded};
+  console.warn("[NexaPlay cloud save]",code,e);
+  if(showToast&&!cloudToastShown){
+    cloudToastShown=true;
+    toast("Cloud save not enabled yet, saved on this phone");
+  }
+  return false;
+}
+function cloudDb(){
+  if(!window.firebase||!window.firebase.firestore)return null;
+  if(!window.firebase.apps.length)window.firebase.initializeApp(NEXAPLAY_FIREBASE_CONFIG);
+  return window.firebase.firestore();
+}
+function cloudPayload(p){
+  /* subset only: moments photos/chats stay local (Firestore doc size limit) */
+  return {
+    username:p.username,coins:p.coins,avatar:p.avatar,settings:p.settings,
+    worlds:p.worlds,friends:p.friends,favorites:p.favorites,likes:p.likes,
+    ratings:p.ratings,playCounts:p.playCounts,recent:p.recent,
+    communities:p.communities,inventory:p.inventory,notifications:p.notifications,
+    badges:p.badges,stats:p.stats,best:p.best,knownRooms:p.knownRooms,
+    partyCode:p.partyCode||null,updatedAt:p.updatedAt||Date.now()
+  };
+}
+function scheduleCloudSave(){
+  if(cloudApplying)return;
+  const p=(typeof S!=="undefined"&&S)?P():null;
+  if(!p||!p.googleUid||cloudLoadedUid!==p.googleUid)return; /* never push before first load */
+  clearTimeout(cloudTimer);
+  cloudTimer=setTimeout(()=>{cloudSave(false);},2500);
+}
+async function cloudSave(manual){
+  const p=P();
+  if(!p||!p.googleUid)return false;
+  let db=null;
+  try{db=cloudDb();}catch(e){return cloudError(e,true);}
+  if(!db)return cloudError(new Error("firestore-unavailable"),true);
+  cloudState.status="saving";
+  try{
+    const payload=cloudPayload(p);
+    await Promise.race([
+      db.collection("users").doc(p.googleUid).set(
+        {profile:payload,username:p.username,updatedAt:payload.updatedAt},{merge:true}),
+      new Promise((_,rej)=>setTimeout(()=>rej(Object.assign(
+        new Error("cloud save timed out"),{code:"unavailable"})),12000))
+    ]);
+    cloudState={status:"saved",error:"",lastSaved:Date.now(),lastLoaded:cloudState.lastLoaded};
+    return true;
+  }catch(e){return cloudError(e,true);}
+}
+async function cloudLoad(p){
+  if(!p||!p.googleUid)return false;
+  if(cloudLoadedUid===p.googleUid)return true;
+  cloudLoadedUid=p.googleUid;
+  let db=null;
+  try{db=cloudDb();}catch(e){return cloudError(e,true);}
+  if(!db)return cloudError(new Error("firestore-unavailable"),true);
+  try{
+    const snap=await Promise.race([
+      db.collection("users").doc(p.googleUid).get(),
+      new Promise((_,rej)=>setTimeout(()=>rej(Object.assign(
+        new Error("cloud load timed out"),{code:"unavailable"})),12000))
+    ]);
+    if(!snap.exists){return cloudSave(false);}
+    const data=snap.data()||{};
+    const cloud=data.profile||{};
+    const cloudTs=cloud.updatedAt||data.updatedAt||0;
+    if(cloudTs>(p.updatedAt||0)){
+      cloudApplying=true;
+      const keep={id:p.id,googleUid:p.googleUid,email:p.email,photoURL:p.photoURL,
+        avatarThumb:p.avatarThumb,moments:p.moments,chats:p.chats,unread:p.unread,
+        createdAt:p.createdAt};
+      Object.assign(p,cloud,keep);
+      ensureProfile(p);
+      p.updatedAt=cloudTs;
+      try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}
+      cloudApplying=false;
+      cloudState={status:"loaded",error:"",lastSaved:cloudState.lastSaved,lastLoaded:Date.now()};
+      renderAll();
+      toast("Cloud save loaded");
+      return true;
+    }
+    cloudState={status:"saved",error:"",lastSaved:cloudState.lastSaved,lastLoaded:Date.now()};
+    return cloudSave(false);
+  }catch(e){cloudApplying=false;return cloudError(e,true);}
 }
 function initGoogleAuth(){
   loadFirebase(ok=>{
@@ -2097,7 +2943,8 @@ function handleGoogleUser(user){
     p.email=user.email||p.email||"";p.photoURL=user.photoURL||p.photoURL||"";
   }
   const alreadyActive=S.activeId===p.id&&!$("#app").classList.contains("hidden");
-  S.activeId=p.id;save();
+  S.activeId=p.id;
+  try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}
   if(!alreadyActive){
     onlineFriends.clear();
     if(presenceMQTT)presenceMQTT.disconnect();
@@ -2105,9 +2952,10 @@ function handleGoogleUser(user){
     closeAllPages();closeDrawer();enterApp();
     toast("Signed in as "+p.username);
   }else renderAll();
+  if(cloudLoadedUid!==user.uid)cloudLoad(p);
 }
 function signOutGoogle(){
-  googleSigningOut=true;
+  googleSigningOut=true;cloudState={status:"off",error:"",lastSaved:0,lastLoaded:0};cloudToastShown=false;cloudLoadedUid=null;
   const done=()=>{
     googleSigningOut=false;
     $("#app").classList.add("hidden");
@@ -2156,7 +3004,7 @@ function wire(){
     reader.readAsDataURL(file);
   });
   $("#exitPlay").onclick=exitPlay;
-  $("#respawnBtn").onclick=()=>{if(play){play.me.position.copyFrom(play.spawn);play.velY=0;toast("Respawned");}};
+  $("#respawnBtn").onclick=()=>{if(play&&play.respawnAtCheckpoint){play.respawnAtCheckpoint("Respawned at checkpoint");}};
   $("#captureBtn").onclick=()=>{
     if(!play)return;
     play.scene.render();
@@ -2217,6 +3065,8 @@ function boot(){
   }
   initGoogleAuth();
   window.__nexaplay={get state(){return S;},goto,startPlay,exitPlay,TEST_WORLD,signInWithGoogle,
-    openPage,closePage,profile:P,exportCode,importCode,switchTo};
+    openPage,closePage,profile:P,exportCode,importCode,switchTo,playAvatarEmote,setAvatarClip,
+    allGames,findGame,openSheet,pageProfile,pageSearch,checkBadges,bumpStat,
+    cloudSave,cloudLoad,get cloudState(){return cloudState;},save};
 }
 boot();

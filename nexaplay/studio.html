@@ -3,98 +3,72 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>NexaPlay Studio</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f0b23e'/%3E%3Ctext x='16' y='23' font-size='19' font-weight='800' text-anchor='middle' fill='%23191407' font-family='sans-serif'%3EN%3C/text%3E%3C/svg%3E">
+<title>Nexa Studio — NexaPlay</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%237c3aed'/%3E%3Ctext x='16' y='23' font-size='19' font-weight='800' text-anchor='middle' fill='%23ffffff' font-family='sans-serif'%3EN%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="studio.css">
 </head>
 <body>
 <header id="topbar">
-  <div class="brand"><span class="brand-mark">N</span><span class="brand-name">NexaEngine</span></div>
-  <input id="projectName" type="text" value="My First Game" aria-label="Project name" spellcheck="false">
-  <button id="addBtn" class="btn btn-ghost" type="button">+ Add</button>
-  <button id="playBtn" class="btn btn-play" type="button">&#9654; Play</button>
-  <span id="saveStatus" title="Autosave status">Saved</span>
-  <div class="menu-wrap">
-    <button id="fileBtn" class="btn btn-ghost" type="button">File &#9662;</button>
-    <div id="fileMenu" class="dropdown hidden">
-      <button type="button" data-file="new">New project (starter scene)</button>
-      <button type="button" data-file="exportJson">Export project JSON</button>
-      <button type="button" data-file="importJson">Import project JSON</button>
-      <button type="button" data-file="exportHtml">Export playable HTML</button>
-      <p class="menu-note">Playable HTML needs internet once (Babylon CDN).</p>
-    </div>
+  <button id="npBack" class="btn btn-ghost" type="button" title="Back to NexaPlay">&#8592;</button>
+  <span class="brand-mark">N</span>
+  <div class="title-wrap">
+    <input id="projectName" type="text" value="My First Game" aria-label="Project name" spellcheck="false">
+    <span id="saveStatus">Saved</span>
   </div>
-  <input id="importFile" type="file" accept=".json,application/json" class="hidden">
+  <button id="undoBtn" class="btn btn-icon" type="button" title="Undo">&#8630;</button>
+  <button id="redoBtn" class="btn btn-icon" type="button" title="Redo">&#8631;</button>
+  <button id="themeBtn" class="btn btn-icon" type="button" title="White / dark">&#9684;</button>
+  <button id="saveBtn" class="btn btn-ghost" type="button">Save</button>
+  <button id="playBtn" class="btn btn-play" type="button">&#9654; Play</button>
+  <button id="npPublish" class="btn btn-publish" type="button">Publish</button>
 </header>
 
 <main id="main">
-  <aside id="hierarchyPanel" class="panel sheet" data-sheet="scene">
-    <div class="panel-head"><h2>Scene</h2><span id="objCount" class="badge">0</span></div>
-    <div id="hierarchy" class="panel-body"></div>
-  </aside>
-
   <section id="viewportWrap">
     <canvas id="renderCanvas"></canvas>
-    <div id="viewportHint">Drag: orbit &nbsp;·&nbsp; Right-drag / two fingers: pan &nbsp;·&nbsp; Scroll / pinch: zoom &nbsp;·&nbsp; Click object: select</div>
+    <div id="viewportHint">Drag: orbit &middot; Pinch: zoom &middot; Tap object: select</div>
+    <div id="modeBar" class="hidden">
+      <button type="button" data-mode="move" class="active">Move</button>
+      <button type="button" data-mode="scale">Scale</button>
+      <button type="button" data-mode="rotate">Rotate</button>
+    </div>
+    <div id="stepBar" class="hidden"></div>
     <div id="playHud" class="hidden">
       <div id="coinHud">Coins 0 / 0</div>
+      <div id="healthHud" class="health-hud">Health 100</div>
       <div id="toast" class="hidden"></div>
       <div id="joystick"><div id="joystickKnob"></div></div>
       <button id="jumpBtn" type="button">JUMP</button>
+      <button id="stopPlayBtn" type="button">&#9632; Stop</button>
     </div>
   </section>
 
-  <aside id="rightPanel" class="panel sheet" data-sheet="edit">
-    <div class="tabs">
-      <button type="button" class="tab active" data-tab="inspector">Inspector</button>
-      <button type="button" class="tab" data-tab="world">World</button>
+  <aside id="sheet" class="hidden">
+    <div id="sheetHead">
+      <h2 id="sheetTitle">Explorer</h2>
+      <button id="sheetClose" class="btn btn-icon" type="button" title="Close">&#10005;</button>
     </div>
-    <div id="inspector" class="panel-body"></div>
-    <div id="worldPanel" class="panel-body hidden"></div>
+    <div id="sheetBody"></div>
   </aside>
 </main>
 
-<footer id="bottomBar" class="sheet" data-sheet="console">
-  <div id="statsBar">
-    <span id="statFps">FPS —</span>
-    <span id="statObjects">Objects —</span>
-    <span id="statTris">Triangles —</span>
-    <span id="statDraws">Draw calls —</span>
-    <span class="stats-spacer"></span>
-    <button id="undoBtn" class="btn btn-mini" type="button" title="Undo (Ctrl+Z)">Undo</button>
-    <button id="redoBtn" class="btn btn-mini" type="button" title="Redo (Ctrl+Y)">Redo</button>
-    <button id="clearConsoleBtn" class="btn btn-mini" type="button">Clear console</button>
-  </div>
-  <div id="consoleLog" aria-label="Console"></div>
-</footer>
-
-<div id="addMenu" class="hidden" role="menu" aria-label="Add object">
-  <div class="add-head">Add to scene</div>
-  <div id="addGrid"></div>
-</div>
-
-<nav id="mobileTabs">
-  <button type="button" data-mobile="scene">Scene</button>
-  <button type="button" data-mobile="add">+ Add</button>
-  <button type="button" data-mobile="edit">Edit</button>
-  <button type="button" data-mobile="world">World</button>
-  <button type="button" data-mobile="console">Console</button>
+<nav id="bottomTabs">
+  <button type="button" data-tab="home"><span class="tab-ico">&#8962;</span>Home</button>
+  <button type="button" data-tab="model"><span class="tab-ico">&#9874;</span>Model</button>
+  <button type="button" data-tab="explorer"><span class="tab-ico">&#9776;</span>Explorer</button>
+  <button type="button" data-tab="edit"><span class="tab-ico">&#9881;</span>Edit</button>
+  <button type="button" data-tab="test"><span class="tab-ico">&#9654;</span>Test</button>
+  <button type="button" data-tab="view"><span class="tab-ico">&#9728;</span>View</button>
 </nav>
+
+<div id="studioToast" class="hidden"></div>
 
 <script>
 window.__loadBabylon=function(cb){if(window.BABYLON)return cb();
 var s=document.createElement('script');s.src='vendor/babylon.js';s.onload=cb;
 s.onerror=function(){var c=document.createElement('script');c.src='https://cdn.babylonjs.com/babylon.js';c.onload=cb;c.onerror=cb;document.head.appendChild(c);};
 document.head.appendChild(s);};
+window.__loadBabylon(function(){var s=document.createElement('script');s.src='studio.js';document.body.appendChild(s);});
 </script>
-<script>window.__loadBabylon(function(){var s=document.createElement('script');s.src='studio.js';document.body.appendChild(s);});</script>
-<script>
-(function(){var bar=document.getElementById('topbar');
-function mk(id,label,bg){var b=document.createElement('button');b.id=id;b.type='button';b.className='btn';b.textContent=label;b.style.background=bg;b.style.color='#fff';b.style.fontWeight='800';bar.insertBefore(b,bar.children[1]);return b;}
-var pub=mk('npPublish','Publish','#7c3aed');var back=mk('npBack','\u2190 NexaPlay','#111827');
-function send(t){try{parent.postMessage({type:t,project:window.NexaEngine?window.NexaEngine.state:null},'*');}catch(e){}}
-back.onclick=function(){send('nexaplay-studio-close');};
-pub.onclick=function(){send('nexaplay-studio-publish');};
-})();
-</script></body>
+</body>
 </html>

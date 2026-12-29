@@ -96,10 +96,16 @@
     <div id="playCoins">0</div>
   </div>
   <div id="roomBadge" class="hidden"></div>
+  <div id="playHud" class="hidden"><span id="playTimer"></span><span id="playGoal"></span></div>
+  <div id="playBanner" class="hidden"></div>
+  <button id="playRestart" class="hidden">Play again</button>
   <div id="netStatus"></div>
   <div id="chatLog"></div>
   <div id="joy"><div id="joyKnob"></div></div>
   <button id="jumpBtn">JUMP</button>
+  <button id="flyBtn" class="play-action">Fly</button>
+  <button id="crouchBtn" class="play-action">Crouch</button>
+  <button id="sitBtn" class="play-action">Sit</button>
   <button id="respawnBtn">Respawn</button>
   <button id="captureBtn">Capture</button>
   <div id="chatBar">
@@ -112,16 +118,27 @@
 <div id="toast" class="hidden"></div>
 
 <script>
-window.__loadBabylon=function(cb){
-function loaders(done){if(window.BABYLON&&BABYLON.SceneLoader&&BABYLON.GLTFFileLoader)return done();
-var l=document.createElement('script');l.src='vendor/babylonjs.loaders.min.js';l.onload=done;
-l.onerror=function(){var c=document.createElement('script');c.src='https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js';c.onload=done;c.onerror=done;document.head.appendChild(c);};
-document.head.appendChild(l);}
-if(window.BABYLON)return loaders(cb);
-var s=document.createElement('script');s.src='vendor/babylon.js';s.onload=function(){loaders(cb);};
-s.onerror=function(){var c=document.createElement('script');c.src='https://cdn.babylonjs.com/babylon.js';c.onload=function(){loaders(cb);};c.onerror=cb;document.head.appendChild(c);};
-document.head.appendChild(s);};
+window.__loadBabylon=(function(){
+var queue=null;
+function done(){var q=queue;queue=null;if(q)q.forEach(function(f){f();});}
+function addScript(src,onload,onerror){
+var s=document.createElement('script');s.src=src;s.onload=onload;s.onerror=onerror;
+document.head.appendChild(s);}
+function loaders(){
+if(window.BABYLON&&BABYLON.SceneLoader&&BABYLON.GLTFFileLoader)return done();
+addScript('vendor/babylonjs.loaders.min.js',done,function(){
+addScript('https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js',done,done);});}
+return function(cb){
+if(window.BABYLON&&BABYLON.SceneLoader&&BABYLON.GLTFFileLoader)return cb();
+if(queue)return queue.push(cb);
+queue=[cb];
+if(window.BABYLON)return loaders();
+addScript('vendor/babylon.js',loaders,function(){
+addScript('https://cdn.babylonjs.com/babylon.js',loaders,done);});};
+})();
 </script>
+<script src="games.js"></script>
+<script src="thumbs-data.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
