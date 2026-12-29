@@ -26,18 +26,39 @@
        fire at fixed y=0.55, tree/house ignore pos y.
      - Solid collision is an axis-aligned box (rot Y is visual only),
        so no rotated solid is ever required to stand on.
-   TAGS / BEHAVIOUR (extra fields current Play safely ignores):
+   TAGS / BEHAVIOUR (wired in current Play, app.js checkBehaviours):
      tags:["checkpoint"] behaviour:{checkpointIndex, respawn:[x,y,z]}
      tags:["kill"]       behaviour:{kill:true}   (touch -> respawn)
+                         behaviour:{kill:true, onlyBelowY:n} (fall plane)
      tags:["win"]        behaviour:{win:true}
      tags:["trampoline"] behaviour:{bounceVelocity:13}
      tags:["water","swim"] behaviour:{swim:true, swimSpeed:3.4}
      tags:["flyRing"]    behaviour:{flySeconds:8, boost:[x,y,z]}
-     tags:["ladder"]     behaviour:{climb:true}  (steps work today)
-   Until the coordinator wires those tags into Play, every course is
-   still fully traversable: checkpoints/win are pads you stand on,
-   kill bricks are obstacles to jump over, trampolines are step pads,
-   water is wadeable, fly rings are gates you jump through.
+     tags:["ladder"]     behaviour:{climb:true}
+   Play also reads rules.timeLimitSec (countdown HUD), rules.coinGoal
+   and game.objective (start banner), and records per-game best
+   {coins, bestTimeSec, wins} on every win — that bestTimeSec is the
+   leaderboard metric each game declares in `leaderboard` below.
+   v5 DATA Play does not read yet (coordinator hook needed in app.js):
+     tags:["gate"]       behaviour:{gateIndex, orderRequired:true}
+                         + win behaviour:{requiresGates:n}
+                         -> count gates crossed in order (XZ crossing,
+                            any height), show "Gate k/6" HUD, only let
+                            the win pad fire once all gates are done.
+                            Until then Racing Sprint's walled S-corridor
+                            forces the same order by geometry.
+     tags:["lava"]       behaviour:{risingLava:{startY,endY,delaySec,
+                            riseSec,killBelowOffset}}
+                         -> animate that mesh's y from startY to endY
+                            after delaySec over riseSec and kill when
+                            player.y < lavaTop + killBelowOffset.
+                            Until then Lava Tower's lava is a static
+                            kill plane (onlyBelowY) + the 150s timer.
+     rules.allowFly      -> hide/disable the free Fly button when false
+                            (ring-granted flight still works). Until
+                            then free flight can skip any course.
+     rules.timeLimitSec expiry currently only shows "Time up" — a win
+     pad touched afterwards still records a win; hook should block it.
    No ratings, player counts or play counts are stored here — the app
    must only ever show numbers it measured itself.
    ============================================================ */
@@ -92,6 +113,26 @@
                      respawn: [x, top, z] } }));
     list.push(O("torus", "Checkpoint " + index + " Arch", [x, top + 1.7, z],
       [3.4, 1, 1], "#16a34a", { solid: false, emissive: 0.3, rotX: 90, tags: ["checkpointArch"] }));
+  }
+  /* wide racing gate: checkpoint pad spanning the lane + posts + bar.
+     dir "x" = pad wide in x (crossed heading north/south),
+     dir "z" = pad wide in z (crossed heading east/west). */
+  function gate(list, index, x, z, dir, color) {
+    var w = dir === "x" ? 7 : 2.4, d = dir === "x" ? 2.4 : 7;
+    list.push(pad("Gate " + index + " Pad", x, 0, z, w, d, color,
+      { emissive: 0.5, tags: ["checkpoint", "gate"],
+        behaviour: { checkpointIndex: index, gateIndex: index,
+                     label: "Gate " + index, orderRequired: true,
+                     respawn: [x, 0, z] } }));
+    var off = 3.4;
+    [[dir === "x" ? x - off : x, dir === "x" ? z : z - off],
+     [dir === "x" ? x + off : x, dir === "x" ? z : z + off]].forEach(function (p, i) {
+      list.push(O("cylinder", "Gate " + index + " Post " + (i + 1), [p[0], 1.6, p[1]],
+        [0.45, 3.2, 0.45], color, { emissive: 0.35, tags: ["gatePost"] }));
+    });
+    list.push(O("cube", "Gate " + index + " Bar", [x, 3.3, z],
+      dir === "x" ? [7.4, 0.45, 0.45] : [0.45, 0.45, 7.4], color,
+      { solid: false, emissive: 0.45, tags: ["gatePost"] }));
   }
   function env(sky, fog, timeOfDay) {
     return { timeOfDay: timeOfDay, fog: fog, bloomOn: true, bloom: 0.55,
@@ -194,10 +235,12 @@
       howToPlay: ["Use the joystick to move and JUMP to jump.",
         "Green pads are checkpoints — falling sends you back to the last one.",
         "Red bricks and the dark void below end your run back to a checkpoint.",
-        "Collect coins on the way for your balance."],
+        "Collect coins on the way for your balance.",
+        "Your fastest win is saved as your best time."],
+      leaderboard: { metric: "bestTimeSec", label: "Fastest win", lowerIsBetter: true },
       rules: { mode: "obby", timeLimitSec: null, coinGoal: null,
                winCondition: "touchWinPad", respawnAtCheckpoint: true,
-               fallToVoidRespawns: true, checkpoints: 4 },
+               fallToVoidRespawns: true, checkpoints: 4, allowFly: false },
       cameraHint: { pos: [17, 15, 34], target: [-1, 7, -16] },
       world: { projectName: "Sky Obby", terrainSeed: 11,
                env: env("#7dd3fc", 0.004, 10.5), objects: o }
@@ -305,9 +348,11 @@
       howToPlay: ["Run with the joystick, JUMP to hop onto platforms.",
         "Climb the tower steps in the middle for the richest coins.",
         "Red trampolines bounce you up to the high ledges.",
-        "Every coin adds 1 coin to your balance."],
+        "Every coin adds 1 coin to your balance.",
+        "Your best coin count in one play is saved."],
+      leaderboard: { metric: "coins", label: "Most coins in one play", lowerIsBetter: false },
       rules: { mode: "coinRush", timeLimitSec: 90, coinGoal: 25, coinTotal: 30,
-               winCondition: "coinGoalBeforeTime", respawnAtCheckpoint: false },
+               winCondition: "coinGoalBeforeTime", respawnAtCheckpoint: false, allowFly: false },
       cameraHint: { pos: [18, 16, 24], target: [0, 1, 0] },
       world: { projectName: "Coin Rush", terrainSeed: 23,
                env: env("#bae6fd", 0.003, 11), objects: o }
@@ -420,18 +465,283 @@
       howToPlay: ["Explore with the joystick and JUMP.",
         "Swim in the blue lagoon, or cross on the plank bridge.",
         "Climb the tower and lighthouse steps to the top.",
-        "Golden rings give you flight — follow them to the far island."],
+        "Golden rings give you flight — follow them to the far island.",
+        "Your fastest trip to the Explorer pad is saved as your best time."],
+      leaderboard: { metric: "bestTimeSec", label: "Fastest win", lowerIsBetter: true },
       rules: { mode: "explore", timeLimitSec: null, coinGoal: null,
                winCondition: "touchWinPad", respawnAtCheckpoint: true,
-               swimEnabled: true, flyRings: 5, checkpoints: 3 },
+               swimEnabled: true, flyRings: 5, checkpoints: 3, allowFly: true },
       cameraHint: { pos: [2, 21, 44], target: [4, 1, -2] },
       world: { projectName: "Island Swim & Fly", terrainSeed: 37,
                env: env("#7dd3fc", 0.0035, 10), objects: o }
     });
   }
 
-  root.NEXA_GAMES = [skyObby(), coinRush(), islandSwimFly()];
-  root.NEXA_GAME_FORMAT = { version: 1, objectFormat: "nexaplay-studio-v1" };
+
+  /* ==========================================================
+     4. LAVA TOWER — spiral climb over a lava lake, 150s timer
+     Route: 22 platforms spiralling around the rock column,
+     +0.72 height and 40 degrees per jump, checkpoints on
+     platforms 5 / 11 / 17, win pad on the top island (y=18).
+     The lava cube is the kill plane (onlyBelowY 0.75) and carries
+     the risingLava data for the app.js hook described up top.
+     ========================================================== */
+  function lavaTower() {
+    prefix = "lava-tower";
+    var o = [];
+    var LAVA = { startY: 0.3, endY: 17.4, delaySec: 10, riseSec: 140, killBelowOffset: 0.45 };
+    o.push(O("playerStart", "Player Start", [0, 1, 21.5], [1, 1, 1], "#3fae6a"));
+    /* dark rock plain under everything (visual) + lava lake */
+    o.push(O("cube", "Rock Plain", [0, -0.03, 0], [92, 0.04, 92], "#292524",
+      { solid: false, tags: ["decor"] }));
+    o.push(O("cube", "Lava Lake", [0, 0.15, 0], [46, 0.3, 46], "#9a3412",
+      { solid: false, emissive: 0.3, tags: ["kill", "lava", "void"],
+        behaviour: { kill: true, onlyBelowY: 0.75, risingLava: LAVA } }));
+    o.push(O("cube", "Lava Heart", [0, 0.32, 0], [36, 0.04, 36], "#c2410c",
+      { solid: false, emissive: 0.35, tags: ["decor"] }));
+    /* lava bubbles + half-sunk rocks (visual only, never solid) */
+    [[-14, -9], [11, -15], [16, 7], [-17, 12], [7, 17], [-9, -18], [19, -4], [-20, -2]]
+      .forEach(function (p, i) {
+        o.push(O("sphere", "Lava Bubble " + (i + 1), [p[0], 0.35, p[1]],
+          [2.2, 0.7, 2.2], "#fbbf24", { solid: false, emissive: 0.8, tags: ["decor"] }));
+      });
+    [[-12, 4, 3], [13, -8, 4], [-6, -15, 2.6], [15, 14, 3.2]].forEach(function (p, i) {
+      o.push(O("cone", "Lava Rock " + (i + 1), [p[0], 0.7, p[1]], [p[2], 1.8, p[2]],
+        "#44403c", { solid: false, tags: ["decor"] }));
+    });
+    /* volcanoes on the plain outside the lake */
+    [[-33, -26, 15, 13], [34, -20, 11, 10], [-30, 24, 9, 8]].forEach(function (p, i) {
+      o.push(O("cone", "Volcano " + (i + 1), [p[0], p[3] / 2 - 0.5, p[1]], [p[2], p[3], p[2]],
+        "#57534e", { solid: false, tags: ["decor"] }));
+      o.push(O("sphere", "Volcano Glow " + (i + 1), [p[0], p[3] - 0.4, p[1]],
+        [2.6, 0.8, 2.6], "#f97316", { solid: false, emissive: 0.9, tags: ["decor"] }));
+    });
+    [[-21, -21], [21, -21], [-21, 21], [21, 21]].forEach(function (p, i) {
+      o.push(O("fire", "Lava Fire " + (i + 1), [p[0], 0.1, p[1]], [1.4, 1.4, 1.4],
+        "#e07b39", { tags: ["decor"] }));
+    });
+    o.push(O("pointLight", "Lava Light", [0, 9, 20], [1, 1, 1], "#fb923c",
+      { lightColor: "#fb923c", tags: ["decor"] }));
+
+    /* spawn island (top y=1, safely above the kill plane) + entry steps */
+    o.push(plat("Spawn Island", 0, 1, 20, 8, 6, "#44403c", { tags: ["platform"] }));
+    o.push(O("cylinder", "Spawn Pillar", [0, 0.4, 20], [3, 1.2, 3], "#57534e",
+      { solid: false, tags: ["decor"] }));
+    checkpoint(o, 0, 0, 1, 20, "Start");
+    o.push(plat("Entry Step 1", 0, 1.35, 15.6, 3.4, 3.4, "#f97316",
+      { tags: ["platform", "route"], behaviour: { routeIndex: -2 } }));
+    o.push(plat("Entry Step 2", 0, 1.9, 11.9, 3.4, 3.4, "#fbbf24",
+      { tags: ["platform", "route"], behaviour: { routeIndex: -1 } }));
+
+    /* central rock column with glowing bands */
+    o.push(O("cylinder", "Tower Column", [0, 8.75, 0], [7, 17.5, 7], "#78716c",
+      { tags: ["tower"] }));                                     // top 17.5
+    [4, 8, 12, 16].forEach(function (y, i) {
+      o.push(O("cylinder", "Column Band " + (i + 1), [0, y, 0], [7.3, 0.55, 7.3],
+        "#f97316", { solid: false, emissive: 0.65, tags: ["decor"] }));
+    });
+
+    /* spiral route */
+    var palette = ["#f97316", "#fbbf24", "#fb7185", "#a78bfa", "#38bdf8", "#34d399"];
+    var route = [];
+    for (var i = 0; i < 22; i++) {
+      var a = i * 40 * Math.PI / 180;
+      route.push([Math.round(Math.sin(a) * 6.8 * 100) / 100,
+                  Math.round((2.2 + i * 0.72) * 100) / 100,
+                  Math.round(Math.cos(a) * 6.8 * 100) / 100]);
+    }
+    route.forEach(function (p, i) {
+      o.push(plat("Tower Platform " + (i + 1), p[0], p[1], p[2], 3.2, 3.2,
+        palette[i % palette.length],
+        { tags: ["platform", "route"], behaviour: { routeIndex: i } }));
+    });
+    checkpoint(o, 1, route[5][0], route[5][1], route[5][2], "Checkpoint 1");
+    checkpoint(o, 2, route[11][0], route[11][1], route[11][2], "Checkpoint 2");
+    checkpoint(o, 3, route[17][0], route[17][1], route[17][2], "Checkpoint 3");
+    /* kill strips to jump over, one per stretch between checkpoints */
+    [8, 14, 20].forEach(function (ri, i) {
+      var p = route[ri];
+      o.push(O("cube", "Kill Strip " + (i + 1), [p[0], p[1] + 0.18, p[2]],
+        [2.4, 0.36, 0.7], "#dc2626",
+        { emissive: 0.55, tags: ["kill"], behaviour: { kill: true } }));
+    });
+    /* coins: entry, every second platform, top island */
+    o.push(coin("Coin 1", 0, 2.35, 15.6));
+    var coinN = 1;
+    route.forEach(function (p, i) {
+      if (i % 2 === 1) { coinN += 1; o.push(coin("Coin " + coinN, p[0], p[1] + 1, p[2])); }
+    });
+    o.push(coin("Coin " + (coinN + 1), -2.6, 19, 2.6));
+    o.push(coin("Coin " + (coinN + 2), 2.6, 19, -2.6));
+
+    /* top island + win pad + trophy */
+    o.push(plat("Top Island", 0, 18, 0, 9, 9, "#facc15", { tags: ["platform"] }));
+    o.push(pad("Win Pad", 0, 18, 0, 3, 3, "#f59e0b",
+      { emissive: 0.7, tags: ["win"], behaviour: { win: true } }));
+    o.push(O("cone", "Trophy Cone", [0, 19.1, -3.4], [1.6, 2.2, 1.6], "#f59e0b",
+      { solid: false, emissive: 0.5, tags: ["decor"] }));
+    o.push(O("sphere", "Trophy Orb", [0, 20.6, -3.4], [1.1, 1.1, 1.1], "#fde68a",
+      { solid: false, emissive: 0.8, tags: ["decor"] }));
+    o.push(O("pointLight", "Win Light", [0, 20, 0], [1, 1, 1], "#ffd9a0",
+      { lightColor: "#ffd9a0", tags: ["decor"] }));
+    [[-6, 20.5, -5], [6.5, 21.5, 4], [0, 22.5, -8]].forEach(function (p, i) {
+      o.push(O("sphere", "Smoke Cloud " + (i + 1), p, [4.5, 1.7, 3], "#e7e5e4",
+        { solid: false, opacity: 0.75, castShadow: false, tags: ["decor"] }));
+    });
+
+    return game({
+      id: "lava-tower", title: "Lava Tower",
+      desc: "Climb the spiral platforms around the rock tower above a lake of lava. Touch every green checkpoint, jump the red kill strips, and reach the golden pad at the top before the timer ends.",
+      category: "Obby", genre: "Survival", ageLabel: "All ages",
+      thumb: "thumbs/lava-tower.png", creator: "NexaPlay",
+      published: true, builtin: true,
+      objective: "Climb to the golden win pad at the top of the tower before the 150-second timer ends.",
+      howToPlay: ["Use the joystick to move and JUMP to jump from platform to platform.",
+        "Green pads are checkpoints — falling in the lava sends you back to the last one.",
+        "Red strips on platforms end your run back to a checkpoint — jump over them.",
+        "Keep climbing: the 150-second timer is your race to the top.",
+        "Your fastest win is saved as your best time."],
+      leaderboard: { metric: "bestTimeSec", label: "Fastest win", lowerIsBetter: true },
+      rules: { mode: "lavaTower", timeLimitSec: 150, coinGoal: null,
+               winCondition: "touchWinPad", respawnAtCheckpoint: true,
+               fallToVoidRespawns: true, checkpoints: 4, allowFly: false,
+               risingLava: LAVA },
+      cameraHint: { pos: [26, 16, 34], target: [0, 8, 0] },
+      world: { projectName: "Lava Tower", terrainSeed: 41,
+               env: env("#f2a56b", 0.004, 17.8), objects: o }
+    });
+  }
+
+  /* ==========================================================
+     5. RACING SPRINT — walled S-track, 6 gates in order, 60s
+     Corridor is 7 wide everywhere; divider blocks force the
+     route A (north) -> top turn -> B (south) -> bottom turn ->
+     C (north) -> finish, so gates are met in order by geometry
+     today and by gateIndex data once the app.js hook lands.
+     ========================================================== */
+  function racingSprint() {
+    prefix = "racing-sprint";
+    var o = [];
+    o.push(O("playerStart", "Player Start", [-12, 0, 15], [1, 1, 1], "#3fae6a"));
+    /* grass + asphalt slabs (visual; floor stays y=0) */
+    o.push(O("cube", "Grass", [0, -0.02, 0], [48, 0.04, 54], "#58a447",
+      { solid: false, tags: ["decor"] }));
+    function slab(name, x, z, w, d) {
+      o.push(O("cube", name, [x, 0.03, z], [w, 0.06, d], "#3f4756",
+        { solid: false, tags: ["track"] }));
+    }
+    slab("Track A", -12, 0, 7, 36);
+    slab("Track Top Turn", -6, -14, 19, 7);
+    slab("Track B", 0, -2, 7, 32);
+    slab("Track Bottom Turn", 6, 10, 19, 7);
+    slab("Track C", 12, -2.25, 7, 31.5);
+    /* centre dashes */
+    [[-12, 11], [-12, 3], [-12, -3], [-12, -11], [-9, -14], [-3, -14],
+     [0, -11], [0, -6], [0, 7], [3, 10], [9, 10], [12, 7], [12, -5.5]]
+      .forEach(function (p, i) {
+        o.push(pad("Dash " + (i + 1), p[0], 0.06, p[1], 0.5, 1.8, "#f8fafc",
+          { tags: ["decor"] }));
+      });
+    /* walls: outer rectangle + two divider blocks (top y=2.2) */
+    function wall(name, x, z, w, d, color) {
+      o.push(O("cube", name, [x, 1.1, z], [w, 2.2, d], color, { tags: ["wall"] }));
+    }
+    wall("Wall West", -16, 0, 1, 37, "#dc2626");
+    wall("Wall East", 16, -2, 1, 33, "#dc2626");
+    wall("Wall North", 0, -18, 33, 1, "#f8fafc");
+    wall("Wall South Start", -9.75, 18, 12.5, 1, "#f8fafc");
+    wall("Wall South Turn", 6.25, 14, 19.5, 1, "#f8fafc");
+    wall("Divider Block 1", -6, 3.75, 5, 28.5, "#e7e5e4");
+    wall("Divider Block 2", 6, -5.75, 5, 24.5, "#e7e5e4");
+    o.push(pad("Divider 1 Stripe", -6, 2.2, 3.75, 1.6, 28.5, "#fb923c", { tags: ["decor"] }));
+    o.push(pad("Divider 2 Stripe", 6, 2.2, -5.75, 1.6, 24.5, "#38bdf8", { tags: ["decor"] }));
+    /* tyre stacks + trees outside the walls */
+    [[-6, -8], [-6, 14], [6, -15], [6, 4]].forEach(function (p, i) {
+      o.push(O("cylinder", "Tyre Stack " + (i + 1), [p[0], 2.55, p[1]], [1.5, 0.7, 1.5],
+        "#1f2937", { tags: ["decor"] }));
+      o.push(O("cylinder", "Tyre Stack Top " + (i + 1), [p[0], 3.15, p[1]], [1.3, 0.5, 1.3],
+        "#f8fafc", { tags: ["decor"] }));
+    });
+    [[-20, -10], [-20, 8], [20, -6], [20, 10], [-8, 23], [10, -23]].forEach(function (p, i) {
+      o.push(O("tree", "Tree " + (i + 1), [p[0], 0, p[1]], [1.15, 1.25, 1.15], "#2f8f4e",
+        { tags: ["decor"] }));
+    });
+    /* corner cones */
+    [[-14.6, -11.4], [2.4, -16.4], [-2.4, 12.4], [14.6, 7.6]].forEach(function (p, i) {
+      o.push(O("cone", "Cone " + (i + 1), [p[0], 0.7, p[1]], [1.1, 1.4, 1.1], "#f97316",
+        { emissive: 0.25, tags: ["obstacle"] }));
+    });
+    /* start pad + checkered lines */
+    o.push(pad("Start Pad", -12, 0, 15, 3, 2.4, "#22c55e",
+      { emissive: 0.4, tags: ["checkpoint"],
+        behaviour: { checkpointIndex: 0, label: "Start", respawn: [-12, 0, 15] } }));
+    function checkers(name, cx, z) {
+      for (var i = 0; i < 7; i++) {
+        o.push(pad(name + " " + (i + 1), cx - 3 + i, 0.06, z, 1, 1,
+          i % 2 ? "#111827" : "#f8fafc", { tags: ["decor"] }));
+      }
+    }
+    checkers("Start Line", -12, 13);
+    checkers("Finish Line", 12, -13.8);
+    /* 6 gates in order */
+    gate(o, 1, -12, 6, "x", "#22c55e");
+    gate(o, 2, -12, -6, "x", "#38bdf8");
+    gate(o, 3, -6, -14, "z", "#a78bfa");
+    gate(o, 4, 0, -2, "x", "#f472b6");
+    gate(o, 5, 6, 10, "z", "#f59e0b");
+    gate(o, 6, 12, -2, "x", "#dc2626");
+    /* hurdles (jump or run around the gap) + one kill strip */
+    [[-13.5, 0], [1.5, 4], [10.5, -9]].forEach(function (p, i) {
+      o.push(O("cube", "Hurdle " + (i + 1), [p[0], 0.4, p[1]], [4, 0.8, 0.6],
+        "#f59e0b", { tags: ["obstacle"] }));
+      o.push(pad("Hurdle Stripe " + (i + 1), p[0], 0.8, p[1], 4, 0.6, "#111827",
+        { tags: ["decor"] }));
+    });
+    o.push(O("cube", "Kill Strip", [12, 0.18, -12], [6.6, 0.36, 0.8], "#dc2626",
+      { emissive: 0.55, tags: ["kill"], behaviour: { kill: true } }));
+    /* coins on the racing line */
+    [[-12, 10], [-10, 0], [-12, -9.5], [-9, -14], [-2, -10], [0, 1],
+     [-1.5, 10], [6, 8.5], [12, 4], [13.5, -9]].forEach(function (p, i) {
+      o.push(coin("Coin " + (i + 1), p[0], 1, p[1]));
+    });
+    /* finish pad + flag poles */
+    o.push(pad("Finish Pad", 12, 0, -15.8, 5, 3, "#f59e0b",
+      { emissive: 0.7, tags: ["win"],
+        behaviour: { win: true, requiresGates: 6 } }));
+    [[9.2, -15.8], [14.8, -15.8]].forEach(function (p, i) {
+      o.push(O("cylinder", "Finish Pole " + (i + 1), [p[0], 2, p[1]], [0.35, 4, 0.35],
+        "#334155", { tags: ["decor"] }));
+      o.push(O("sphere", "Finish Ball " + (i + 1), [p[0], 4.3, p[1]], [0.9, 0.9, 0.9],
+        "#facc15", { solid: false, emissive: 0.7, tags: ["decor"] }));
+    });
+    o.push(O("pointLight", "Finish Light", [12, 5, -15.8], [1, 1, 1], "#ffd9a0",
+      { lightColor: "#ffd9a0", tags: ["decor"] }));
+
+    return game({
+      id: "racing-sprint", title: "Racing Sprint",
+      desc: "Sprint the walled S-track: north, hairpin, south, hairpin, then north to the finish. Pass all 6 coloured gates in order, jump the hurdles, and cross the checkered finish before the timer ends.",
+      category: "Racing", genre: "Racing", ageLabel: "All ages",
+      thumb: "thumbs/racing-sprint.png", creator: "NexaPlay",
+      published: true, builtin: true,
+      objective: "Pass all 6 gates in order and cross the finish pad before the 60-second timer ends.",
+      howToPlay: ["Run with the joystick — full tilt is your sprint. JUMP hops hurdles.",
+        "Pass the coloured gates in order: green, blue, purple, pink, orange, red.",
+        "Each gate saves your respawn point if you touch the red kill strip.",
+        "Cross the checkered finish pad before the 60-second timer ends.",
+        "Your fastest finish is saved as your best time."],
+      leaderboard: { metric: "bestTimeSec", label: "Fastest finish", lowerIsBetter: true },
+      rules: { mode: "racing", timeLimitSec: 60, coinGoal: null,
+               winCondition: "gatesThenWinPad", respawnAtCheckpoint: true,
+               gates: 6, laps: 1, checkpoints: 7, allowFly: false },
+      cameraHint: { pos: [20, 24, 26], target: [0, 0, -2] },
+      world: { projectName: "Racing Sprint", terrainSeed: 53,
+               env: env("#7dd3fc", 0.003, 10.5), objects: o }
+    });
+  }
+
+  root.NEXA_GAMES = [skyObby(), coinRush(), islandSwimFly(), lavaTower(), racingSprint()];
+  root.NEXA_GAME_FORMAT = { version: 2, objectFormat: "nexaplay-studio-v1",
+    features: ["checkpoint", "kill", "win", "trampoline", "flyRing", "gate", "risingLava", "leaderboard"] };
 
   /* ==========================================================
      Badges (platform data). `condition.type` values the app can
@@ -463,6 +773,18 @@
     { id: "island-explorer", title: "Island Explorer", icon: "⚑",
       desc: "Reach the Explorer pad in Island Swim & Fly.",
       condition: { type: "gameWin", gameId: "island-swim-fly" } },
+    { id: "lava-survivor", title: "Lava Survivor", icon: "▲",
+      desc: "Reach the top of Lava Tower before the timer ends.",
+      condition: { type: "gameWin", gameId: "lava-tower" } },
+    { id: "sprint-champion", title: "Sprint Champion", icon: "»",
+      desc: "Pass all 6 gates and finish Racing Sprint.",
+      condition: { type: "gameWin", gameId: "racing-sprint" } },
+    { id: "play-them-all", title: "Play Them All", icon: "5",
+      desc: "Play 5 different games.",
+      condition: { type: "gamesPlayed", value: 5 } },
+    { id: "champion", title: "Champion", icon: "♛",
+      desc: "Win 5 games in total.",
+      condition: { type: "wins", value: 5 } },
     { id: "coin-collector", title: "Coin Collector", icon: "◎",
       desc: "Collect 25 coins while playing worlds.",
       condition: { type: "coinsCollected", value: 25 } },
@@ -507,6 +829,7 @@
 
   if (typeof module !== "undefined" && module.exports) {
     module.exports = { NEXA_GAMES: root.NEXA_GAMES, NEXA_BADGES: root.NEXA_BADGES,
-                       NEXA_EVALUATE_BADGES: root.NEXA_EVALUATE_BADGES };
+                       NEXA_EVALUATE_BADGES: root.NEXA_EVALUATE_BADGES,
+                       NEXA_GAME_FORMAT: root.NEXA_GAME_FORMAT };
   }
 })();

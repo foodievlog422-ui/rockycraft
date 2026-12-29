@@ -90,15 +90,27 @@
 <!-- play -->
 <div id="playWrap" class="hidden">
   <canvas id="playCanvas"></canvas>
-  <div id="playLoading" class="hidden"><span class="spinner"></span><span id="playLoadingText">Loading world…</span></div>
+  <div id="playLoading" class="hidden"><span class="spinner"></span><span id="playLoadingText">Loading world…</span>
+    <div class="play-skeleton"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></div></div>
   <div id="playTop">
-    <button id="exitPlay">✕ Leave</button>
+    <button id="exitPlay" aria-label="Leave game">✕</button>
     <div id="playTitle"></div>
+    <button id="pauseBtn" aria-label="Pause game">❚❚</button>
     <div id="playCoins">0</div>
   </div>
   <div id="roomBadge" class="hidden"></div>
   <div id="playHud" class="hidden"><span id="playTimer"></span><span id="playGoal"></span></div>
   <div id="playBanner" class="hidden"></div>
+  <div id="pauseWrap" class="hidden">
+    <div class="pause-card">
+      <h2 id="pauseTitle">Paused</h2>
+      <p id="pauseSub"></p>
+      <button id="pauseResume" class="btn-primary">Resume</button>
+      <button id="pauseRespawn" class="btn-ghost">Respawn at checkpoint</button>
+      <button id="pauseSound" class="btn-ghost">Sound: On</button>
+      <button id="pauseLeave" class="btn-danger">Leave game</button>
+    </div>
+  </div>
   <button id="playRestart" class="hidden">Play again</button>
   <div id="netStatus"></div>
   <div id="chatLog"></div>
@@ -112,6 +124,23 @@
   <div id="chatBar">
     <input id="chatInput" placeholder="Type a message" maxlength="80" autocomplete="off">
     <button id="chatSend">Send</button>
+  </div>
+</div>
+
+<!-- moments fullscreen viewer -->
+<div id="momentViewer" class="hidden">
+  <button id="mvClose" aria-label="Close viewer">✕</button>
+  <div id="mvStage"><img id="mvImg" alt="Moment full screen"></div>
+  <div id="mvInfo">
+    <div id="mvCaption"></div>
+    <div id="mvMeta"></div>
+    <div class="mv-actions">
+      <button id="mvLike" aria-label="Like">♥ <span id="mvLikes">0</span></button>
+      <button id="mvComments">Comments</button>
+      <button id="mvShare">Share</button>
+      <button id="mvPlay" class="hidden">Play</button>
+    </div>
+    <p class="mv-hint">Double-tap the photo to like</p>
   </div>
 </div>
 

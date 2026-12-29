@@ -6,7 +6,11 @@
    anchored, tag, tagData, scriptBlock, groupId, groupName; state-level:
    terrainFlat, terrain{edits,paint}, game, avatar, animation; env.skyColor,
    env.fogOn, env.ambient, env.shadows. Old app ignores unknown fields and
-   renders every part type used here except type:"sound" (skipped, harmless). */
+   renders every part type used here except type:"sound" (skipped, harmless).
+   v5 additions (all OPTIONAL / backward-compatible): scriptBlock.event
+   ("touch" default | "timer" | "join"), scriptBlock.seconds, scriptBlock.repeat;
+   publish postMessage gains a top-level `thumbnail` data URL and the project
+   clone gains project.thumbnail (old app ignores both; see publishWorld). */
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -76,9 +80,15 @@ const MATERIALS = {
 const NO_MATERIAL = ["pointLight","spotLight","camera","playerStart","trigger","fire","smoke","sparks","sound"];
 const SWATCHES = ["#ffffff","#16161c","#dc2626","#f97316","#f0b23e","#16a34a","#0ea5e9","#2563eb","#7c3aed","#ec4899","#8a5a3b","#9ca3af"];
 const SCRIPT_ACTIONS = [
-  ["none","Nothing"], ["coins","On touch: give coins"], ["message","On touch: show message"],
-  ["teleportSpawn","On touch: teleport to spawn"], ["kill","On touch: kill / respawn"],
-  ["win","On touch: win message"],
+  ["none","Nothing"], ["coins","Give coins"], ["message","Show message"],
+  ["teleportSpawn","Teleport to spawn"], ["kill","Kill / respawn"],
+  ["win","Win message"],
+];
+/* Script block events. Missing event = "touch" (every pre-v5 world). */
+const SCRIPT_EVENTS = [
+  ["touch","On touch (player steps on it)"],
+  ["timer","On timer (every X seconds)"],
+  ["join","On join (when game starts)"],
 ];
 
 function newObjectData(type, name, pos, extra) {
@@ -93,7 +103,7 @@ function newObjectData(type, name, pos, extra) {
     solid: t.solid, script: "",
     light: { color:"#ffd9a0", intensity: type === "spotLight" ? 35 : 9, range:18, angle:50 },
     material: "plastic", anchored: true, tag: null, tagData: {},
-    scriptBlock: { action:"none", value:5, text:"" },
+    scriptBlock: { action:"none", value:5, text:"", event:"touch", seconds:5, repeat:true },
     groupId: null, groupName: null,
   };
   if (type === "coin") d.tag = "coin";
@@ -121,6 +131,9 @@ function normalizeObject(d) {
   if (!("tag" in d)) d.tag = d.type === "coin" ? "coin" : d.type === "playerStart" ? "spawn" : d.type === "water" ? "water" : null;
   d.tagData = d.tagData || {};
   d.scriptBlock = d.scriptBlock || { action:"none", value:5, text:"" };
+  if (!d.scriptBlock.event) d.scriptBlock.event = "touch";
+  if (d.scriptBlock.seconds == null) d.scriptBlock.seconds = 5;
+  if (d.scriptBlock.repeat == null) d.scriptBlock.repeat = true;
   if (!("groupId" in d)) d.groupId = null;
   if (!("groupName" in d)) d.groupName = null;
   return d;
@@ -162,9 +175,17 @@ function starterState() {
 /* ---------------- Global state ---------------- */
 let state = starterState();
 let selectedId = null, selectedGroupId = null;
-let mode = "move";                 // move | scale | rotate
-let dragMove = false;              // Drag toggle: one-finger drag moves selection (orbit off)
+/* v5 multi-select: selectedIds holds every individually picked part;
+   selectedId stays the primary (last tapped) for Properties/back-compat.
+   A group selection (selectedGroupId) still wins over the set. */
+const selectedIds = new Set();
+let multiSelectMode = false;       // tap-to-add toggle (Explorer + viewport)
+let mode = "move";                 // move | scale | rotate (step bar AND drag)
+let dragMove = false;              // Drag toggle: one-finger drag transforms selection (orbit off)
 let dragAxis = "free";             // free | x | z | y  (axis lock while dragging)
+let snapSize = 0.5;                // 0.1 | 0.5 | 1 (move/scale snap; rotate maps to 5/15/30 deg)
+let clipboardParts = null, pasteCount = 0;   // copy/paste (cloned part data)
+let lastThumbnail = null;          // last captured publish thumbnail data URL
 let openTabName = null;
 let playing = false, serverTest = false;
 const runtime = new Map();
@@ -173,6 +194,19 @@ const LS_KEY = "nexaengine-project-v1";
 const collapsedGroups = new Set();
 let groupPickMode = false; const groupPick = new Set();
 let terrainTool = "off", brushSize = 4, paintColor = "#58a447";
+/* Editor prefs (snap + brush) live outside the world so published format
+   is untouched; restored on load. */
+const PREFS_KEY = "nexastudio-editor-prefs-v1";
+function saveEditorPrefs(){
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify({ snapSize, brushSize })); } catch(e){}
+}
+try {
+  const prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
+  if (prefs){
+    if ([0.1,0.5,1].includes(prefs.snapSize)) snapSize = prefs.snapSize;
+    if (prefs.brushSize >= 1 && prefs.brushSize <= 16) brushSize = prefs.brushSize;
+  }
+} catch(e){}
 
 /* ---------------- Output console ---------------- */
 const outputLines = [];
@@ -664,6 +698,9 @@ function refreshUndoButtons(){
 function restoreFrom(json){
   state = normalizeState(JSON.parse(json));
   if (!state.objects.some(o=>o.id===selectedId)) selectedId = null;
+  for (const id of [...selectedIds])
+    if (!state.objects.some(o=>o.id===id)) selectedIds.delete(id);
+  if (selectedId && !selectedGroupId) selectedIds.add(selectedId);
   if (selectedGroupId && !state.objects.some(o=>o.groupId===selectedGroupId)) selectedGroupId = null;
   rebuildAll(); scheduleSave();
 }
@@ -702,21 +739,64 @@ const getData = id => state.objects.find(o=>o.id===id);
 const groupParts = gid => state.objects.filter(o=>o.groupId===gid);
 function selectedParts(){
   if (selectedGroupId) return groupParts(selectedGroupId);
+  const parts = [...selectedIds].map(getData).filter(Boolean);
+  if (parts.length) return parts;
   const d = getData(selectedId);
   return d ? [d] : [];
 }
+function selectionLabel(parts){
+  if (!parts.length) return "";
+  if (selectedGroupId) return parts[0].groupName || "Group";
+  if (parts.length > 1) return parts.length + " parts";
+  return parts[0].name;
+}
 function select(id){
-  selectedId = id; selectedGroupId = null; refreshSelectionUI();
+  selectedId = id; selectedGroupId = null;
+  selectedIds.clear(); if (id) selectedIds.add(id);
+  refreshSelectionUI();
   if (openTabName==="explorer" || openTabName==="edit") renderSheet(openTabName);
 }
 function selectGroup(gid){
-  selectedGroupId = gid; selectedId = null; refreshSelectionUI();
+  selectedGroupId = gid; selectedId = null; selectedIds.clear();
+  refreshSelectionUI();
   if (openTabName==="explorer" || openTabName==="edit") renderSheet(openTabName);
+}
+/* Tap-to-add: toggles one part in/out of the multi-selection. Starting
+   from a group selection keeps the whole group then toggles the part. */
+function toggleSelect(id){
+  if (!getData(id)) return;
+  if (selectedGroupId){
+    for (const p of groupParts(selectedGroupId)) selectedIds.add(p.id);
+    selectedGroupId = null;
+  }
+  if (selectedIds.has(id)) selectedIds.delete(id); else selectedIds.add(id);
+  selectedId = selectedIds.has(id) ? id : ([...selectedIds].pop() || null);
+  refreshSelectionUI();
+  if (openTabName==="explorer" || openTabName==="edit") renderSheet(openTabName);
+}
+function selectMany(ids){
+  selectedGroupId = null;
+  selectedIds.clear();
+  for (const id of ids) if (getData(id)) selectedIds.add(id);
+  selectedId = [...selectedIds].pop() || null;
+  refreshSelectionUI();
+  if (openTabName==="explorer" || openTabName==="edit") renderSheet(openTabName);
+}
+function setMultiSelectMode(on){
+  multiSelectMode = !!on;
+  const btn = $("#multiToggle");
+  if (btn){
+    btn.textContent = multiSelectMode ? "＋ Multi: On" : "＋ Multi: Off";
+    btn.classList.toggle("on", multiSelectMode);
+    btn.setAttribute("aria-pressed", multiSelectMode ? "true" : "false");
+  }
+  refreshSelectionUI();
 }
 function refreshSelectionUI(){
   const has = selectedParts().length>0 && !playing;
   if (!has && dragMove) setDragMove(false);
-  $("#modeBar").classList.toggle("hidden", !has);
+  /* keep the bar (Multi toggle) reachable while multi-select is armed */
+  $("#modeBar").classList.toggle("hidden", !has && !(multiSelectMode && !playing));
   $("#stepBar").classList.toggle("hidden", !has);
   if (has) renderStepBar();
   updateViewportHint();
@@ -724,10 +804,26 @@ function refreshSelectionUI(){
 function updateViewportHint(){
   const hint = $("#viewportHint");
   if (!hint) return;
-  if (dragMove) hint.textContent = "Drag: move part · tap Drag: orbit";
-  else if (selectedParts().length && !playing) hint.textContent = "Drag: orbit · tap ✋ Drag to move part";
+  if (dragMove) hint.textContent = "Drag: " + mode + " part · tap Drag: orbit";
+  else if (multiSelectMode && !playing) hint.textContent = "Multi on: tap parts to add / remove";
+  else if (selectedParts().length && !playing) hint.textContent = "Drag: orbit · tap ✋ Drag to " + mode + " part";
   else hint.textContent = "Drag: orbit · Pinch: zoom · Tap object: select";
 }
+function setMode(next){
+  if (!["move","scale","rotate"].includes(next)) return;
+  mode = next;
+  document.querySelectorAll("#modeBar [data-mode]").forEach(b =>
+    b.classList.toggle("active", b.dataset.mode === mode));
+  renderStepBar(); updateDragReadout(); updateViewportHint();
+}
+function setSnapSize(v){
+  if (![0.1,0.5,1].includes(v)) return;
+  snapSize = v; saveEditorPrefs();
+  document.querySelectorAll("[data-snap]").forEach(b =>
+    b.classList.toggle("active", parseFloat(b.dataset.snap) === snapSize));
+  updateDragReadout();
+}
+const rotateSnapDeg = ()=> snapSize === 0.1 ? 5 : snapSize === 1 ? 30 : 15;
 function setDragMove(on){
   dragMove = !!on && !playing && selectedParts().length>0;
   const btn = $("#dragToggle");
@@ -758,10 +854,20 @@ function updateDragReadout(){
   const parts = selectedParts();
   if (!dragMove || !parts.length || playing){ box.classList.add("hidden"); return; }
   const c = partsCenter(parts);
-  const name = selectedGroupId ? (parts[0].groupName || "Group") : parts[0].name;
+  const name = selectionLabel(parts);
   const lock = dragAxis==="free" ? "" : " · " + dragAxis.toUpperCase() + " only";
-  box.textContent = name + "  X " + c[0].toFixed(1) + "  Y " + c[1].toFixed(1) +
-    "  Z " + c[2].toFixed(1) + lock;
+  let detail;
+  if (mode === "scale"){
+    const s = parts[0].scale;
+    detail = "size " + s[0].toFixed(1) + "×" + s[1].toFixed(1) + "×" + s[2].toFixed(1) +
+      (parts.length>1 ? " (first part)" : "");
+  } else if (mode === "rotate"){
+    const r = parts[0].rot;
+    detail = "rot X " + Math.round(r[0]) + "° Y " + Math.round(r[1]) + "° Z " + Math.round(r[2]) + "°";
+  } else {
+    detail = "X " + c[0].toFixed(1) + "  Y " + c[1].toFixed(1) + "  Z " + c[2].toFixed(1);
+  }
+  box.textContent = name + " · " + mode + "  " + detail + lock + " · snap " + snapSize;
   box.classList.remove("hidden");
 }
 function focusParts(parts){
@@ -817,22 +923,76 @@ function addModel(modelName, specs, origin){
   logOk("Inserted " + modelName + " (" + parts.length + " parts)");
   return gid;
 }
+/* Clone parts with fresh ids, offset by (dx,dz). Grouped sources keep a
+   group (new id per source group); a lone part copied out of a group
+   becomes ungrouped. Returns the new part data (not yet inserted). */
+function clonePartsOffset(parts, dx, dz){
+  const gidMap = new Map();
+  const groupCounts = new Map();
+  for (const p of parts) if (p.groupId) groupCounts.set(p.groupId, (groupCounts.get(p.groupId)||0)+1);
+  const taken = new Set(state.objects.map(o=>o.name));
+  return parts.map(src=>{
+    const c = clone(src);
+    c.id = uid();
+    let nm = src.name+" copy", i = 2;
+    while (taken.has(nm)) nm = src.name+" copy "+(i++);
+    taken.add(nm); c.name = nm;
+    c.pos = [clamp(src.pos[0]+dx,-70,70), src.pos[1], clamp(src.pos[2]+dz,-70,70)];
+    if (src.groupId && groupCounts.get(src.groupId) > 1){
+      if (!gidMap.has(src.groupId)) gidMap.set(src.groupId, "g"+uid());
+      c.groupId = gidMap.get(src.groupId);
+      c.groupName = (src.groupName||"Group")+" copy";
+    } else { c.groupId = null; c.groupName = null; }
+    return c;
+  });
+}
+function insertClones(copies){
+  for (const c of copies){ state.objects.push(c); runtime.set(c.id, createRuntime(c)); }
+  const gids = [...new Set(copies.map(c=>c.groupId).filter(Boolean))];
+  if (copies.length > 1 && gids.length === 1 && copies.every(c=>c.groupId===gids[0]))
+    selectGroup(gids[0]);
+  else selectMany(copies.map(c=>c.id));
+}
 function duplicateSelection(){
   const parts = selectedParts();
   if (!parts.length) return;
   pushHistory();
-  const newGid = selectedGroupId ? "g"+uid() : null;
-  const copies = parts.map(src=>{
-    const c = clone(src);
-    c.id = uid();
-    c.name = uniqueName(src.name+" copy");
-    c.pos = [src.pos[0]+1.8, src.pos[1], src.pos[2]+1.8];
-    if (newGid){ c.groupId = newGid; c.groupName = (src.groupName||"Group")+" copy"; }
-    return c;
-  });
-  for (const c of copies){ state.objects.push(c); runtime.set(c.id, createRuntime(c)); }
-  if (newGid) selectGroup(newGid); else select(copies[0].id);
+  const copies = clonePartsOffset(parts, 1.8, 1.8);
+  insertClones(copies);
   scheduleSave(); logOk("Duplicated " + copies.length + " part(s)");
+}
+function copySelection(){
+  const parts = selectedParts();
+  if (!parts.length){ studioToast("Select a part first, then Copy."); return false; }
+  clipboardParts = parts.map(p=>clone(p));
+  pasteCount = 0;
+  studioToast("Copied " + parts.length + " part(s). Tap Paste to place a copy.");
+  if (openTabName==="explorer") renderSheet("explorer");
+  return true;
+}
+function pasteSelection(){
+  if (!clipboardParts || !clipboardParts.length){
+    studioToast("Nothing copied yet. Select a part and tap Copy."); return false;
+  }
+  pushHistory();
+  pasteCount++;
+  const off = 1.8 * pasteCount;
+  const copies = clonePartsOffset(clipboardParts, off, off);
+  insertClones(copies);
+  scheduleSave(); logOk("Pasted " + copies.length + " part(s)");
+  return true;
+}
+/* Turn the current multi-selection into a named group (existing group
+   system: groupId/groupName on each part). */
+function groupSelection(){
+  const parts = selectedParts();
+  if (parts.length < 2){ studioToast("Select 2 or more parts first (Multi)."); return; }
+  pushHistory();
+  const gid = "g"+uid();
+  const name = uniqueName("Group");
+  for (const p of parts){ p.groupId = gid; p.groupName = name; }
+  selectGroup(gid); scheduleSave();
+  studioToast("Grouped " + parts.length + " parts as " + name + ".");
 }
 function deleteSelection(){
   const parts = selectedParts();
@@ -841,7 +1001,7 @@ function deleteSelection(){
   const ids = new Set(parts.map(p=>p.id));
   for (const p of parts){ const rt = runtime.get(p.id); if (rt){ disposeRuntime(rt); runtime.delete(p.id); } }
   state.objects = state.objects.filter(o=>!ids.has(o.id));
-  selectedId = null; selectedGroupId = null;
+  selectedId = null; selectedGroupId = null; selectedIds.clear();
   refreshSelectionUI(); scheduleSave();
   if (openTabName) renderSheet(openTabName);
   logInfo("Deleted " + parts.length + " part(s)");
@@ -851,8 +1011,8 @@ function ungroupSelection(){
   if (!parts.length) return;
   pushHistory();
   for (const p of parts){ p.groupId = null; p.groupName = null; }
-  selectedGroupId = null; selectedId = parts[0].id;
-  refreshSelectionUI(); scheduleSave();
+  selectMany(parts.map(p=>p.id));
+  scheduleSave();
   if (openTabName) renderSheet(openTabName);
   logOk("Ungrouped " + parts.length + " parts");
 }
@@ -1092,7 +1252,7 @@ function applyTemplate(id){
   pushHistory();
   if (playing) stopPlay();
   state = t.build();
-  selectedId = null; selectedGroupId = null;
+  selectedId = null; selectedGroupId = null; selectedIds.clear();
   rebuildAll(); scheduleSave(); closeSheet();
   camera.target.set(0,1.2,0); camera.radius = 27;
   studioToast(t.label + " template created. Tap Play to test it!");
@@ -1146,6 +1306,10 @@ function renderHome(body){
     fieldHtml("Max players", sliderHtml("maxPlayers", state.game.maxPlayers, 1, 20, 1, v=>Math.round(v))) +
     '<div class="btn-row"><button type="button" class="btn" id="homeSave">Save draft</button>' +
     '<button type="button" class="btn btn-accent" id="homePublish">Publish to Home</button></div>' +
+    '<div class="section-title">Publish thumbnail</div>' +
+    '<p class="hint">Publishing auto-captures the 3D view as the game thumbnail. Frame your world first, or preview the shot here:</p>' +
+    (lastThumbnail ? '<img id="thumbPreview" alt="Publish thumbnail preview" src="'+lastThumbnail+'">' : '') +
+    '<div class="btn-row"><button type="button" class="btn" id="thumbCaptureBtn">Capture thumbnail preview</button></div>' +
     '<div class="section-title">Asset Manager — my models</div>' +
     '<p class="hint">Select a part or group, then save it as a reusable model on this device.</p>' +
     '<div class="btn-row"><button type="button" class="btn" id="saveModelBtn">Save selected as model</button></div>' +
@@ -1179,6 +1343,10 @@ function renderHome(body){
   });
   body.querySelector("#homeSave").addEventListener("click", ()=>saveDraft(true));
   body.querySelector("#homePublish").addEventListener("click", publishWorld);
+  body.querySelector("#thumbCaptureBtn").addEventListener("click", ()=>{
+    closeSheet();
+    setTimeout(()=>{ captureThumbnail(); openSheet("home"); }, 60);
+  });
   body.querySelector("#saveModelBtn").addEventListener("click", ()=>{
     const parts = selectedParts();
     if (!parts.length){ studioToast("Select a part or group first (Explorer)."); return; }
@@ -1236,7 +1404,7 @@ function renderHome(body){
     open.addEventListener("click", ()=>{
       if (!confirm("Open snapshot \""+w.name+"\"? Current world will be replaced (Undo can bring it back).")) return;
       pushHistory(); state = normalizeState(clone(w.state));
-      selectedId=null; selectedGroupId=null; rebuildAll(); scheduleSave(); closeSheet();
+      selectedId=null; selectedGroupId=null; selectedIds.clear(); rebuildAll(); scheduleSave(); closeSheet();
       studioToast("Opened: " + w.name);
     });
     del.addEventListener("click", ()=>{
@@ -1262,7 +1430,7 @@ function renderHome(body){
       if (!parsed || !Array.isArray(parsed.objects)) throw new Error("not a Nexa world code");
       if (!confirm("Import this world? Current world will be replaced (Undo can bring it back).")) return;
       pushHistory(); state = normalizeState(parsed);
-      selectedId=null; selectedGroupId=null; rebuildAll(); scheduleSave(); closeSheet();
+      selectedId=null; selectedGroupId=null; selectedIds.clear(); rebuildAll(); scheduleSave(); closeSheet();
       studioToast("World imported: " + state.projectName);
     } catch(e){ studioToast("Import failed: " + e.message); }
   });
@@ -1284,7 +1452,7 @@ function renderHome(body){
         const parsed = JSON.parse(reader.result);
         if (!parsed || !Array.isArray(parsed.objects)) throw new Error("not a Nexa project file");
         pushHistory(); state = normalizeState(parsed);
-        selectedId=null; selectedGroupId=null; rebuildAll(); scheduleSave(); closeSheet();
+        selectedId=null; selectedGroupId=null; selectedIds.clear(); rebuildAll(); scheduleSave(); closeSheet();
         studioToast("Imported: " + state.projectName);
       } catch(e){ studioToast("Import failed: " + e.message); }
     };
@@ -1295,17 +1463,58 @@ function renderHome(body){
     pushHistory();
     state = normalizeState({ projectName:"My New World", terrainSeed:7, terrainFlat:true, env:defaultEnv(),
       objects:[ newObjectData("playerStart","Spawn Point",[0,0,8],{rot:[0,180,0]}) ] });
-    selectedId=null; selectedGroupId=null; rebuildAll(); scheduleSave(); closeSheet();
+    selectedId=null; selectedGroupId=null; selectedIds.clear(); rebuildAll(); scheduleSave(); closeSheet();
     studioToast("New blank world created.");
   });
 }
+/* Capture the 3D viewport as a 480x270 JPEG thumbnail (centre-cropped).
+   Engine was created with preserveDrawingBuffer:true, so reading the
+   canvas right after a fresh render is reliable. Selection helpers are
+   hidden for the shot. Returns a data URL or null (never throws). */
+function captureThumbnail(){
+  try {
+    selBox.setEnabled(false); selFill.setEnabled(false); selRing.setEnabled(false);
+    scene.render();
+    const src = canvas;
+    if (!src.width || !src.height) return null;
+    const W = 480, H = 270, target = W/H;
+    let sw = src.width, sh = src.height, sx = 0, sy = 0;
+    if (sw/sh > target){ sw = Math.round(sh*target); sx = Math.round((src.width-sw)/2); }
+    else { sh = Math.round(sw/target); sy = Math.round((src.height-sh)/2); }
+    const out = document.createElement("canvas");
+    out.width = W; out.height = H;
+    out.getContext("2d").drawImage(src, sx, sy, sw, sh, 0, 0, W, H);
+    let url = out.toDataURL("image/jpeg", 0.82);
+    if (url.length > 220000) url = out.toDataURL("image/jpeg", 0.6);
+    lastThumbnail = url;
+    logInfo("Thumbnail captured (" + Math.round(url.length*3/4/1024) + " KB).");
+    return url;
+  } catch(e){
+    logWarn("Thumbnail capture failed: " + e.message);
+    return null;
+  }
+}
 function publishWorld(){
   saveDraft(false);
+  const thumbnail = captureThumbnail();
+  /* Backward-compatible bridge: same type + project as before, plus two
+     OPTIONAL additions old app.js safely ignores — top-level `thumbnail`
+     and `project.thumbnail`. To display it, app.js closeStudio only needs:
+       if (project.thumbnail) studioWorld.thumb = project.thumbnail;
+     (thumbHTML already renders world.thumb). The thumbnail is attached to
+     the clone only, so the autosaved draft does not grow. */
+  const project = clone(state);
+  if (thumbnail) project.thumbnail = thumbnail;
   if (window.parent && window.parent !== window){
-    window.parent.postMessage({ type:"nexaplay-studio-publish", project:clone(state) }, "*");
-    logOk("Published to NexaPlay Home: " + state.projectName);
+    window.parent.postMessage(
+      { type:"nexaplay-studio-publish", project, thumbnail: thumbnail || null }, "*");
+    logOk("Published to NexaPlay Home: " + state.projectName +
+      (thumbnail ? " (with thumbnail)" : ""));
   } else {
-    studioToast("Draft saved. Open Studio from NexaPlay Create to publish to Home.");
+    studioToast(thumbnail
+      ? "Draft saved + thumbnail captured. Open Studio from NexaPlay Create to publish to Home."
+      : "Draft saved. Open Studio from NexaPlay Create to publish to Home.");
+    if (openTabName === "home") renderSheet("home");
   }
 }
 
@@ -1409,6 +1618,14 @@ function runCommand(raw){
       }
     }
     else if (cmd==="duplicate") duplicateSelection();
+    else if (cmd==="copy") copySelection();
+    else if (cmd==="paste") pasteSelection();
+    else if (cmd==="group") groupSelection();
+    else if (cmd==="snap"){
+      const v = parseFloat(arg);
+      if ([0.1,0.5,1].includes(v)){ setSnapSize(v); logOk("Snap " + v); }
+      else logWarn("Use: snap 0.1 | 0.5 | 1");
+    }
     else if (cmd==="delete") deleteSelection();
     else if (cmd==="speed"){ state.avatar.walkSpeed = clamp(parseFloat(arg)||7,1,30); scheduleSave(); logOk("Walk speed " + state.avatar.walkSpeed); }
     else if (cmd==="jump"){ state.avatar.jumpPower = clamp(parseFloat(arg)||8.6,1,30); scheduleSave(); logOk("Jump power " + state.avatar.jumpPower); }
@@ -1424,12 +1641,17 @@ function renderExplorer(body){
   const wrap = el(
     '<div class="tree-root">🌍 ' + esc(state.projectName) + ' <span class="tree-tag">' + state.objects.length + ' parts</span></div>' +
     '<div class="sheet-actions">' +
+    '<button type="button" class="btn'+(multiSelectMode?" btn-accent":"")+'" id="multiBtn">＋ Multi: '+(multiSelectMode?"On":"Off")+'</button>' +
+    '<button type="button" class="btn" id="copyBtn">Copy</button>' +
+    '<button type="button" class="btn" id="pasteBtn"'+(clipboardParts?"":" disabled")+'>Paste</button>' +
+    '<button type="button" class="btn" id="groupSelBtn">Group selected</button>' +
     '<button type="button" class="btn" id="groupPickBtn">' + (groupPickMode ? "Cancel grouping" : "Group parts…") + '</button>' +
     (groupPickMode ? '<button type="button" class="btn btn-accent" id="groupMakeBtn">Make group ('+groupPick.size+')</button>' : '') +
     '<button type="button" class="btn" id="dupBtn">Duplicate</button>' +
     '<button type="button" class="btn btn-danger" id="delBtn">Delete</button></div>' +
     (groupPickMode ? '<p class="hint">Tick 2 or more parts, then tap Make group.</p>' :
-      '<p class="hint">Tap to select · eye = show/hide · pencil = rename · double-tap focuses camera.</p>') +
+      multiSelectMode ? '<p class="hint">Multi ON ('+selectedParts().length+' selected): tap parts here or in the 3D view to add / remove. Copy, Paste, Duplicate, Group and Drag all work on the whole selection.</p>' :
+      '<p class="hint">Tap to select · ＋ Multi = tap-to-add many parts · eye = show/hide · pencil = rename · double-tap focuses camera.</p>') +
     '<div id="tree"></div>'
   );
   body.appendChild(wrap);
@@ -1449,14 +1671,23 @@ function renderExplorer(body){
   });
   wrap.querySelector("#dupBtn").addEventListener("click", duplicateSelection);
   wrap.querySelector("#delBtn").addEventListener("click", deleteSelection);
+  wrap.querySelector("#multiBtn").addEventListener("click", ()=>{
+    setMultiSelectMode(!multiSelectMode); renderSheet("explorer");
+  });
+  wrap.querySelector("#copyBtn").addEventListener("click", copySelection);
+  wrap.querySelector("#pasteBtn").addEventListener("click", pasteSelection);
+  wrap.querySelector("#groupSelBtn").addEventListener("click", groupSelection);
   const tree = wrap.querySelector("#tree");
   const seenGroups = [];
   for (const o of state.objects) if (o.groupId && !seenGroups.includes(o.groupId)) seenGroups.push(o.groupId);
   const partRow = (o, inGroup)=>{
     const row = document.createElement("div");
-    row.className = "tree-item" + (inGroup?" in-group":"") + (o.id===selectedId?" selected":"") + (o.visible?"":" is-hidden");
+    const isSel = selectedGroupId ? o.groupId===selectedGroupId : selectedIds.has(o.id);
+    row.className = "tree-item" + (inGroup?" in-group":"") + (isSel?" selected":"") + (o.visible?"":" is-hidden");
+    row.dataset.partId = o.id;
     row.innerHTML =
-      (groupPickMode ? '<input type="checkbox" '+(groupPick.has(o.id)?"checked":"")+'>' : '') +
+      (groupPickMode ? '<input type="checkbox" '+(groupPick.has(o.id)?"checked":"")+'>' :
+        multiSelectMode ? '<span class="multi-check'+(isSel?" on":"")+'">'+(isSel?"✓":"＋")+'</span>' : '') +
       '<span class="glyph">'+(o.shape==="wedge"?"◣":(TYPES[o.type]||TYPES.cube).glyph)+'</span>' +
       '<span class="tree-name">'+esc(o.name)+'</span>' +
       (o.tag ? '<span class="tree-tag">'+esc(o.tag)+'</span>' : '') +
@@ -1470,7 +1701,8 @@ function renderExplorer(body){
     });
     row.addEventListener("click", e=>{
       if (e.target.closest("button,input")) return;
-      select(o.id);
+      if (multiSelectMode && !groupPickMode) toggleSelect(o.id);
+      else select(o.id);
     });
     row.addEventListener("dblclick", ()=>focusParts([o]));
     eyeBtn.addEventListener("click", ()=>{
@@ -1496,6 +1728,14 @@ function renderExplorer(body){
     const [renameBtn, eyeBtn] = head.querySelectorAll("button");
     head.addEventListener("click", e=>{
       if (e.target.closest("button")) return;
+      if (multiSelectMode && !groupPickMode){
+        const allIn = parts.every(p=>selectedIds.has(p.id)) && !selectedGroupId;
+        if (selectedGroupId){ for (const p of groupParts(selectedGroupId)) selectedIds.add(p.id); selectedGroupId = null; }
+        for (const p of parts){ if (allIn) selectedIds.delete(p.id); else selectedIds.add(p.id); }
+        selectedId = [...selectedIds].pop() || null;
+        refreshSelectionUI(); renderSheet("explorer");
+        return;
+      }
       if (gid===selectedGroupId){
         if (collapsedGroups.has(gid)) collapsedGroups.delete(gid); else collapsedGroups.add(gid);
         renderSheet("explorer");
@@ -1587,6 +1827,38 @@ function renderEdit(body){
     body.querySelector("#groupDel").addEventListener("click", deleteSelection);
     return;
   }
+  if (parts.length > 1){
+    body.appendChild(el(
+      '<div class="type-line">＋ ' + parts.length + ' parts selected</div>' +
+      '<p class="hint">' + parts.map(p=>esc(p.name)).join(" · ") +
+      '<br>Close this sheet and use Move / Scale / Rotate + ✋ Drag to transform them together.</p>' +
+      '<div class="section-title">Apply to all parts</div>' +
+      fieldHtml("Colour", '<div class="color-row"><input type="color" id="multiColor" value="#7c3aed"></div>') +
+      fieldHtml("Material", '<select id="multiMaterial">' + Object.keys(MATERIALS).map(m =>
+        '<option value="'+m+'">'+MATERIALS[m].label+'</option>').join("") + '</select>') +
+      '<div class="btn-row"><button type="button" class="btn" id="multiFocus">Focus camera</button>' +
+      '<button type="button" class="btn" id="multiGroup">Group these</button></div>' +
+      '<div class="btn-row"><button type="button" class="btn" id="multiCopy">Copy</button>' +
+      '<button type="button" class="btn" id="multiPaste">Paste</button>' +
+      '<button type="button" class="btn" id="multiDup">Duplicate</button></div>' +
+      '<div class="btn-row"><button type="button" class="btn btn-danger" id="multiDel">Delete all</button></div>'
+    ));
+    body.querySelector("#multiColor").addEventListener("input", e=>{
+      for (const p of parts){ p.color = e.target.value; const rt=runtime.get(p.id); if (rt) applyData(rt); }
+      scheduleSave();
+    });
+    body.querySelector("#multiMaterial").addEventListener("change", e=>{
+      pushHistory(); applyMaterialTo(parts, e.target.value); scheduleSave();
+      studioToast(MATERIALS[e.target.value].label + " applied to " + parts.length + " parts.");
+    });
+    body.querySelector("#multiFocus").addEventListener("click", ()=>{ focusParts(parts); closeSheet(); });
+    body.querySelector("#multiGroup").addEventListener("click", groupSelection);
+    body.querySelector("#multiCopy").addEventListener("click", copySelection);
+    body.querySelector("#multiPaste").addEventListener("click", pasteSelection);
+    body.querySelector("#multiDup").addEventListener("click", duplicateSelection);
+    body.querySelector("#multiDel").addEventListener("click", deleteSelection);
+    return;
+  }
   const d = parts[0];
   const label = d.shape==="wedge" ? "Wedge" : (TYPES[d.type]||TYPES.cube).label;
   const isLight = d.type==="pointLight" || d.type==="spotLight";
@@ -1628,8 +1900,17 @@ function renderEdit(body){
   h += '<label class="check-row"><input type="checkbox" id="inspVisible"'+(d.visible?" checked":"")+'> Visible</label>';
   h += '<label class="check-row"><input type="checkbox" id="inspShadow"'+(d.castShadow?" checked":"")+'> Cast shadow</label>';
   h += '<div class="section-title">Script Block (no code)</div>';
-  h += fieldHtml("When player touches this part", '<select id="scriptBlockAction">' +
+  h += fieldHtml("Event — when it runs", '<select id="scriptBlockEvent">' +
+    SCRIPT_EVENTS.map(a=>'<option value="'+a[0]+'"'+((d.scriptBlock.event||"touch")===a[0]?" selected":"")+'>'+a[1]+'</option>').join("") + '</select>');
+  h += fieldHtml("Action — what happens", '<select id="scriptBlockAction">' +
     SCRIPT_ACTIONS.map(a=>'<option value="'+a[0]+'"'+(d.scriptBlock.action===a[0]?" selected":"")+'>'+a[1]+'</option>').join("") + '</select>');
+  h += '<div id="scriptTimerFields"'+((d.scriptBlock.event==="timer")?"":' class="hidden"')+'>' +
+    fieldHtml("Timer — every how many seconds", '<input type="number" id="scriptBlockSeconds" min="1" max="300" value="'+(d.scriptBlock.seconds||5)+'" style="width:100%">') +
+    '<label class="check-row"><input type="checkbox" id="scriptBlockRepeat"'+(d.scriptBlock.repeat!==false?" checked":"")+'> Repeat (off = run once)</label></div>';
+  h += '<p class="hint" id="scriptEventHint">' +
+    (d.scriptBlock.event==="join" ? "Runs once when the game starts — good for a welcome message." :
+     d.scriptBlock.event==="timer" ? "Runs on a timer in Play, no touching needed." :
+     "Runs when the player steps on this part.") + '</p>';
   h += fieldHtml("Coins amount", '<input type="number" id="scriptBlockValue" min="1" max="999" value="'+(d.scriptBlock.value||5)+'" style="width:100%">');
   h += fieldHtml("Message text", '<input type="text" id="scriptBlockText" placeholder="e.g. You win!" style="width:100%">');
   h += '<div class="section-title">Script Editor (JavaScript, runs in Play)</div>';
@@ -1700,6 +1981,18 @@ function renderEdit(body){
   body.querySelector("#inspAnchored").addEventListener("change", e=>{ d.anchored = e.target.checked; scheduleSave(); });
   body.querySelector("#inspVisible").addEventListener("change", e=>{ d.visible = e.target.checked; apply(); scheduleSave(); });
   body.querySelector("#inspShadow").addEventListener("change", e=>{ d.castShadow = e.target.checked; apply(); scheduleSave(); });
+  body.querySelector("#scriptBlockEvent").addEventListener("change", e=>{
+    d.scriptBlock.event = e.target.value; scheduleSave();
+    logInfo("Script block event on " + d.name + ": " + e.target.value);
+    renderSheet("edit");
+  });
+  body.querySelector("#scriptBlockSeconds").addEventListener("change", e=>{
+    d.scriptBlock.seconds = clamp(parseInt(e.target.value,10)||5,1,300);
+    e.target.value = d.scriptBlock.seconds; scheduleSave();
+  });
+  body.querySelector("#scriptBlockRepeat").addEventListener("change", e=>{
+    d.scriptBlock.repeat = e.target.checked; scheduleSave();
+  });
   body.querySelector("#scriptBlockAction").addEventListener("change", e=>{
     pushHistory(); d.scriptBlock.action = e.target.value; scheduleSave();
     logInfo("Script block on " + d.name + ": " + e.target.value);
@@ -1839,12 +2132,18 @@ function renderView(body){
     '<label class="check-row"><input type="checkbox" id="gridOn"'+(env.grid?" checked":"")+'> Editor grid</label>' +
     fieldHtml("Graphics quality", '<div class="chip-row">' +
       ["low","medium","high"].map(q=>'<button type="button" class="chip'+(env.preset===q?" active":"")+'" data-quality="'+q+'">'+q[0].toUpperCase()+q.slice(1)+'</button>').join("") + '</div>') +
+    '<div class="section-title">Editor snap</div>' +
+    '<p class="hint">How far Move / Scale drags and steps jump. Rotate snap: 0.1 → 5°, 0.5 → 15°, 1 → 30°.</p>' +
+    '<div class="chip-row">' +
+      [0.1,0.5,1].map(v=>'<button type="button" class="chip'+(snapSize===v?" active":"")+'" data-snap="'+v+'">Snap '+v+'</button>').join("") + '</div>' +
     '<div class="section-title">Terrain</div>' +
     '<div class="chip-row">' +
       [["off","Off"],["raise","Raise"],["lower","Lower"],["paint","Paint"]].map(t =>
         '<button type="button" class="chip'+(terrainTool===t[0]?" active":"")+'" data-terrain="'+t[0]+'">'+t[1]+'</button>').join("") + '</div>' +
     '<p class="hint">Pick Raise / Lower / Paint, close this sheet, then tap the ground. Or apply at the camera centre:</p>' +
-    fieldHtml("Brush size", sliderHtml("brush", brushSize, 2, 12, 1, v=>Math.round(v)+" m")) +
+    fieldHtml("Brush size", sliderHtml("brush", brushSize, 1, 16, 1, v=>Math.round(v)+" m")) +
+    '<div class="chip-row">' +
+      [2,4,8,12,16].map(v=>'<button type="button" class="chip'+(brushSize===v?" active":"")+'" data-brush="'+v+'">'+v+' m</button>').join("") + '</div>' +
     fieldHtml("Paint colour", '<div class="color-row"><input type="color" id="paintColor" value="'+paintColor+'"></div>') +
     '<div class="btn-row"><button type="button" class="btn" id="brushCentre">Apply at centre</button>' +
     '<button type="button" class="btn" id="terrainReset">Reset terrain</button></div>' +
@@ -1856,7 +2155,9 @@ function renderView(body){
   body.querySelectorAll("[data-slider]").forEach(inp => inp.addEventListener("input", ()=>{
     const key = inp.dataset.slider, v = parseFloat(inp.value);
     if (key==="fog") state.env.fog = v/1000;
-    else if (key==="brush") brushSize = v;
+    else if (key==="brush"){ brushSize = v; saveEditorPrefs();
+      body.querySelectorAll("[data-brush]").forEach(b =>
+        b.classList.toggle("active", parseFloat(b.dataset.brush)===brushSize)); }
     else state.env[key] = v;
     const valEl = body.querySelector('[data-val="'+key+'"]');
     if (valEl){
@@ -1886,6 +2187,13 @@ function renderView(body){
   body.querySelectorAll("[data-terrain]").forEach(b => b.addEventListener("click", ()=>{
     terrainTool = b.dataset.terrain; renderSheet("view");
     if (terrainTool!=="off") studioToast("Terrain " + terrainTool + " armed — close sheet and tap the ground.");
+  }));
+  body.querySelectorAll("[data-snap]").forEach(b => b.addEventListener("click", ()=>{
+    setSnapSize(parseFloat(b.dataset.snap));
+    studioToast("Snap " + snapSize + " — drags and steps jump by " + snapSize + ".");
+  }));
+  body.querySelectorAll("[data-brush]").forEach(b => b.addEventListener("click", ()=>{
+    brushSize = parseFloat(b.dataset.brush); saveEditorPrefs(); renderSheet("view");
   }));
   body.querySelector("#paintColor").addEventListener("input", e=>{ paintColor = e.target.value; });
   body.querySelector("#brushCentre").addEventListener("click", ()=>{
@@ -1956,18 +2264,22 @@ function bindHoldRepeat(btn, fn){
 /* ----- Transform step bar ----- */
 function renderStepBar(){
   const bar = $("#stepBar");
+  const parts = selectedParts();
   const axes = ["X","Y","Z"];
   let h = "";
   if (mode==="move") h = axes.map(a =>
     '<button type="button" data-xform="move:'+a+':-1">'+a+'−</button><button type="button" data-xform="move:'+a+':1">'+a+'+</button>').join("");
   else if (mode==="scale") h = axes.map(a =>
     '<button type="button" data-xform="scale:'+a+':-1">'+a+'−</button><button type="button" data-xform="scale:'+a+':1">'+a+'+</button>').join("");
-  else h = (selectedGroupId ? ["Y"] : axes).map(a =>
+  else h = (parts.length>1 ? ["Y"] : axes).map(a =>
     '<button type="button" data-xform="rotate:'+a+':-1">'+a+'⟲</button><button type="button" data-xform="rotate:'+a+':1">'+a+'⟳</button>').join("");
-  h += '<button type="button" data-xform="dup">Copy</button><button type="button" data-xform="del">Del</button>';
+  h += '<button type="button" data-xform="copy">Copy</button><button type="button" data-xform="paste">Paste</button>' +
+       '<button type="button" data-xform="dup">Dup</button><button type="button" data-xform="del">Del</button>';
   bar.innerHTML = h;
   bar.querySelectorAll("[data-xform]").forEach(b => bindHoldRepeat(b, isFirst => {
     const [op, axis, dir] = b.dataset.xform.split(":");
+    if (op==="copy"){ if (isFirst) copySelection(); return; }
+    if (op==="paste"){ if (isFirst) pasteSelection(); return; }
     if (op==="dup"){ if (isFirst) duplicateSelection(); return; }
     if (op==="del"){ if (isFirst) deleteSelection(); return; }
     transformSelection(op, axis, parseInt(dir,10), !isFirst);
@@ -1979,7 +2291,7 @@ function transformSelection(op, axis, dir, skipHistory){
   if (!skipHistory) pushHistory();
   const ai = "XYZ".indexOf(axis);
   if (op==="move"){
-    for (const d of parts){ d.pos[ai] = Math.round((d.pos[ai]+dir*0.5)*100)/100; }
+    for (const d of parts){ d.pos[ai] = Math.round((d.pos[ai]+dir*snapSize)*100)/100; }
   } else if (op==="scale"){
     if (parts.length>1){
       const c = partsCenter(parts), f = dir>0 ? 1.15 : 1/1.15;
@@ -1988,20 +2300,22 @@ function transformSelection(op, axis, dir, skipHistory){
         d.scale[ai] = Math.max(0.05, d.scale[ai]*f);
       }
     } else {
-      parts[0].scale[ai] = Math.max(0.05, Math.round((parts[0].scale[ai]+dir*0.25)*100)/100);
+      const step = snapSize===0.1 ? 0.1 : 0.25;
+      parts[0].scale[ai] = Math.max(0.05, Math.round((parts[0].scale[ai]+dir*step)*100)/100);
     }
   } else if (op==="rotate"){
+    const deg = dir * rotateSnapDeg();
     if (parts.length>1 && axis==="Y"){
-      const c = partsCenter(parts), a = rad(dir*15);
+      const c = partsCenter(parts), a = rad(deg);
       const cos = Math.cos(a), sin = Math.sin(a);
       for (const d of parts){
         const dx = d.pos[0]-c[0], dz = d.pos[2]-c[2];
         d.pos[0] = c[0] + dx*cos + dz*sin;
         d.pos[2] = c[2] - dx*sin + dz*cos;
-        d.rot[1] = (d.rot[1] + dir*15) % 360;
+        d.rot[1] = (d.rot[1] + deg) % 360;
       }
     } else {
-      parts[0].rot[ai] = (parts[0].rot[ai] + dir*15) % 360;
+      for (const d of parts) d.rot[ai] = (d.rot[ai] + deg) % 360;
     }
   }
   for (const d of parts){ const rt=runtime.get(d.id); if (rt) applyData(rt); }
@@ -2083,6 +2397,10 @@ let coinsCollected = 0, coinsTotal = 0, health = 100;
 let respawnPoint = null, spawnPoint = null;
 const collectedCoins = new Set(), firedBlocks = new Set(), soundCooldown = new Map();
 let playScripts = [], playTime = 0, editorCamState = null;
+let scriptTimers = [];   // { data, nextAt } for timer/join script blocks
+let scriptEventsFired = 0;
+let scriptClockStart = 0; // wall-clock: "every 5 seconds" means real seconds,
+                          // even when a slow phone caps the frame dt
 let doorStates = [], fallingParts = [];
 function showToast(msg){
   const t = $("#toast");
@@ -2113,6 +2431,56 @@ function findSpawn(){
   const s = state.objects.find(o=>o.type==="playerStart" || o.tag==="spawn");
   if (s) return { x:s.pos[0], y:Math.max(groundHeightAt(s.pos[0],s.pos[2]), s.pos[1]||0), z:s.pos[2], yaw:rad(s.rot[1]||0) };
   return { x:0, y:groundHeightAt(0,8), z:8, yaw:Math.PI };
+}
+/* Run one script block's action. Shared by touch / timer / join events.
+   Returns "respawned" when the player was moved (caller should stop). */
+function fireScriptBlock(d, source){
+  const sb = d.scriptBlock;
+  if (!sb || sb.action==="none" || !player) return null;
+  scriptEventsFired++;
+  logInfo("Script block [" + source + "] " + d.name + ": " + sb.action);
+  const p = player.mesh.position;
+  if (sb.action==="coins"){
+    coinsCollected += sb.value||5; updateHud(); playTone(880,0.2);
+    showToast("+" + (sb.value||5) + " coins!");
+  } else if (sb.action==="message"){
+    showToast(sb.text || d.name);
+  } else if (sb.action==="teleportSpawn"){
+    p.set(spawnPoint.x, spawnPoint.y+0.1, spawnPoint.z); player.velY = 0;
+    showToast("Teleported to spawn"); playTone(600,0.2);
+  } else if (sb.action==="kill"){
+    health = 0; updateHud(); respawn(sb.text || "Respawned");
+    return "respawned";
+  } else if (sb.action==="win"){
+    showToast("🏆 " + (sb.text || "You win!")); playTone(784,0.3);
+    setTimeout(()=>playTone(1046,0.4), 220);
+    logOk("Win triggered by " + d.name);
+  }
+  return null;
+}
+function scheduleScriptEvents(){
+  scriptTimers = [];
+  scriptEventsFired = 0;
+  scriptClockStart = performance.now();
+  for (const d of state.objects){
+    const sb = d.scriptBlock;
+    if (!d.visible || !sb || sb.action==="none") continue;
+    if (sb.event==="join") scriptTimers.push({ data:d, nextAt:0.7, once:true, source:"join" });
+    else if (sb.event==="timer")
+      scriptTimers.push({ data:d, nextAt:clamp(sb.seconds||5,1,300),
+        once:sb.repeat===false, source:"timer" });
+  }
+  if (scriptTimers.length)
+    logInfo(scriptTimers.length + " timer/join script block(s) armed.");
+}
+function updateScriptEvents(){
+  const elapsed = (performance.now() - scriptClockStart) / 1000;
+  for (const t of scriptTimers){
+    if (elapsed < t.nextAt) continue;
+    const sb = t.data.scriptBlock;
+    t.nextAt = t.once ? Infinity : elapsed + clamp(sb.seconds||5,1,300);
+    if (fireScriptBlock(t.data, t.source) === "respawned") return;
+  }
 }
 function startPlay(withBot){
   if (playing) return;
@@ -2151,6 +2519,7 @@ function startPlay(withBot){
   fallingParts = state.objects.filter(o=>!o.anchored && o.visible)
     .map(d=>({ data:d, velY:0 }));
   compileScripts();
+  scheduleScriptEvents();
   $("#playHud").classList.remove("hidden");
   $("#viewportHint").classList.add("hidden");
   const btn = $("#playBtn");
@@ -2164,7 +2533,7 @@ function stopPlay(){
   playing = false; serverTest = false;
   if (player){ disposeCharacter(player.char); player = null; }
   if (bot){ disposeCharacter(bot.char); bot = null; }
-  playScripts = []; doorStates = []; fallingParts = [];
+  playScripts = []; doorStates = []; fallingParts = []; scriptTimers = [];
   for (const rt of runtime.values()){
     applyData(rt);
     for (const m of rt.markerMeshes) m.setEnabled(true);
@@ -2357,26 +2726,13 @@ function checkTouchBehaviours(p){
       if (playTime-last > 1.2){ soundCooldown.set(d.id, playTime); playTone(d.tagData.tone||660); }
     }
     const sb = d.scriptBlock;
-    if (sb && sb.action!=="none" && !firedBlocks.has(d.id)){
+    /* timer/join blocks never fire on touch */
+    if (sb && sb.action!=="none" && (!sb.event || sb.event==="touch") && !firedBlocks.has(d.id)){
       firedBlocks.add(d.id);
-      if (sb.action==="coins"){
-        coinsCollected += sb.value||5; updateHud(); playTone(880,0.2);
-        showToast("+" + (sb.value||5) + " coins!");
-        setTimeout(()=>firedBlocks.delete(d.id), 4000);
-      } else if (sb.action==="message"){
-        showToast(sb.text || d.name);
-        setTimeout(()=>firedBlocks.delete(d.id), 4000);
-      } else if (sb.action==="teleportSpawn"){
-        p.set(spawnPoint.x, spawnPoint.y+0.1, spawnPoint.z); player.velY = 0;
-        showToast("Teleported to spawn"); playTone(600,0.2);
-        setTimeout(()=>firedBlocks.delete(d.id), 1500);
-      } else if (sb.action==="kill"){
-        health = 0; updateHud(); respawn(sb.text || "Respawned"); return;
-      } else if (sb.action==="win"){
-        showToast("🏆 " + (sb.text || "You win!")); playTone(784,0.3);
-        setTimeout(()=>playTone(1046,0.4), 220);
-        logOk("Win triggered by " + d.name);
-      }
+      const cooldown = sb.action==="teleportSpawn" ? 1500 :
+        (sb.action==="coins" || sb.action==="message") ? 4000 : 0;
+      if (cooldown) setTimeout(()=>firedBlocks.delete(d.id), cooldown);
+      if (fireScriptBlock(d, "touch") === "respawned") return;
     }
   }
 }
@@ -2424,6 +2780,7 @@ function updateBot(dt){
 }
 function runPlayScripts(dt, input){
   playTime += dt;
+  updateScriptEvents();
   for (const s of playScripts){
     if (s.dead) continue;
     try { s.fn(s.obj, dt, playTime, input, m=>logInfo("["+s.data.name+"] "+m)); }
@@ -2445,6 +2802,8 @@ window.addEventListener("keydown", e=>{
   if ((e.ctrlKey||e.metaKey) && e.code==="KeyZ" && !e.shiftKey){ e.preventDefault(); undo(); }
   else if ((e.ctrlKey||e.metaKey) && (e.code==="KeyY" || (e.shiftKey && e.code==="KeyZ"))){ e.preventDefault(); redo(); }
   else if ((e.ctrlKey||e.metaKey) && e.code==="KeyD"){ e.preventDefault(); duplicateSelection(); }
+  else if ((e.ctrlKey||e.metaKey) && e.code==="KeyC"){ e.preventDefault(); copySelection(); }
+  else if ((e.ctrlKey||e.metaKey) && e.code==="KeyV"){ e.preventDefault(); pasteSelection(); }
   else if (e.code==="Delete" || e.code==="Backspace") deleteSelection();
 });
 window.addEventListener("keyup", e=>{ keys[e.code] = false; });
@@ -2483,20 +2842,26 @@ window.addEventListener("keyup", e=>{ keys[e.code] = false; });
       const meta = pick.pickedMesh.metadata;
       if (meta && meta.terrain){
         if (terrainTool!=="off" && pick.pickedPoint) applyTerrainBrush(pick.pickedPoint.x, pick.pickedPoint.z);
-        else select(null);
+        else if (!multiSelectMode) select(null);
         return;
       }
-      if (meta && meta.id){ select(meta.id); return; }
+      if (meta && meta.id){
+        if (multiSelectMode) toggleSelect(meta.id); else select(meta.id);
+        return;
+      }
     }
-    select(null);
+    if (!multiSelectMode) select(null);
   });
 })();
 
-/* ----- Drag-to-move selected part (Drag toggle ON; camera detached) -----
-   One finger anywhere on the canvas slides the selection on a horizontal
-   plane through its centre, snapped to 0.5. Axis lock: Free / X / Z move
-   on that plane; Y uses vertical finger movement for height. One Undo
-   entry per drag gesture. Tap (no movement) still selects via picking. */
+/* ----- Drag transform (Drag toggle ON; camera detached) -----
+   One finger anywhere on the canvas transforms the selection in the
+   current mode: Move slides on a horizontal plane through its centre
+   (axis lock Free/X/Z, Y = vertical finger for height), Scale grows /
+   shrinks (right/up = bigger; axis lock scales one axis, Free uniform),
+   Rotate spins (Free/Y around Y, X/Z tilt). All snapped (snapSize;
+   rotate 5/15/30 deg), live readout, ONE Undo entry per gesture.
+   Tap (no movement) still selects via picking. */
 (function setupDragMove(){
   let drag = null;
   const planePoint = (clientX, clientY, planeY)=>{
@@ -2508,13 +2873,15 @@ window.addEventListener("keyup", e=>{ keys[e.code] = false; });
     if (t <= 0) return null;
     return ray.origin.add(ray.direction.scale(t));
   };
-  const syncEditPosInputs = ()=>{
-    if (openTabName !== "edit" || selectedGroupId) return;
+  const syncEditInputs = ()=>{
+    if (openTabName !== "edit" || selectedGroupId || selectedParts().length !== 1) return;
     const d = getData(selectedId); if (!d) return;
-    document.querySelectorAll('[data-vec="pos"]').forEach(inp => {
-      inp.value = +d.pos[+inp.dataset.axis].toFixed(3);
-    });
+    for (const key of ["pos","scale","rot"])
+      document.querySelectorAll('[data-vec="'+key+'"]').forEach(inp => {
+        inp.value = +d[key][+inp.dataset.axis].toFixed(3);
+      });
   };
+  const snapVal = v => Math.round(v / snapSize) * snapSize;
   canvas.addEventListener("pointerdown", e=>{
     if (!dragMove || playing) return;
     if (e.button !== undefined && e.button > 0) return;
@@ -2523,57 +2890,104 @@ window.addEventListener("keyup", e=>{ keys[e.code] = false; });
     if (drag){ drag = null; return; } /* second finger: stop dragging */
     const centre = partsCenter(parts);
     const start = planePoint(e.clientX, e.clientY, centre[1]);
-    if (!start) return;
+    if (!start && mode === "move" && dragAxis !== "y") return;
     drag = {
-      pointerId: e.pointerId, planeY: centre[1], startPoint: start,
-      startClientY: e.clientY,
-      startPos: parts.map(d => ({ id:d.id, pos:d.pos.slice() })),
+      pointerId: e.pointerId, mode, axis: dragAxis,
+      planeY: centre[1], startPoint: start, centre,
+      startClientX: e.clientX, startClientY: e.clientY,
+      start: parts.map(d => ({ id:d.id, pos:d.pos.slice(),
+        scale:d.scale.slice(), rot:d.rot.slice() })),
       historyPushed: false, moved: false,
     };
     try { canvas.setPointerCapture(e.pointerId); } catch(err){}
   });
   canvas.addEventListener("pointermove", e=>{
     if (!drag || e.pointerId !== drag.pointerId || playing) return;
-    let dx = 0, dy = 0, dz = 0;
-    if (dragAxis === "y"){
-      const perPx = Math.max(0.02, camera.radius * 0.0012);
-      dy = -(e.clientY - drag.startClientY) * perPx;
-    } else {
-      const now = planePoint(e.clientX, e.clientY, drag.planeY);
-      if (!now) return;
-      dx = now.x - drag.startPoint.x;
-      dz = now.z - drag.startPoint.z;
-      if (dragAxis === "x") dz = 0;
-      if (dragAxis === "z") dx = 0;
-    }
-    const snap = v => Math.round(v*2)/2;
-    dx = snap(dx); dy = snap(dy); dz = snap(dz);
-    if (!dx && !dy && !dz){
-      if (!drag.moved) return;
+    const px = e.clientX - drag.startClientX;
+    const py = e.clientY - drag.startClientY;
+    /* Compute the gesture amount first; below the snap threshold nothing
+       changes and no Undo entry is created (a tap stays a tap). */
+    let apply = null;
+    if (drag.mode === "move"){
+      let dx = 0, dy = 0, dz = 0;
+      if (drag.axis === "y"){
+        const perPx = Math.max(0.02, camera.radius * 0.0012);
+        dy = -py * perPx;
+      } else {
+        const now = planePoint(e.clientX, e.clientY, drag.planeY);
+        if (!now || !drag.startPoint) return;
+        dx = now.x - drag.startPoint.x;
+        dz = now.z - drag.startPoint.z;
+        if (drag.axis === "x") dz = 0;
+        if (drag.axis === "z") dx = 0;
+      }
+      dx = snapVal(dx); dy = snapVal(dy); dz = snapVal(dz);
+      if (!dx && !dy && !dz && !drag.moved) return;
+      apply = (d, s)=>{
+        d.pos[0] = clamp(s.pos[0] + dx, -70, 70);
+        d.pos[1] = clamp(s.pos[1] + dy, -5, 80);
+        d.pos[2] = clamp(s.pos[2] + dz, -70, 70);
+      };
+    } else if (drag.mode === "scale"){
+      /* Drag right / up = bigger, left / down = smaller. The resulting
+         size is snapped to snapSize; axis lock scales only that axis
+         (Free = uniform). Groups/multi scale around their centre. */
+      const raw = 1 + (px - py) / 220;
+      const axes = drag.axis === "free" ? [0,1,2] : ["xyz".indexOf(drag.axis)];
+      const ref = drag.start[0].scale[axes[0]];
+      const snappedRef = Math.max(snapSize, snapVal(ref * clamp(raw, 0.1, 8)));
+      const factor = clamp(snappedRef / ref, 0.05, 10);
+      if (Math.abs(factor - 1) < 1e-6 && !drag.moved) return;
+      const c = drag.centre;
+      apply = (d, s)=>{
+        for (const ai of axes){
+          d.scale[ai] = clamp(s.scale[ai] * factor, 0.05, 60);
+          if (drag.start.length > 1)
+            d.pos[ai] = clamp(c[ai] + (s.pos[ai] - c[ai]) * factor, -70, 70);
+        }
+      };
+    } else { /* rotate */
+      /* Horizontal drag spins: Free/Y = around Y (groups orbit their
+         centre), X/Z locks tilt around that axis. Snapped to
+         5/15/30 degrees following the snap setting. */
+      const step = rotateSnapDeg();
+      const deg = Math.round((px * 0.5) / step) * step;
+      if (!deg && !drag.moved) return;
+      const ai = drag.axis === "x" ? 0 : drag.axis === "z" ? 2 : 1;
+      const c = drag.centre, a = rad(deg);
+      const cos = Math.cos(a), sin = Math.sin(a);
+      apply = (d, s)=>{
+        d.rot[ai] = (s.rot[ai] + deg) % 360;
+        if (ai === 1 && drag.start.length > 1){
+          const dx = s.pos[0] - c[0], dz = s.pos[2] - c[2];
+          d.pos[0] = clamp(c[0] + dx*cos + dz*sin, -70, 70);
+          d.pos[2] = clamp(c[2] - dx*sin + dz*cos, -70, 70);
+        }
+      };
     }
     if (!drag.historyPushed){ pushHistory(); drag.historyPushed = true; }
     drag.moved = true;
-    for (const s of drag.startPos){
+    for (const s of drag.start){
       const d = getData(s.id); if (!d) continue;
-      d.pos[0] = clamp(s.pos[0] + dx, -70, 70);
-      d.pos[1] = clamp(s.pos[1] + dy, -5, 80);
-      d.pos[2] = clamp(s.pos[2] + dz, -70, 70);
+      apply(d, s);
       const rt = runtime.get(d.id); if (rt) applyData(rt);
     }
-    updateDragReadout(); syncEditPosInputs();
+    updateDragReadout(); syncEditInputs();
   });
   const endDrag = e=>{
     if (!drag || e.pointerId !== drag.pointerId) return;
-    const wasMoved = drag.moved;
+    const wasMoved = drag.moved, doneMode = drag.mode;
     drag = null;
     if (wasMoved){
-      scheduleSave(); updateDragReadout(); syncEditPosInputs();
+      scheduleSave(); updateDragReadout(); syncEditInputs();
       const parts = selectedParts();
       if (parts.length){
         const c = partsCenter(parts);
-        logInfo("Moved " + (selectedGroupId ? (parts[0].groupName||"Group") : parts[0].name) +
-          " to X " + c[0].toFixed(1) + " Y " + c[1].toFixed(1) + " Z " + c[2].toFixed(1));
+        logInfo(doneMode[0].toUpperCase() + doneMode.slice(1) + " drag: " +
+          selectionLabel(parts) + " at X " + c[0].toFixed(1) +
+          " Y " + c[1].toFixed(1) + " Z " + c[2].toFixed(1));
       }
+      if (openTabName === "edit") renderSheet("edit");
     }
   };
   canvas.addEventListener("pointerup", endDrag);
@@ -2644,16 +3058,26 @@ function wireUI(){
     b.addEventListener("click", ()=>openSheet(b.dataset.tab)));
   $("#sheetClose").addEventListener("click", closeSheet);
   document.querySelectorAll("#modeBar [data-mode]").forEach(b => b.addEventListener("click", ()=>{
-    mode = b.dataset.mode;
-    document.querySelectorAll("#modeBar [data-mode]").forEach(x=>x.classList.toggle("active", x===b));
-    renderStepBar();
+    setMode(b.dataset.mode);
+    if (dragMove) studioToast("Drag mode: " + mode + " — slide one finger to " + mode + " the selection.");
   }));
   $("#dragToggle").addEventListener("click", ()=>{
     setDragMove(!dragMove);
-    if (dragMove) studioToast("Drag ON — slide one finger to move the part. Tap Drag again for orbit/zoom.");
+    if (dragMove) studioToast("Drag ON (" + mode + ") — slide one finger to " + mode +
+      " the selection. Tap Drag again for orbit/zoom.");
   });
   document.querySelectorAll("#axisBar button").forEach(b =>
     b.addEventListener("click", ()=>setDragAxis(b.dataset.axis)));
+  const multiBtn = $("#multiToggle");
+  if (multiBtn) multiBtn.addEventListener("click", ()=>{
+    setMultiSelectMode(!multiSelectMode);
+    studioToast(multiSelectMode
+      ? "Multi ON — tap parts in the 3D view or Explorer to add / remove."
+      : "Multi OFF — tap selects one part.");
+    if (openTabName==="explorer") renderSheet("explorer");
+  });
+  document.querySelectorAll("#snapBar button").forEach(b =>
+    b.addEventListener("click", ()=>setSnapSize(parseFloat(b.dataset.snap))));
   (function setupSheetResize(){
     const handle = $("#sheetHandle"), sheet = $("#sheet");
     if (!handle || !sheet) return;
@@ -2725,6 +3149,7 @@ function init(){
     }
   } catch(e){ logWarn("Saved project could not be loaded: " + e.message); }
   wireUI();
+  setSnapSize(snapSize);
   rebuildShadows();
   applyPreset(state.env.preset || "medium");
   rebuildAll();
@@ -2741,10 +3166,22 @@ window.NexaEngine = {
   get state(){ return state; },
   get playing(){ return playing; },
   addObject, insertToolbox, applyTemplate, select, selectGroup, startPlay, stopPlay,
-  setDragMove, setDragAxis,
+  setDragMove, setDragAxis, setMode, setSnapSize, setMultiSelectMode,
+  toggleSelect, selectMany, copySelection, pasteSelection, duplicateSelection,
+  groupSelection, captureThumbnail, selectedParts,
   get dragMove(){ return dragMove; },
   get dragAxis(){ return dragAxis; },
+  get mode(){ return mode; },
+  get snapSize(){ return snapSize; },
+  get brushSize(){ return brushSize; },
+  set brushSize(v){ brushSize = clamp(v,1,16); saveEditorPrefs(); },
+  get multiSelectMode(){ return multiSelectMode; },
   get selectedId(){ return selectedId; },
+  get selectedIds(){ return [...selectedIds]; },
+  get lastThumbnail(){ return lastThumbnail; },
+  get scriptEventsFired(){ return scriptEventsFired; },
+  get scriptTimers(){ return scriptTimers.map(t=>({ name:t.data.name, source:t.source, nextAt:t.nextAt })); },
+  get undoDepth(){ return undoStack.length; },
   undo, redo, runCommand, openSheet, closeSheet, publishWorld,
   objectCount: ()=>state.objects.length,
   coins: ()=>({ collected:coinsCollected, total:coinsTotal }),

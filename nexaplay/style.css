@@ -361,3 +361,120 @@ body.dark .badge.pub{background:#123324;color:#5eeaa0}
 .stage-loading{position:absolute;left:14px;top:14px;display:flex;align-items:center;gap:9px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;box-shadow:var(--shadow);z-index:3;max-width:calc(100% - 28px)}
 #playLoading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#87b5d9;color:#123;font-weight:800;font-size:16px;z-index:8}
 #playLoading .spinner{width:34px;height:34px;border-width:4px;border-color:rgba(255,255,255,.55);border-top-color:#fff}
+
+/* ===== v5: daily reward, outfits, emotes, viewer, pause, skeletons ===== */
+.coin-ico.big{width:44px;height:44px;font-size:22px}
+.daily-card{display:flex;align-items:center;gap:12px;margin:14px 16px 4px;padding:14px;
+  border:1px solid var(--border);border-radius:16px;background:var(--surface2)}
+.daily-card .grow{flex:1;min-width:0}
+.daily-card b{display:block;font-size:16px}
+.daily-card small{color:var(--muted);display:block;margin-top:2px;line-height:1.4}
+.daily-card .btn-primary{width:auto;flex:0 0 auto}
+.daily-card .btn-primary:disabled{opacity:.55}
+#pageBody .daily-card{margin:8px 0 4px}
+.outfit-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:2px 14px 10px}
+.outfit-slot{background:var(--surface2);border:1px dashed var(--border);border-radius:14px;padding:10px}
+.outfit-slot.filled{border-style:solid}
+.outfit-slot b{display:block;font-size:14px}
+.outfit-slot small{color:var(--muted);display:block;font-size:11px;margin:2px 0 8px;line-height:1.35}
+.outfit-btns{display:flex;flex-direction:column;gap:6px}
+.outfit-btns button{background:var(--surface);color:var(--text);border:1px solid var(--border);
+  border-radius:9px;padding:8px 4px;font-weight:700;font-size:13px}
+body.dark .outfit-btns button{background:var(--surface3)}
+.emote-btn.locked{opacity:.75;border-style:dashed}
+.item-card .item-thumb .lock-tag{position:absolute;right:7px;top:7px;font-size:16px}
+.item-card.locked-emote .item-thumb{background:var(--surface3)}
+/* moments viewer + double-tap */
+.moment.img-loading{background:linear-gradient(110deg,#1a1a1e 40%,#2c2c33 50%,#1a1a1e 60%);
+  background-size:200% 100%;animation:skShimmer 1.2s linear infinite}
+.moment-hint{position:absolute;top:12px;left:14px;margin:0;color:rgba(255,255,255,.85);
+  font-size:12px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.8);z-index:2;pointer-events:none}
+.heart-burst{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);
+  font-size:96px;color:#ff4d6d;z-index:6;pointer-events:none;
+  text-shadow:0 6px 24px rgba(0,0,0,.5);animation:heartPop .75s ease forwards}
+@keyframes heartPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}
+  25%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}
+  55%{transform:translate(-50%,-56%) scale(1)}100%{opacity:0;transform:translate(-50%,-72%) scale(1.05)}}
+#momentViewer{position:fixed;inset:0;z-index:85;background:#000;color:#fff;display:flex;flex-direction:column}
+#mvClose{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:3;
+  width:42px;height:42px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:17px}
+#mvStage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:0}
+#mvImg{width:100%;height:100%;object-fit:contain;display:block}
+#mvInfo{padding:14px 16px calc(16px + env(safe-area-inset-bottom));background:#000}
+#mvCaption{font-size:16px;font-weight:700;line-height:1.45;word-break:break-word}
+#mvMeta{color:#c9ccd2;font-size:13px;margin-top:5px}
+.mv-actions{display:flex;gap:9px;margin-top:13px;flex-wrap:wrap}
+.mv-actions button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:999px;
+  padding:11px 18px;font-weight:800;font-size:15px}
+.mv-actions #mvLike.liked{background:#ff4d6d}
+.mv-actions #mvPlay{background:var(--green)}
+.mv-hint{color:#8b8f97;font-size:12px;margin:11px 0 0}
+/* chat typing + ticks */
+.typing-text{color:var(--green);font-weight:700}
+.tick.sent{color:#7dd3a8;font-weight:700}
+.tick.saved{color:#f5b921;font-weight:700}
+/* pause menu + HUD tidy at 360px */
+#playTop{gap:8px}
+#playTitle{flex:1;min-width:0;text-align:center}
+#pauseBtn{background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:999px;
+  padding:9px 13px;font-weight:800;flex:0 0 auto}
+#exitPlay{flex:0 0 auto}
+#playCoins{flex:0 0 auto;padding:9px 12px}
+#pauseWrap{position:absolute;inset:0;z-index:9;background:rgba(0,0,0,.55);
+  display:flex;align-items:center;justify-content:center;padding:20px}
+.pause-card{background:var(--bg);color:var(--text);border-radius:20px;padding:22px;
+  width:min(330px,100%);display:flex;flex-direction:column;gap:11px;box-shadow:var(--shadow)}
+.pause-card h2{margin:0;font-size:24px;word-break:break-word}
+.pause-card p{margin:0 0 6px;color:var(--muted);line-height:1.5;font-size:14px}
+.pause-card .btn-ghost,.pause-card .btn-danger{width:100%}
+/* respawn/capture move to the top-left, out of the action column */
+#respawnBtn{left:12px;right:auto;top:calc(104px + env(safe-area-inset-top));bottom:auto;width:auto;padding:9px 15px}
+#captureBtn{left:12px;right:auto;top:calc(148px + env(safe-area-inset-top));bottom:auto;width:auto;padding:9px 15px}
+/* left-handed controls */
+body.joy-right #joy{left:auto;right:22px}
+body.joy-right #jumpBtn{right:auto;left:24px}
+body.joy-right .play-action{right:auto;left:24px}
+body.joy-right #chatLog{left:auto;right:12px}
+/* skeletons */
+.skeleton{background:linear-gradient(110deg,var(--surface2) 40%,var(--surface3) 50%,var(--surface2) 60%);
+  background-size:200% 100%;animation:skShimmer 1.2s linear infinite;border-radius:10px}
+@keyframes skShimmer{to{background-position:-200% 0}}
+.skeleton-card{border:1px solid var(--border);border-radius:18px;padding:26px 20px;
+  display:flex;flex-direction:column;align-items:center;gap:14px}
+.sk-circle{width:110px;height:110px;border-radius:50%}
+.sk-line{height:20px}
+.sk-grid{width:100%;height:150px}
+.play-skeleton{display:flex;gap:10px;margin-top:8px}
+.play-skeleton .skeleton{width:74px;height:30px;border-radius:999px;
+  background:linear-gradient(110deg,rgba(255,255,255,.35) 40%,rgba(255,255,255,.65) 50%,rgba(255,255,255,.35) 60%);
+  background-size:200% 100%}
+.thumb{background:var(--surface2)}
+.thumb img.thumb-img{animation:thumbIn .35s ease}
+@keyframes thumbIn{from{opacity:0}to{opacity:1}}
+/* error toast */
+#toast.error{background:#c81e3a;color:#fff;white-space:normal;line-height:1.4;padding:12px 20px;border-radius:18px}
+/* css avatar accessories + new hats */
+.css-avatar .ca-hat.wizard{background:#5b21b6;height:30px;top:-14px;border-radius:26px 26px 3px 3px}
+.css-avatar .ca-hat.wizard::after{background:#5b21b6}
+.css-avatar .ca-hat.beanie{background:#0d9488}
+.css-avatar .ca-hat.beanie::after{background:#0f766e}
+.css-avatar .ca-hat.party{background:#ec4899;height:26px;top:-10px;border-radius:24px 24px 3px 3px}
+.css-avatar .ca-hat.party::after{background:#ec4899}
+.css-avatar .ca-hat.flower{background:none;border:5px solid #f9a8d4;height:14px;border-radius:50%}
+.css-avatar .ca-hat.flower::after{display:none}
+.css-avatar .ca-hat.helmet{background:#9aa3ad}
+.css-avatar .ca-hat.helmet::after{background:#9aa3ad}
+.css-avatar .ca-shades{position:absolute;left:24px;top:20px;width:36px;height:11px;
+  background:#111827;border-radius:4px;z-index:3}
+.css-avatar .ca-scarf{position:absolute;left:20px;top:44px;width:44px;height:11px;
+  background:#dc2626;border-radius:6px;z-index:3}
+.css-avatar .ca-bow{position:absolute;left:52px;top:2px;width:20px;height:13px;
+  background:#ec4899;border-radius:50%;z-index:3}
+.css-avatar .ca-pack{position:absolute;left:6px;top:56px;width:14px;height:30px;
+  background:#ea580c;border-radius:5px;z-index:0}
+.css-avatar .ca-wing{position:absolute;top:44px;width:30px;height:46px;
+  background:rgba(249,168,212,.85);border-radius:60% 40% 60% 40%;z-index:0}
+.css-avatar .ca-wing.l{left:-4px;transform:rotate(24deg)}
+.css-avatar .ca-wing.r{right:-4px;transform:rotate(-24deg)}
+
+#exitPlay,#pauseBtn{width:42px;height:42px;padding:0;border-radius:50%;font-size:16px}

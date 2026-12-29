@@ -1,5 +1,5 @@
 "use strict";
-/* NexaPlay v2 — original clean-room game platform. No third-party game assets, names or artwork. */
+/* NexaPlay v5 — original clean-room game platform. No third-party game assets, names or artwork. */
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -100,8 +100,63 @@ const ITEMS=[
 {id:"shoes-white",name:"White Shoes",tab:"Clothing",type:"shoes",price:0,value:"#f8fafc"},
 {id:"shoes-black",name:"Black Shoes",tab:"Clothing",type:"shoes",price:15,value:"#111827"},
 {id:"shoes-red",name:"Red Shoes",tab:"Clothing",type:"shoes",price:25,value:"#dc2626"},
-{id:"shoes-blue",name:"Blue Shoes",tab:"Clothing",type:"shoes",price:25,value:"#2563eb"}
+{id:"shoes-blue",name:"Blue Shoes",tab:"Clothing",type:"shoes",price:25,value:"#2563eb"},
+/* v5: more hats (worn as overlays on the animated character) */
+{id:"hat-wizard",name:"Wizard Hat",tab:"Clothing",type:"hat",price:90,icon:"🧙",value:"wizard"},
+{id:"hat-beanie",name:"Beanie",tab:"Clothing",type:"hat",price:35,icon:"🧶",value:"beanie"},
+{id:"hat-party",name:"Party Hat",tab:"Clothing",type:"hat",price:45,icon:"🥳",value:"party"},
+{id:"hat-flower",name:"Flower Crown",tab:"Clothing",type:"hat",price:55,icon:"🌸",value:"flower"},
+{id:"hat-helmet",name:"Knight Helmet",tab:"Clothing",type:"hat",price:70,icon:"🪖",value:"helmet"},
+/* v5: accessories */
+{id:"acc-none",name:"No Accessory",tab:"Accessories",type:"accessory",price:0,icon:"🚫",value:"none"},
+{id:"acc-backpack",name:"Backpack",tab:"Accessories",type:"accessory",price:60,icon:"🎒",value:"backpack"},
+{id:"acc-wings",name:"Sparkle Wings",tab:"Accessories",type:"accessory",price:140,icon:"🦋",value:"wings"},
+{id:"acc-scarf",name:"Scarf",tab:"Accessories",type:"accessory",price:40,icon:"🧣",value:"scarf"},
+{id:"acc-shades",name:"Sunglasses",tab:"Accessories",type:"accessory",price:50,icon:"🕶️",value:"shades"},
+{id:"acc-bow",name:"Hair Bow",tab:"Accessories",type:"accessory",price:35,icon:"🎀",value:"bow"},
+/* v5: more colours */
+{id:"shirt-teal",name:"Teal Shirt",tab:"Clothing",type:"shirt",price:20,value:"#0d9488"},
+{id:"shirt-orange",name:"Orange Shirt",tab:"Clothing",type:"shirt",price:20,value:"#ea580c"},
+{id:"shirt-white",name:"White Shirt",tab:"Clothing",type:"shirt",price:20,value:"#f8fafc"},
+{id:"shirt-sky",name:"Sky Shirt",tab:"Clothing",type:"shirt",price:20,value:"#38bdf8"},
+{id:"pants-brown",name:"Brown Pants",tab:"Clothing",type:"pants",price:15,value:"#78350f"},
+{id:"pants-khaki",name:"Khaki Pants",tab:"Clothing",type:"pants",price:15,value:"#a3a380"},
+{id:"pants-purple",name:"Purple Pants",tab:"Clothing",type:"pants",price:25,value:"#6d28d9"},
+{id:"pants-red",name:"Red Pants",tab:"Clothing",type:"pants",price:25,value:"#b91c1c"},
+{id:"shoes-green",name:"Green Shoes",tab:"Clothing",type:"shoes",price:25,value:"#16a34a"},
+{id:"shoes-purple",name:"Purple Shoes",tab:"Clothing",type:"shoes",price:25,value:"#7c3aed"},
+{id:"shoes-gold",name:"Gold Shoes",tab:"Clothing",type:"shoes",price:75,value:"#f5b921"},
+{id:"shoes-pink",name:"Pink Shoes",tab:"Clothing",type:"shoes",price:25,value:"#ec4899"},
+{id:"jacket-green",name:"Green Jacket",tab:"Clothing",type:"jacket",price:40,value:"#166534"},
+{id:"jacket-purple",name:"Purple Jacket",tab:"Clothing",type:"jacket",price:40,value:"#5b21b6"},
+{id:"hairc-purple",name:"Purple Hair",tab:"Body",type:"hairColor",price:35,value:"#7c3aed"},
+{id:"hairc-red",name:"Red Hair",tab:"Body",type:"hairColor",price:35,value:"#dc2626"},
+{id:"hairc-silver",name:"Silver Hair",tab:"Body",type:"hairColor",price:45,value:"#d7dae0"},
+{id:"bg-beach",name:"Beach",tab:"Backgrounds",type:"background",price:50,icon:"🏖️",value:"beach"},
+{id:"bg-snow",name:"Snow",tab:"Backgrounds",type:"background",price:50,icon:"❄️",value:"snow"},
+/* v5: patterns (applied to the equipped colour on the 3D character) */
+{id:"shirtpat-none",name:"Plain Shirt",tab:"Clothing",type:"shirtPattern",price:0,icon:"⬜",value:"none"},
+{id:"shirtpat-stripes",name:"Striped Shirt",tab:"Clothing",type:"shirtPattern",price:30,icon:"🦓",value:"stripes"},
+{id:"shirtpat-checker",name:"Checker Shirt",tab:"Clothing",type:"shirtPattern",price:45,icon:"🏁",value:"checker"},
+{id:"shirtpat-dots",name:"Dotty Shirt",tab:"Clothing",type:"shirtPattern",price:45,icon:"🔴",value:"dots"},
+{id:"pantspat-none",name:"Plain Pants",tab:"Clothing",type:"pantsPattern",price:0,icon:"⬜",value:"none"},
+{id:"pantspat-stripes",name:"Striped Pants",tab:"Clothing",type:"pantsPattern",price:30,icon:"🦓",value:"stripes"},
+{id:"pantspat-checker",name:"Checker Pants",tab:"Clothing",type:"pantsPattern",price:45,icon:"🏁",value:"checker"},
+{id:"shoespat-none",name:"Plain Shoes",tab:"Clothing",type:"shoesPattern",price:0,icon:"⬜",value:"none"},
+{id:"shoespat-stripes",name:"Striped Shoes",tab:"Clothing",type:"shoesPattern",price:25,icon:"🦓",value:"stripes"},
+{id:"shoespat-dots",name:"Dotty Shoes",tab:"Clothing",type:"shoesPattern",price:35,icon:"🔴",value:"dots"},
+{id:"preset-explorer",name:"Explorer",tab:"Avatars",type:"preset",price:90,icon:"🧭",value:{skin:"#e0a878",shirt:"#0d9488",pants:"#78350f",hat:"beanie",face:"smile",hairColor:"#191b1e",hairStyle:"spiky",jacket:"none",shoes:"#16a34a",accessory:"backpack",shirtPattern:"stripes",pantsPattern:"none",shoesPattern:"none"}}
 ];
+/* Emotes: Wave/Cheer/Sit are free; the rest are bought with coins and
+   stay owned on the profile. All six are real clips on the character. */
+const EMOTES=[
+{name:"Wave",price:0,icon:"👋"},{name:"Cheer",price:0,icon:"🎉"},
+{name:"Sit",price:0,icon:"🪑"},{name:"Dance",price:40,icon:"💃"},
+{name:"Punch",price:30,icon:"👊"},{name:"Kick",price:30,icon:"🦵"}];
+const FREE_EMOTES=EMOTES.filter(e=>e.price===0).map(e=>e.name);
+/* Items the animated character genuinely cannot show (its face and hair
+   shape are baked into the model). Everything else equips visibly. */
+const UNSUPPORTED_IDS=new Set(["face-smile","face-happy","face-cool","face-sleepy","hair-mohawk","hair-bun"]);
 const FREE_ITEMS=ITEMS.filter(i=>i.price===0).map(i=>i.id);
 
 /* ---------- state (multi-profile, v1 migrated) ---------- */
@@ -110,8 +165,9 @@ function defaultStats(){return {wins:0,winsByGame:{},coinsCollected:0,gamesPlaye
   trampolines:0,flyRings:0,coinRushGoalWins:0,worldsPublished:0,roomsJoined:0};}
 function newProfile(username){
   return {id:uid(),username,coins:50,friends:[],
-    avatar:{skin:"#eceef0",shirt:"#2563eb",pants:"#23272e",hat:"none",face:"smile",background:"city",hairColor:"#b45a1b",hairStyle:"spiky",jacket:"#191b1e",shoes:"#f8fafc"},
-    settings:{quality:"medium",sound:true,theme:"light"},
+    avatar:{skin:"#eceef0",shirt:"#2563eb",pants:"#23272e",hat:"none",face:"smile",background:"city",hairColor:"#b45a1b",hairStyle:"spiky",jacket:"#191b1e",shoes:"#f8fafc",accessory:"none",shirtPattern:"none",pantsPattern:"none",shoesPattern:"none"},
+    settings:{quality:"medium",sound:true,theme:"light",vibration:true,camSens:1,joySide:"left"},
+    outfits:[null,null,null],ownedEmotes:[...FREE_EMOTES],daily:{lastClaim:"",streak:0},
     worlds:[],recent:[],favorites:[],ratings:{},playCounts:{},moments:[],chats:{},unread:{},
     communities:[],inventory:[...FREE_ITEMS],notifications:[],partyBanner:true,partyCode:null,createdAt:Date.now(),
     stats:defaultStats(),badges:[],likes:{},best:{},knownRooms:[],updatedAt:Date.now()};
@@ -129,6 +185,13 @@ function ensureProfile(p){
   if(!p.stats.winsByGame||typeof p.stats.winsByGame!=="object")p.stats.winsByGame={};
   if(!p.updatedAt)p.updatedAt=p.createdAt||Date.now();
   FREE_ITEMS.forEach(id=>{if(!p.inventory.includes(id))p.inventory.push(id);});
+  if(!Array.isArray(p.outfits))p.outfits=[null,null,null];
+  p.outfits=[0,1,2].map(i=>(p.outfits[i]&&p.outfits[i].avatar)?p.outfits[i]:null);
+  if(!Array.isArray(p.ownedEmotes))p.ownedEmotes=[];
+  FREE_EMOTES.forEach(n=>{if(!p.ownedEmotes.includes(n))p.ownedEmotes.push(n);});
+  if(!p.daily||typeof p.daily!=="object")p.daily={lastClaim:"",streak:0};
+  if(typeof p.daily.lastClaim!=="string")p.daily.lastClaim="";
+  if(typeof p.daily.streak!=="number")p.daily.streak=0;
   return p;
 }
 function load(){
@@ -149,13 +212,90 @@ function save(){try{const p=P();if(p)p.updatedAt=Date.now();
 function P(){return S.profiles.find(p=>p.id===S.activeId)||S.profiles[0]||null;}
 function profile(){return P();}
 let toastT=null;
-function toast(m){const t=$("#toast");t.textContent=m;t.classList.remove("hidden");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add("hidden"),2200);}
+function toast(m,kind){const t=$("#toast");t.textContent=m;t.classList.toggle("error",kind==="error");t.classList.remove("hidden");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add("hidden"),kind==="error"?3600:2200);}
 function notify(text){
   const p=P();if(!p)return;
   p.notifications.unshift({id:uid(),text,ts:Date.now(),read:false});
   p.notifications=p.notifications.slice(0,60);save();
 }
-function beep(f,d){if(!P()||!P().settings.sound)return;try{const ctx=beep.ctx||(beep.ctx=new(window.AudioContext||window.webkitAudioContext)());const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;g.gain.setValueAtTime(.12,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+(d||.15));o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+(d||.15));}catch(e){}}
+/* ---------- sound: tiny WebAudio synth, no audio files ---------- */
+function audioCtx(){
+  if(!beep.ctx)beep.ctx=new(window.AudioContext||window.webkitAudioContext)();
+  if(beep.ctx.state==="suspended")beep.ctx.resume().catch(()=>{});
+  return beep.ctx;
+}
+function tone(f0,f1,dur,type,vol,delay){
+  const ctx=audioCtx(),t0=ctx.currentTime+(delay||0);
+  const o=ctx.createOscillator(),g=ctx.createGain();
+  o.type=type||"sine";
+  o.frequency.setValueAtTime(f0,t0);
+  if(f1&&f1!==f0)o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t0+dur);
+  g.gain.setValueAtTime(vol||.12,t0);
+  g.gain.exponentialRampToValueAtTime(.001,t0+dur);
+  o.connect(g).connect(ctx.destination);o.start(t0);o.stop(t0+dur+.02);
+}
+function beep(f,d){if(!P()||!P().settings.sound)return;try{tone(f,f,d||.15,"sine",.12,0);}catch(e){}}
+function sfx(name){
+  if(!P()||!P().settings.sound)return;
+  try{
+    if(name==="coin"){tone(988,988,.09,"square",.05,0);tone(1319,1319,.22,"square",.05,.07);}
+    else if(name==="jump")tone(320,720,.16,"sine",.1,0);
+    else if(name==="win")[523,659,784,1047].forEach((f,i)=>tone(f,f,.28,"triangle",.13,i*.13));
+    else if(name==="death")tone(420,90,.45,"sawtooth",.07,0);
+    else if(name==="checkpoint"){tone(740,740,.12,"triangle",.12,0);tone(1108,1108,.2,"triangle",.12,.1);}
+    else if(name==="buy"){tone(880,880,.1,"triangle",.12,0);tone(1175,1175,.18,"triangle",.12,.09);}
+    else if(name==="click")tone(620,620,.05,"sine",.06,0);
+    else if(name==="like"){tone(660,990,.14,"sine",.1,0);}
+  }catch(e){}
+}
+function buzz(ms){
+  if(P()&&P().settings.vibration&&navigator.vibrate)
+    try{navigator.vibrate(ms);}catch(e){}
+}
+/* ---------- daily coin reward: real local date, once per day ---------- */
+const DAILY_COINS=25;
+function localDateKey(d){
+  d=d||new Date();
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function dailyState(){
+  const p=P();if(!p)return{claimed:true,streak:0};
+  return{claimed:p.daily.lastClaim===localDateKey(),streak:p.daily.streak||0,
+    lastClaim:p.daily.lastClaim||""};
+}
+function claimDaily(){
+  const p=P();if(!p)return false;
+  const today=localDateKey();
+  if(p.daily.lastClaim===today){
+    toast("Daily reward already claimed today. Come back tomorrow.","error");
+    return false;
+  }
+  const y=new Date();y.setDate(y.getDate()-1);
+  p.daily.streak=(p.daily.lastClaim===localDateKey(y))?(p.daily.streak||0)+1:1;
+  p.daily.lastClaim=today;
+  p.coins+=DAILY_COINS;
+  notify("Daily reward claimed: +"+DAILY_COINS+" coins (day "+p.daily.streak+" streak).");
+  save();sfx("buy");buzz(30);
+  toast("+"+DAILY_COINS+" coins — daily reward claimed");
+  renderTopbar();
+  return true;
+}
+function dailyCardHTML(){
+  const d=dailyState();
+  return `<div class="daily-card">
+    <span class="coin-ico big">N</span>
+    <span class="grow"><b>Daily reward</b>
+      <small>${d.claimed?"Claimed today · "+d.streak+" day streak. New reward tomorrow."
+        :"Claim "+DAILY_COINS+" free coins today"+(d.streak?" · "+d.streak+" day streak":"")}</small></span>
+    <button class="btn-primary sm" data-daily-claim ${d.claimed?"disabled":""}>${d.claimed?"Claimed":"Claim "+DAILY_COINS}</button>
+  </div>`;
+}
+function bindDaily(root,after){
+  root.querySelectorAll("[data-daily-claim]").forEach(b=>b.onclick=()=>{
+    if(claimDaily()&&after)after();
+    else if(after)after();
+  });
+}
 /* ---------- stats + badges (real local counts only) ---------- */
 function checkBadges(){
   const p=P();if(!p||!window.NEXA_EVALUATE_BADGES||!window.NEXA_BADGES)return [];
@@ -164,8 +304,7 @@ function checkBadges(){
   p.badges.push(...newly);
   const titles=newly.map(id=>{const b=window.NEXA_BADGES.find(x=>x.id===id);return b?b.title:id;});
   titles.forEach(t=>notify("Badge earned: "+t));
-  save();toast("Badge earned: "+titles.join(", "));beep(880,.15);
-  setTimeout(()=>beep(1174,.2),160);
+  save();toast("Badge earned: "+titles.join(", "));sfx("win");
   return newly;
 }
 function bumpStat(key,n){
@@ -217,7 +356,7 @@ function timeAgo(ts){
 const FACES={smile:"◡‿◡",cool:"■‿■",happy:"^‿^",sleepy:"-‿-"};
 function cssAvatar(el,cfg){
   if(!el)return;
-  el.innerHTML=`${cfg.hairStyle&&cfg.hairStyle!=="none"?`<div class="ca-hair" style="background:${cfg.hairColor||"#b45a1b"}"></div>`:""}${cfg.hat&&cfg.hat!=="none"?`<div class="ca-hat ${esc(cfg.hat)}"></div>`:""}<div class="ca-head" style="background:${cfg.skin}"></div><div class="ca-face">${FACES[cfg.face]||FACES.smile}</div><div class="ca-body" style="background:${cfg.jacket&&cfg.jacket!=="none"?cfg.jacket:cfg.shirt}"></div><div class="ca-leg l" style="background:${cfg.pants}"></div><div class="ca-leg r" style="background:${cfg.pants}"></div>`;
+  el.innerHTML=`${cfg.accessory==="wings"?'<div class="ca-wing l"></div><div class="ca-wing r"></div>':""}${cfg.hairStyle&&cfg.hairStyle!=="none"?`<div class="ca-hair" style="background:${cfg.hairColor||"#b45a1b"}"></div>`:""}${cfg.hat&&cfg.hat!=="none"?`<div class="ca-hat ${esc(cfg.hat)}"></div>`:""}<div class="ca-head" style="background:${cfg.skin}"></div><div class="ca-face">${FACES[cfg.face]||FACES.smile}</div>${cfg.accessory==="shades"?'<div class="ca-shades"></div>':""}${cfg.accessory==="bow"?'<div class="ca-bow"></div>':""}<div class="ca-body" style="background:${cfg.jacket&&cfg.jacket!=="none"?cfg.jacket:cfg.shirt}"></div>${cfg.accessory==="scarf"?'<div class="ca-scarf"></div>':""}${cfg.accessory==="backpack"?'<div class="ca-pack"></div>':""}<div class="ca-leg l" style="background:${cfg.pants}"></div><div class="ca-leg r" style="background:${cfg.pants}"></div>`;
 }
 function friendColor(name){let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))%997;return FRIEND_COLORS[h%FRIEND_COLORS.length];}
 /* Friend headshot: a real character head, never a blank/grey circle.
@@ -352,6 +491,7 @@ function renderTopbar(){
 }
 function applyTheme(){
   const t=(P()&&P().settings.theme)||"light";
+  document.body.classList.toggle("joy-right",!!(P()&&P().settings.joySide==="right"));
   document.body.classList.toggle("dark",t==="dark");
   document.documentElement.classList.toggle("dark",t==="dark");
   const meta=document.querySelector('meta[name="theme-color"]');
@@ -392,19 +532,33 @@ function renderHome(){
     <button data-htab="charts" class="${homeTab==="charts"?"active":""}">Charts</button></div>`;
   if(homeTab==="charts"){
     const ranked=[...allGames()].sort((a,b)=>(p.playCounts[b.id]||0)-(p.playCounts[a.id]||0));
+    /* your records leaderboard: every game you have a record in,
+       ranked by wins then best coins — works for any number of games */
+    const records=allGames()
+      .map(g=>({g,b:p.best[g.id]||{}}))
+      .filter(r=>(r.b.wins||0)>0||(r.b.coins||0)>0||p.playCounts[r.g.id])
+      .sort((a,b)=>((b.b.wins||0)-(a.b.wins||0))||((b.b.coins||0)-(a.b.coins||0)));
     el.innerHTML=tabs+`<h3 class="sec">Top Playing</h3>`+ranked.map((g,i)=>`
       <button class="chart-row" data-game="${g.id}">
         <span class="chart-rank">${i+1}</span>${thumbHTML(g)}
         <span class="grow"><span class="tile-title" style="margin-top:0">${esc(g.name)}</span>
         <span class="tile-meta">${p.playCounts[g.id]?p.playCounts[g.id]+" plays by you":"Not played yet"}</span>
         ${ratingHTML(g)}</span>
-      </button>`).join("");
+      </button>`).join("")+
+    `<h3 class="sec">Your Records</h3>`+
+    (records.length?records.map((r,i)=>`
+      <button class="chart-row" data-game="${r.g.id}">
+        <span class="chart-rank">${i+1}</span>${thumbHTML(r.g)}
+        <span class="grow"><span class="tile-title" style="margin-top:0">${esc(r.g.name)}</span>
+        <span class="tile-meta">${r.b.wins||0} win${(r.b.wins||0)===1?"":"s"} · best ${r.b.coins||0} coins${r.b.bestTimeSec!=null?" · fastest "+r.b.bestTimeSec+"s":""}</span></span>
+      </button>`).join("")
+      :emptyHTML("No records yet. Play a game and your wins and best coins will rank here."));
   }else{
     const games=allGames();
     const recent=p.recent.map(findGame).filter(Boolean);
     /* Row order keeps Continue Playing and Your Worlds reachable near
        the top instead of buried under every recommended game. */
-    el.innerHTML=tabs+`
+    el.innerHTML=tabs+dailyCardHTML()+`
     <div class="friends-row">
       <button class="friend-chip" id="addFriendChip">
         <span class="fc-circle add">${icon("users")}</span>
@@ -424,7 +578,7 @@ function renderHome(){
       :`<p class="empty">No worlds yet. Open the menu and tap Create to build your first world.</p>`}
     ${games.length>3?`<h3 class="sec">More To Play</h3>
     <div class="grid2">${games.slice(3).map(g=>tileHTML(g)).join("")}</div>`:""}`;
-    bindHeadshots(el);
+    bindHeadshots(el);bindDaily(el,renderHome);
     const af=$("#addFriendChip");if(af)af.onclick=()=>openPage("Friends",pageFriends);
     const cl=$("#continueLink");if(cl)cl.onclick=()=>openPage("Continue Playing",pageContinue);
     el.querySelectorAll("[data-friend]").forEach(b=>b.onclick=()=>openThread(b.dataset.friend));
@@ -519,7 +673,7 @@ function openSheet(id){
   };
   $("#sheetJoin").onclick=()=>{
     const code=$("#joinCode").value.trim().toUpperCase();
-    if(code.length<4){toast("Enter the correct room code");return;}
+    if(code.length<4){toast("Room codes are 6 characters — check the code and try again.","error");return;}
     recordKnownRoom(code,g.id,false);bumpStat("roomsJoined");startPlay(g,code);
   };
 }
@@ -618,6 +772,7 @@ function pageProfile(body){
       <button class="btn-ghost" id="profileFriends">${p.friends.length} friend${p.friends.length===1?"":"s"}</button>
       <button class="btn-ghost" id="profileCustomize">Customize avatar</button>
     </div>
+    <button class="btn-ghost" id="profileShareCard" style="width:100%;margin-top:10px">${icon("share")} Share Profile Card</button>
     <h3 class="sec">Stats</h3>
     <div class="stat-grid">
       ${stat(totalPlays,"Plays")}${stat(st.wins||0,"Wins")}${stat(st.coinsCollected||0,"Coins collected")}
@@ -632,9 +787,113 @@ function pageProfile(body){
     <button class="btn-primary" id="profileCreate" style="margin-top:16px">Create a World</button>`;
   if($("#profileAvatar"))cssAvatar($("#profileAvatar"),p.avatar);
   $("#profileFriends").onclick=()=>openPage("Friends",pageFriends);
+  $("#profileShareCard").onclick=()=>openPage("Profile Card",pageShareCard);
   $("#profileCustomize").onclick=()=>{closeAllPages();meMode="customize";goto("me");};
   $("#profileCreate").onclick=()=>openPage("Create",pageCreate);
   bindTiles(body);
+}
+/* ---------- profile share card (canvas image, real local stats) ---------- */
+function makeProfileCard(){
+  return new Promise(resolve=>{
+    const p=P(),st=p.stats||defaultStats();
+    const dark=p.settings.theme==="dark";
+    const c=document.createElement("canvas");c.width=720;c.height=900;
+    const g=c.getContext("2d");
+    const grad=g.createLinearGradient(0,0,720,900);
+    if(dark){grad.addColorStop(0,"#1b1e26");grad.addColorStop(1,"#121212");}
+    else{grad.addColorStop(0,"#eef2ff");grad.addColorStop(1,"#ffffff");}
+    g.fillStyle=grad;g.fillRect(0,0,720,900);
+    /* soft colour blobs in the avatar's own colours */
+    const blob=(x,y,r,col)=>{g.globalAlpha=.28;g.fillStyle=col;
+      g.beginPath();g.arc(x,y,r,0,7);g.fill();g.globalAlpha=1;};
+    blob(90,110,190,p.avatar.shirt);blob(660,240,170,p.avatar.pants);
+    blob(610,820,200,"#7c3aed");blob(70,760,150,"#06b6d4");
+    const ink=dark?"#ffffff":"#191b1e",muted=dark?"#b8bcc2":"#60646c";
+    g.textAlign="center";
+    g.fillStyle=ink;g.font="900 44px system-ui,sans-serif";
+    g.fillText("NexaPlay",360,84);
+    const finish=()=>{
+      g.fillStyle=ink;g.font="900 58px system-ui,sans-serif";
+      g.fillText(p.username.slice(0,20),360,478);
+      g.fillStyle=muted;g.font="600 32px system-ui,sans-serif";
+      g.fillText("@"+p.username.replace(/\s+/g,""),360,526);
+      const totalPlays=Object.values(p.playCounts).reduce((x,y)=>x+y,0);
+      const stats=[[p.coins,"Coins"],[st.wins||0,"Wins"],
+        [p.badges.length+" / "+(window.NEXA_BADGES||[]).length,"Badges"],
+        [totalPlays,"Plays"],[p.worlds.filter(w=>w.published).length,"Worlds"],
+        [p.friends.length,"Friends"]];
+      stats.forEach(([v,label],i)=>{
+        const x=80+(i%3)*200,y=576+Math.floor(i/3)*128;
+        g.fillStyle=dark?"rgba(255,255,255,.08)":"rgba(25,27,30,.06)";
+        g.beginPath();g.roundRect(x,y,180,104,20);g.fill();
+        g.fillStyle=ink;g.font="900 40px system-ui,sans-serif";
+        g.fillText(String(v),x+90,y+52);
+        g.fillStyle=muted;g.font="600 24px system-ui,sans-serif";
+        g.fillText(label,x+90,y+86);
+      });
+      g.fillStyle=muted;g.font="600 26px system-ui,sans-serif";
+      g.fillText("Build your world. Play with friends.",360,862);
+      resolve(c.toDataURL("image/png"));
+    };
+    const drawFallback=()=>{
+      g.fillStyle=friendColor(p.username);
+      g.beginPath();g.arc(360,290,118,0,7);g.fill();
+      g.fillStyle="#fff";g.font="900 110px system-ui,sans-serif";
+      g.fillText((p.username[0]||"P").toUpperCase(),360,332);
+      finish();
+    };
+    const src=p.avatarThumb||p.photoURL;
+    if(src){
+      const img=new Image();
+      img.onload=()=>{
+        g.save();g.beginPath();g.arc(360,290,118,0,7);g.clip();
+        g.drawImage(img,242,172,236,236);g.restore();
+        g.strokeStyle=dark?"#2c2f33":"#ffffff";g.lineWidth=8;
+        g.beginPath();g.arc(360,290,118,0,7);g.stroke();
+        finish();
+      };
+      img.onerror=drawFallback;
+      img.src=src;
+    }else drawFallback();
+  });
+}
+function pageShareCard(body){
+  body.innerHTML=`
+    <div class="skeleton-card" id="cardSkeleton">
+      <div class="skeleton sk-circle"></div>
+      <div class="skeleton sk-line" style="width:55%"></div>
+      <div class="skeleton sk-line" style="width:38%"></div>
+      <div class="skeleton sk-grid"></div>
+    </div>
+    <p class="tiny" style="text-align:center;margin-top:12px">Making your card…</p>`;
+  makeProfileCard().then(dataUrl=>{
+    if(!document.body.contains(body))return;
+    body.innerHTML=`
+      <img src="${dataUrl}" alt="Your NexaPlay profile card"
+        style="width:100%;border-radius:18px;display:block;border:1px solid var(--border)">
+      <div class="row2">
+        <button class="btn-ghost" id="cardDownload">Download</button>
+        <button class="btn-primary" id="cardShare">Share</button>
+      </div>
+      <p class="tiny" style="margin-top:12px">The card shows your real coins, wins, badges and worlds from this phone.</p>`;
+    const download=()=>{
+      const a=document.createElement("a");
+      a.href=dataUrl;a.download="nexaplay-profile.png";a.click();
+      toast("Profile card downloaded");
+    };
+    $("#cardDownload").onclick=download;
+    $("#cardShare").onclick=async()=>{
+      try{
+        const blob=await(await fetch(dataUrl)).blob();
+        const file=new File([blob],"nexaplay-profile.png",{type:"image/png"});
+        if(navigator.canShare&&navigator.canShare({files:[file]})){
+          await navigator.share({files:[file],title:"My NexaPlay profile"});
+          return;
+        }
+      }catch(e){if(e&&e.name==="AbortError")return;}
+      download();
+    };
+  }).catch(()=>{body.innerHTML=emptyHTML("The card could not be made on this phone.");});
 }
 function pageSearch(body){
   let cat="All";
@@ -644,7 +903,8 @@ function pageSearch(body){
     <div class="chips" id="searchChips"></div>
     <div id="searchResults"></div>`;
   const draw=()=>{
-    $("#searchChips").innerHTML=["All",...CATS].map(c=>
+    const cats=[...new Set([...CATS,...allGames().map(g=>g.category||gameGenre(g))])];
+    $("#searchChips").innerHTML=["All",...cats].map(c=>
       `<button class="chip ${c===cat?"active":""}" data-cat="${c}">${c}</button>`).join("");
     $$("#searchChips .chip").forEach(ch=>ch.onclick=()=>{cat=ch.dataset.cat;draw();});
     const q=$("#searchBox").value.trim().toLowerCase();
@@ -756,21 +1016,28 @@ function pageEarn(body){
   body.innerHTML=`
     <div class="drawer-coins" style="margin:8px 0 16px"><span class="coin-ico">N</span>
       <span class="grow">${p.coins} coins</span></div>
+    ${dailyCardHTML()}
     <h3 class="sec">Ways to earn</h3>
     <div class="list-row"><span class="icon-tile">${icon("play")}</span>
       <span class="grow"><b>Collect coins in worlds</b><small>Every coin you pick up while playing adds 1 coin to your balance.</small></span></div>
     <div class="list-row"><span class="icon-tile">${icon("hammer")}</span>
       <span class="grow"><b>Build your own world</b><small>Add coins in Studio, publish your world, and collect them while playing.</small></span></div>
     <p class="tiny" style="margin-top:16px">Coins are in-game only. They are not real money and cannot be bought.</p>
-    <button class="btn-primary" id="earnPlay" style="margin-top:14px">Play Sky Obby</button>`;
-  $("#earnPlay").onclick=()=>startPlay(findGame("sky-obby")||TEST_WORLD,null);
+    <button class="btn-primary" id="earnPlay" style="margin-top:14px">Play ${esc((builtinGames()[0]||TEST_WORLD).name)}</button>`;
+  bindDaily(body,()=>pageEarn(body));
+  $("#earnPlay").onclick=()=>startPlay(builtinGames()[0]||TEST_WORLD,null);
 }
 function pageInventory(body){
   const p=P();
   const owned=ITEMS.filter(i=>p.inventory.includes(i.id));
-  body.innerHTML=owned.length?`<div class="market-grid" style="padding:14px 0">${owned.map(i=>itemCardHTML(i)).join("")}</div>`
-    :emptyHTML("Your inventory is empty.");
+  const myEmotes=EMOTES.filter(e=>p.ownedEmotes.includes(e.name));
+  body.innerHTML=(owned.length?`<div class="market-grid" style="padding:14px 0">${owned.map(i=>itemCardHTML(i)).join("")}</div>`
+    :emptyHTML("Your inventory is empty."))+
+    `<h3 class="sec">Your emotes (${myEmotes.length} / ${EMOTES.length})</h3>
+     <div class="market-grid" style="padding-top:0">${myEmotes.map(e=>emoteCardHTML(e)).join("")}</div>
+     <p class="tiny">Locked emotes are in Me → Customize. Tap an owned emote there to play it.</p>`;
   bindItemCards(body,()=>pageInventory(body));
+  bindEmoteCards(body,()=>pageInventory(body));
 }
 function pageSettings(body){
   const p=P();
@@ -786,8 +1053,19 @@ function pageSettings(body){
         <option value="medium" ${p.settings.quality==="medium"?"selected":""}>Medium</option>
         <option value="high" ${p.settings.quality==="high"?"selected":""}>High</option>
       </select></div>
-    <div class="setting"><span>Sound</span>
+    <div class="setting"><span>Sound effects</span>
       <button id="soundBtn" class="btn-ghost sm">${p.settings.sound?"On":"Off"}</button></div>
+    <div class="setting"><span>Vibration</span>
+      <button id="vibrationBtn" class="btn-ghost sm">${p.settings.vibration?"On":"Off"}</button></div>
+    <div class="setting"><span>Camera speed<br><span class="tiny" id="camSensVal">${Math.round((p.settings.camSens||1)*100)}%</span></span>
+      <input type="range" id="camSens" min="0.5" max="1.8" step="0.1" value="${p.settings.camSens||1}" style="width:130px"></div>
+    <div class="setting"><span>Joystick side</span>
+      <div class="pill-toggle" style="margin:0">
+        <button id="joyLeft" class="${p.settings.joySide!=="right"?"active":""}">Left</button>
+        <button id="joyRight" class="${p.settings.joySide==="right"?"active":""}">Right</button>
+      </div></div>
+    <div class="setting"><span>Daily reward<br><span class="tiny">${dailyState().claimed?"Claimed today · "+dailyState().streak+" day streak":DAILY_COINS+" coins ready to claim"}</span></span>
+      ${dailyState().claimed?"":'<button id="settingsDaily" class="btn-ghost sm">Claim</button>'}</div>
     <div class="setting"><span>Username</span>
       <button id="editNameBtn" class="btn-ghost sm">${esc(p.username)}</button></div>
     <div class="setting"><span>Cloud save<br><span class="tiny" id="cloudStatus">${esc(cloudStatusText())}</span></span>
@@ -796,12 +1074,19 @@ function pageSettings(body){
       <button id="signOutBtn" class="btn-ghost sm">Sign out</button></div>
     <div class="setting"><span>Reset all data</span>
       <button id="resetBtn" class="btn-danger sm">Reset</button></div>
-    <p class="tiny" style="margin-top:16px">NexaPlay v4 · Coins are in-game only, not real money.</p>`;
+    <p class="tiny" style="margin-top:16px">NexaPlay v5 · Coins are in-game only, not real money.</p>`;
   const setTheme=t=>{p.settings.theme=t;save();applyTheme();pageSettings(body);renderTopbar();};
   $("#themeWhite").onclick=()=>setTheme("light");
   $("#themeDark").onclick=()=>setTheme("dark");
   $("#qualitySel").onchange=e=>{p.settings.quality=e.target.value;save();toast("Graphics: "+e.target.value);};
-  $("#soundBtn").onclick=()=>{p.settings.sound=!p.settings.sound;save();pageSettings(body);if(p.settings.sound)beep(880,.1);};
+  $("#soundBtn").onclick=()=>{p.settings.sound=!p.settings.sound;save();pageSettings(body);if(p.settings.sound)sfx("buy");};
+  $("#vibrationBtn").onclick=()=>{p.settings.vibration=!p.settings.vibration;save();pageSettings(body);if(p.settings.vibration)buzz(40);};
+  $("#camSens").oninput=e=>{p.settings.camSens=parseFloat(e.target.value)||1;
+    $("#camSensVal").textContent=Math.round(p.settings.camSens*100)+"%";save();};
+  $("#joyLeft").onclick=()=>{p.settings.joySide="left";save();applyTheme();pageSettings(body);};
+  $("#joyRight").onclick=()=>{p.settings.joySide="right";save();applyTheme();pageSettings(body);};
+  const sdb=$("#settingsDaily");
+  if(sdb)sdb.onclick=()=>{claimDaily();pageSettings(body);};
   $("#editNameBtn").onclick=()=>{
     const n=prompt("Enter a new username:",p.username);
     if(n&&n.trim()){p.username=n.trim().slice(0,20);save();pageSettings(body);renderAll();toast("Name changed to "+p.username);}
@@ -983,7 +1268,7 @@ function pageQuick(body){
     try{
       const p=importCode($("#importBox").value);
       switchTo(p.id);
-    }catch(e){toast("That code is not valid. Check and try again.");}
+    }catch(e){toast("That sign-in code is not valid. Copy the whole code and try again.","error");}
   };
 }
 
@@ -1089,7 +1374,7 @@ function downscaleImage(src,maxW,cb){
     c.getContext("2d").drawImage(img,0,0,c.width,c.height);
     cb(c.toDataURL("image/jpeg",.82));
   };
-  img.onerror=()=>toast("That image could not be opened");
+  img.onerror=()=>toast("That image could not be opened. Try a different photo.","error");
   img.src=src;
 }
 function pageMomentCreate(imgData,world){
@@ -1112,6 +1397,45 @@ function pageMomentCreate(imgData,world){
     };
   };
 }
+/* like only (double-tap never unlikes); the heart button toggles */
+function likeMoment(m,onlyLike){
+  const p=P();if(!m)return;
+  if(onlyLike&&m.liked)return;
+  m.liked=!m.liked;m.likes+=m.liked?1:-1;save();
+  if(m.liked){sfx("like");buzz(20);
+    notify("You liked your Moment"+(m.caption?": \""+m.caption.slice(0,60)+"\"":"")+".");}
+}
+async function shareMoment(m){
+  const text=(m.caption||"My NexaPlay Moment")+" — "+location.href;
+  if(navigator.share){try{await navigator.share({title:"NexaPlay Moment",text});}catch(e){}}
+  else{try{await navigator.clipboard.writeText(text);toast("Moment link copied");}
+    catch(e){toast("Sharing is not available here","error");}}
+}
+let mvId=null;
+function openMomentViewer(id){
+  mvId=id;refreshMomentViewer();
+  $("#momentViewer").classList.remove("hidden");
+}
+function closeMomentViewer(){mvId=null;$("#momentViewer").classList.add("hidden");}
+function refreshMomentViewer(){
+  const p=P();if(!p||!mvId)return;
+  const m=p.moments.find(x=>x.id===mvId);
+  if(!m){closeMomentViewer();return;}
+  $("#mvImg").src=m.img;
+  $("#mvCaption").textContent=m.caption||"";
+  $("#mvMeta").textContent=p.username+" · "+timeAgo(m.ts)+" ago · "+
+    m.likes+" reaction"+(m.likes===1?"":"s")+" · "+m.comments.length+" comment"+(m.comments.length===1?"":"s");
+  $("#mvLikes").textContent=m.likes;
+  $("#mvLike").classList.toggle("liked",!!m.liked);
+  const world=m.worldId?findGame(m.worldId):null;
+  const playBtn=$("#mvPlay");
+  playBtn.classList.toggle("hidden",!world);
+  playBtn.textContent=world?"Play "+world.name:"Play";
+}
+function heartBurst(host){
+  const h=document.createElement("div");h.className="heart-burst";h.textContent="♥";
+  host.appendChild(h);setTimeout(()=>h.remove(),750);
+}
 function renderMoments(){
   const p=P(),el=$("#screen-moments");
   if(!p.moments.length){
@@ -1127,8 +1451,9 @@ function renderMoments(){
   }
   el.innerHTML=`<div class="moments-feed">${p.moments.map(m=>{
     const world=m.worldId?findGame(m.worldId):null;
-    return `<article class="moment" data-moment="${m.id}">
+    return `<article class="moment img-loading" data-moment="${m.id}">
       <img class="moment-img" src="${m.img}" alt="Moment by ${esc(p.username)}">
+      <p class="moment-hint">Tap to view · double-tap to like</p>
       <div class="moment-shade"></div>
       <div class="moment-rail">
         <button class="rail-btn ${m.liked?"liked":""}" data-like="${m.id}" aria-label="Like">
@@ -1162,11 +1487,25 @@ function renderMoments(){
       </div>
     </article>`;
   }).join("")}</div>`;
+  el.querySelectorAll(".moment").forEach(article=>{
+    const img=article.querySelector(".moment-img");
+    if(img.complete)article.classList.remove("img-loading");
+    else img.onload=()=>article.classList.remove("img-loading");
+    let tapTimer=null;
+    article.addEventListener("click",e=>{
+      if(e.target.closest("button,input,.moment-comments,.moment-world"))return;
+      const m=p.moments.find(x=>x.id===article.dataset.moment);if(!m)return;
+      if(tapTimer){ /* second tap: like, do not open */
+        clearTimeout(tapTimer);tapTimer=null;
+        heartBurst(article);likeMoment(m,true);renderMoments();
+      }else{
+        tapTimer=setTimeout(()=>{tapTimer=null;openMomentViewer(m.id);},280);
+      }
+    });
+  });
   el.querySelectorAll("[data-like]").forEach(b=>b.onclick=()=>{
     const m=p.moments.find(x=>x.id===b.dataset.like);if(!m)return;
-    m.liked=!m.liked;m.likes+=m.liked?1:-1;save();
-    if(m.liked)notify("You liked your Moment"+(m.caption?": \""+m.caption.slice(0,60)+"\"":"")+".");
-    renderMoments();
+    likeMoment(m,false);renderMoments();
   });
   el.querySelectorAll("[data-comments]").forEach(b=>b.onclick=()=>{
     const c=$("#comments-"+b.dataset.comments);
@@ -1180,11 +1519,8 @@ function renderMoments(){
     m.comments.push({name:p.username,text,ts:Date.now()});save();renderMoments();
     const c=$("#comments-"+m.id);if(c)c.classList.remove("hidden");
   });
-  el.querySelectorAll("[data-share]").forEach(b=>b.onclick=async()=>{
-    const m=p.moments.find(x=>x.id===b.dataset.share);
-    const text=(m.caption||"My NexaPlay Moment")+" — "+location.href;
-    if(navigator.share){try{await navigator.share({title:"NexaPlay Moment",text});}catch(e){}}
-    else{try{await navigator.clipboard.writeText(text);toast("Moment link copied");}catch(e){toast("Sharing is not available here");}}
+  el.querySelectorAll("[data-share]").forEach(b=>b.onclick=()=>{
+    const m=p.moments.find(x=>x.id===b.dataset.share);if(m)shareMoment(m);
   });
   el.querySelectorAll("[data-delmoment]").forEach(b=>b.onclick=()=>{
     if(confirm("Delete this Moment?")){
@@ -1198,6 +1534,17 @@ function renderMoments(){
 
 /* ---------- chat + party ---------- */
 let dmMQTT=null, partyMQTT=null, partyMembers=new Map(), openThreadFriend=null;
+const typingFrom=new Map(); /* friend name -> expiry timestamp */
+function isTyping(friend){return (typingFrom.get(friend)||0)>Date.now();}
+function threadStatusText(friend){
+  if(isTyping(friend))return friend+" is typing…";
+  return onlineFriends.has(friend.toLowerCase())?"Online"
+    :"Offline — messages send when you are both online";
+}
+function refreshThreadStatus(){
+  const ts=$("#threadStatus");
+  if(ts&&openThreadFriend)ts.textContent=threadStatusText(openThreadFriend);
+}
 function dmTopic(a,b){return "nexaplay/dm/"+[a.toLowerCase(),b.toLowerCase()].sort().join("__");}
 function subscribeDM(friend){if(dmMQTT)dmMQTT.subscribe(dmTopic(P().username,friend));}
 function startDM(){
@@ -1206,6 +1553,16 @@ function startDM(){
     let d;try{d=JSON.parse(payload);}catch(e){return;}
     if(!d||!d.from||d.from.toLowerCase()===p.username.toLowerCase())return;
     const key=d.from;
+    if(d.kind==="typing"){
+      if(!p.friends.some(f=>f.toLowerCase()===key.toLowerCase()))return;
+      typingFrom.set(key,Date.now()+3500);
+      refreshThreadStatus();
+      if(curScreen==="chat"&&$("#pageWrap").classList.contains("hidden"))renderChat();
+      setTimeout(()=>{refreshThreadStatus();
+        if(curScreen==="chat"&&$("#pageWrap").classList.contains("hidden"))renderChat();},3600);
+      return;
+    }
+    typingFrom.delete(key);
     if(!p.chats[key])p.chats[key]=[];
     if(p.chats[key].some(m=>m.id===d.id))return;
     p.chats[key].push({id:d.id,from:"them",text:String(d.text||"").slice(0,500),ts:d.ts||Date.now()});
@@ -1216,9 +1573,29 @@ function startDM(){
     if(openThreadFriend===key)refreshThread();
     beep(520,.07);
   },ok=>{
-    if(ok)p.friends.forEach(f=>dmMQTT.subscribe(dmTopic(p.username,f)));
+    if(ok){
+      p.friends.forEach(f=>dmMQTT.subscribe(dmTopic(p.username,f)));
+      resendUnsent();
+    }
   });
   dmMQTT.connect(null);
+}
+/* Messages written while offline stay "Saved on phone". When the chat
+   connection comes back they are really sent and the tick updates.
+   The other phone ignores duplicates by message id. */
+function resendUnsent(){
+  const p=P();if(!p||!dmMQTT||!dmMQTT.alive)return;
+  let changed=false;
+  for(const friend of Object.keys(p.chats)){
+    for(const m of p.chats[friend]){
+      if(m.from==="me"&&m.state==="saved"){
+        const sent=dmMQTT.publish(dmTopic(p.username,friend),
+          JSON.stringify({kind:"msg",id:m.id,from:p.username,text:m.text,ts:m.ts}));
+        if(sent){m.state="sent";changed=true;}
+      }
+    }
+  }
+  if(changed){save();refreshThread();}
 }
 function lastMessage(friend){
   const list=P().chats[friend]||[];
@@ -1254,7 +1631,8 @@ function renderChat(){
           <span class="row-av" style="background:${friendColor(f)}">${esc(f[0].toUpperCase())}
             ${onlineFriends.has(f.toLowerCase())?'<span class="fc-dot"></span>':""}</span>
           <span class="grow"><b>${esc(f)}</b>
-            <small>${last?esc(last.text)+" · "+timeAgo(last.ts):"Start chatting"}</small></span>
+            <small>${isTyping(f)?'<span class="typing-text">typing…</span>'
+              :last?esc(last.text)+" · "+timeAgo(last.ts):"Start chatting"}</small></span>
           ${un?`<span class="chat-unread">${un}</span>`:""}
         </button>`;
       }).join(""):emptyHTML("No chats yet. Add a friend from the menu, then start chatting here.")}
@@ -1301,8 +1679,9 @@ function openThread(friend){
   p.unread[friend]=0;save();renderNav();renderTopbar();
   openPage(friend,body=>{
     body.innerHTML=`
-      <p class="tiny" id="threadStatus">${onlineFriends.has(friend.toLowerCase())?"Online":"Offline — messages send when you are both online"}</p>
+      <p class="tiny" id="threadStatus">${esc(threadStatusText(friend))}</p>
       <div class="thread" id="threadList"></div>
+      <p class="tiny">✓ Sent = sent online. Your friend sees it while they are online in NexaPlay.</p>
       <div class="thread-bar">
         <input id="threadInput" placeholder="Message ${esc(friend)}" maxlength="500" autocomplete="off">
         <button id="threadSend">Send</button>
@@ -1311,14 +1690,24 @@ function openThread(friend){
     const send=()=>{
       const input=$("#threadInput"),text=input.value.trim();
       if(!text)return;
-      const msg={id:uid(),from:"me",text,ts:Date.now()};
+      const msg={id:uid(),from:"me",text,ts:Date.now(),state:"saved"};
       if(!p.chats[friend])p.chats[friend]=[];
-      p.chats[friend].push(msg);save();input.value="";refreshThread();
+      p.chats[friend].push(msg);input.value="";
       const sent=dmMQTT&&dmMQTT.publish(dmTopic(p.username,friend),
-        JSON.stringify({id:msg.id,from:p.username,text,ts:msg.ts}));
-      if(!sent)toast("You are offline — message saved, it will not reach "+friend+" yet");
+        JSON.stringify({kind:"msg",id:msg.id,from:p.username,text,ts:msg.ts}));
+      msg.state=sent?"sent":"saved";
+      save();refreshThread();
+      if(!sent)toast("You are offline — message saved on this phone, it will send when you are back online","error");
     };
     $("#threadSend").onclick=send;
+    let lastTyping=0;
+    $("#threadInput").addEventListener("input",()=>{
+      const now=Date.now();
+      if(now-lastTyping<2000)return;
+      lastTyping=now;
+      if(dmMQTT&&dmMQTT.alive)dmMQTT.publish(dmTopic(p.username,friend),
+        JSON.stringify({kind:"typing",from:p.username,ts:now}));
+    });
     $("#threadInput").addEventListener("keydown",e=>{if(e.key==="Enter")send();});
   });
 }
@@ -1326,7 +1715,10 @@ function refreshThread(){
   const list=$("#threadList");if(!list||!openThreadFriend)return;
   const msgs=P().chats[openThreadFriend]||[];
   list.innerHTML=msgs.length?msgs.map(m=>`
-    <div class="bubble ${m.from}">${esc(m.text)}<small>${timeAgo(m.ts)}</small></div>`).join("")
+    <div class="bubble ${m.from}">${esc(m.text)}<small>${timeAgo(m.ts)}${
+      m.from==="me"&&m.state==="sent"?' · <span class="tick sent">✓ Sent</span>'
+      :m.from==="me"&&m.state==="saved"?' · <span class="tick saved">◷ Saved on phone</span>'
+      :""}</small></div>`).join("")
     :'<p class="empty">No messages yet. Say hello.</p>';
   const body=$("#pageBody");if(body)body.scrollTop=body.scrollHeight;
 }
@@ -1412,24 +1804,34 @@ function pageParty(body){
 
 /* ---------- Me: marketplace + customize ---------- */
 let meMode="customize", meTab="All", marketQuery="";
-const ME_TABS=["All","Avatars","Backgrounds","Body","Clothing"];
+const ME_TABS=["All","Avatars","Backgrounds","Body","Clothing","Accessories","Emotes"];
 function itemEquipped(item){
   const a=P().avatar;
   if(item.type==="preset")return a.shirt===item.value.shirt&&a.hat===item.value.hat&&a.face===item.value.face;
   return a[item.type]===item.value;
 }
-const CHAR_UNSUPPORTED=["face","hat","hairStyle"];
+function patternPreviewCSS(kind,base){
+  if(kind==="stripes")return `background:repeating-linear-gradient(0deg,${base} 0 9px,#ffffff 9px 14px)`;
+  if(kind==="checker")return `background:repeating-conic-gradient(${base} 0% 25%,#ffffff 0% 50%) 0 0/22px 22px`;
+  if(kind==="dots")return `background:radial-gradient(circle at 30% 30%,#ffffff 0 5px,transparent 6px) 0 0/22px 22px,${base}`;
+  return `background:${base}`;
+}
 function itemCardHTML(item){
   const p=P(),owned=p.inventory.includes(item.id),eq=itemEquipped(item);
-  if(CHAR_UNSUPPORTED.includes(item.type))
+  if(UNSUPPORTED_IDS.has(item.id))
     return `<button class="item-card unsupported" disabled>
     <span class="item-thumb"><span>${item.icon||"🎁"}</span></span>
     <b>${esc(item.name)}</b>
     <small>Not for this character</small>
   </button>`;
-  const visual=(["skin","shirt","pants","hairColor","jacket","shoes"].includes(item.type)&&item.value!=="none")
-    ?`<span class="item-swatch" style="background:${item.value}"></span>`
-    :`<span>${item.icon||"🎁"}</span>`;
+  let visual;
+  if(["shirtPattern","pantsPattern","shoesPattern"].includes(item.type)){
+    const base=item.type==="shirtPattern"?p.avatar.shirt
+      :item.type==="pantsPattern"?p.avatar.pants:p.avatar.shoes;
+    visual=`<span class="item-swatch" style="${patternPreviewCSS(item.value,base)}"></span>`;
+  }else if(["skin","shirt","pants","hairColor","jacket","shoes"].includes(item.type)&&item.value!=="none")
+    visual=`<span class="item-swatch" style="background:${item.value}"></span>`;
+  else visual=`<span>${item.icon||"🎁"}</span>`;
   return `<button class="item-card ${eq?"equipped":""}" data-item="${item.id}">
     <span class="item-thumb">${visual}</span>
     <b>${esc(item.name)}</b>
@@ -1440,9 +1842,84 @@ function itemCardHTML(item){
 }
 function equipItem(item){
   const p=P();
-  if(item.type==="preset")Object.assign(p.avatar,item.value);
+  if(item.type==="preset")
+    Object.assign(p.avatar,{accessory:"none",shirtPattern:"none",pantsPattern:"none",shoesPattern:"none"},item.value);
   else p.avatar[item.type]=item.value;
   save();
+}
+/* ---------- emotes shop ---------- */
+function emoteOwned(e){return P().ownedEmotes.includes(e.name);}
+function emoteCardHTML(e){
+  const owned=emoteOwned(e);
+  return `<button class="item-card ${owned?"":"locked-emote"}" data-emote-card="${esc(e.name)}">
+    <span class="item-thumb"><span>${e.icon}</span>${owned?"":'<span class="lock-tag">🔒</span>'}</span>
+    <b>${esc(e.name)} Emote</b>
+    <small>${owned?'<span class="owned-tag">Owned — tap to play</span>'
+      :`<span class="coin-ico">N</span>${e.price}`}</small>
+  </button>`;
+}
+function buyEmote(e){
+  const p=P();
+  if(emoteOwned(e))return true;
+  if(p.coins<e.price){
+    toast("You need "+(e.price-p.coins)+" more coins for the "+e.name+" emote","error");
+    return false;
+  }
+  p.coins-=e.price;p.ownedEmotes.push(e.name);
+  notify("You bought the "+e.name+" emote for "+e.price+" coins.");
+  save();renderTopbar();sfx("buy");buzz(30);
+  toast(e.name+" emote bought");
+  return true;
+}
+function playEmoteByName(name){
+  if(avRoot&&playAvatarEmote(avRoot,name)){beep(700,.07);return true;}
+  toast("Character is still loading");
+  return false;
+}
+function bindEmoteCards(root,after){
+  root.querySelectorAll("[data-emote-card]").forEach(b=>b.onclick=()=>{
+    const e=EMOTES.find(x=>x.name===b.dataset.emoteCard);if(!e)return;
+    const wasOwned=emoteOwned(e);
+    if(!wasOwned&&!buyEmote(e))return;
+    if(after)after();
+    if(meMode==="customize"&&curScreen==="me")playEmoteByName(e.name);
+    else if(wasOwned)toast(e.name+" emote owned — play it in Me → Customize");
+  });
+}
+/* ---------- outfit slots ---------- */
+function outfitSlotsHTML(){
+  const p=P();
+  return `<div class="outfit-row">${p.outfits.map((slot,i)=>`
+    <div class="outfit-slot ${slot?"filled":""}">
+      <b>Outfit ${i+1}</b>
+      <small>${slot?"Saved "+timeAgo(slot.savedAt)+" ago":"Empty slot"}</small>
+      <div class="outfit-btns">
+        ${slot?`<button data-outfit-load="${i}">Wear</button>
+                <button data-outfit-del="${i}">Delete</button>`:""}
+        <button data-outfit-save="${i}">${slot?"Replace":"Save look"}</button>
+      </div>
+    </div>`).join("")}</div>`;
+}
+function bindOutfits(root){
+  const p=P();
+  root.querySelectorAll("[data-outfit-save]").forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.outfitSave;
+    p.outfits[i]={avatar:{...p.avatar},savedAt:Date.now()};
+    save();sfx("click");toast("Outfit "+(i+1)+" saved");renderMe();loadAvatarScene();
+  });
+  root.querySelectorAll("[data-outfit-load]").forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.outfitLoad,slot=p.outfits[i];if(!slot)return;
+    p.avatar=Object.assign({},p.avatar,JSON.parse(JSON.stringify(slot.avatar)));
+    save();sfx("buy");toast("Outfit "+(i+1)+" on");
+    renderMe();loadAvatarScene();
+    if(avScene){rebuildAvatarPreview();setTimeout(captureAvatarThumb,350);}
+    renderNav();
+  });
+  root.querySelectorAll("[data-outfit-del]").forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.outfitDel;
+    p.outfits[i]=null;save();toast("Outfit "+(i+1)+" deleted");
+    renderMe();loadAvatarScene();
+  });
 }
 function buyOrEquip(item,after){
   const p=P();
@@ -1450,13 +1927,13 @@ function buyOrEquip(item,after){
     equipItem(item);toast(item.name+" equipped");
   }else{
     if(p.coins<item.price){
-      toast("You need "+(item.price-p.coins)+" more coins for "+item.name);
+      toast("You need "+(item.price-p.coins)+" more coins for "+item.name,"error");
       return;
     }
     p.coins-=item.price;p.inventory.push(item.id);equipItem(item);
     notify("You bought "+item.name+" for "+item.price+" coins.");
     toast(item.name+" bought and equipped");
-    beep(880,.12);
+    sfx("buy");buzz(30);
   }
   save();renderTopbar();renderNav();
   if(avScene){rebuildAvatarPreview();setTimeout(captureAvatarThumb,300);}
@@ -1472,6 +1949,7 @@ function renderMe(){
   const p=P(),el=$("#screen-me");
   if(meMode==="marketplace"){
     const list=ITEMS.filter(i=>!marketQuery||i.name.toLowerCase().includes(marketQuery));
+    const emoteList=EMOTES.filter(e=>!marketQuery||(e.name+" emote").toLowerCase().includes(marketQuery));
     el.innerHTML=`
       <div class="search-wrap" style="margin:8px 16px 0">${icon("search")}
         <input id="marketSearch" placeholder="Search items" value="${esc(marketQuery)}" autocomplete="off"></div>
@@ -1479,7 +1957,7 @@ function renderMe(){
         <span class="coin-ico">N</span><b>${p.coins} coins</b>
         <span class="tiny">Earn more by collecting coins in worlds.</span>
       </div>
-      ${list.length?`<div class="market-grid">${list.map(i=>itemCardHTML(i)).join("")}</div>`
+      ${list.length||emoteList.length?`<div class="market-grid">${list.map(i=>itemCardHTML(i)).join("")}${emoteList.map(e=>emoteCardHTML(e)).join("")}</div>`
         :emptyHTML("No items match that search.")}`;
     $("#marketSearch").addEventListener("input",e=>{
       marketQuery=e.target.value.trim().toLowerCase();
@@ -1487,9 +1965,13 @@ function renderMe(){
       const i=$("#marketSearch");i.focus();i.setSelectionRange(pos,pos);
     });
     bindItemCards(el,renderMe);
+    bindEmoteCards(el,renderMe);
     return;
   }
   const items=ITEMS.filter(i=>meTab==="All"||i.tab===meTab);
+  /* keep the same canvas node across customize re-renders so the 3D
+     engine and character are not rebuilt on every tap */
+  const oldCanvas=el.querySelector("#avatarCanvas");
   el.innerHTML=`
     <div class="me-stage">
       <canvas id="avatarCanvas"></canvas>
@@ -1498,12 +1980,17 @@ function renderMe(){
     </div>
     <div class="me-sheet">
       <div class="emote-row" id="emoteRow">
-        ${["Wave","Dance","Cheer","Punch","Kick","Sit"].map(e=>`<button class="emote-btn" data-emote="${e}">${e}</button>`).join("")}
+        ${EMOTES.map(e=>emoteOwned(e)
+          ?`<button class="emote-btn" data-emote="${e.name}">${e.icon} ${e.name}</button>`
+          :`<button class="emote-btn locked" data-emote-buy="${e.name}">🔒 ${e.name} · ${e.price}</button>`).join("")}
       </div>
+      ${outfitSlotsHTML()}
       <div class="me-tabs">
         ${ME_TABS.map(t=>`<button data-metab="${t}" class="${meTab===t?"active":""}">${t}</button>`).join("")}
       </div>
-      <div class="item-row" id="meItems">${items.map(i=>itemCardHTML(i)).join("")}</div>
+      <div class="item-row" id="meItems">${meTab==="Emotes"
+        ?EMOTES.map(e=>emoteCardHTML(e)).join("")
+        :items.map(i=>itemCardHTML(i)).join("")}</div>
       <div class="me-profile-line">
         <span class="row-av" style="background:${friendColor(p.username)}">${esc(p.username[0].toUpperCase())}</span>
         <span class="grow"><b>${esc(p.username)}</b><br>
@@ -1512,12 +1999,17 @@ function renderMe(){
         <button class="btn-ghost sm" id="meSettings">Settings</button>
       </div>
     </div>`;
+  if(oldCanvas){const nc=$("#avatarCanvas");if(nc&&nc!==oldCanvas)nc.replaceWith(oldCanvas);}
   el.querySelectorAll("[data-metab]").forEach(b=>b.onclick=()=>{meTab=b.dataset.metab;renderMe();
     loadAvatarScene();});
-  bindItemCards(el,renderMe);
-  el.querySelectorAll("[data-emote]").forEach(b=>b.onclick=()=>{
-    if(avRoot&&playAvatarEmote(avRoot,b.dataset.emote))beep(700,.07);
-    else toast("Character is still loading");
+  bindItemCards(el,()=>{renderMe();loadAvatarScene();});
+  bindEmoteCards(el,()=>{renderMe();loadAvatarScene();});
+  bindOutfits(el);
+  el.querySelectorAll("[data-emote]").forEach(b=>b.onclick=()=>playEmoteByName(b.dataset.emote));
+  el.querySelectorAll("[data-emote-buy]").forEach(b=>b.onclick=()=>{
+    const e=EMOTES.find(x=>x.name===b.dataset.emoteBuy);if(!e)return;
+    if(buyEmote(e)){renderMe();loadAvatarScene();
+      setTimeout(()=>playEmoteByName(e.name),250);}
   });
   $("#meSettings").onclick=()=>openPage("Settings",pageSettings);
   $("#meProfile").onclick=()=>openPage("Profile",pageProfile);
@@ -1561,7 +2053,9 @@ function buildBackground(scene,id){
     studio:{sky:[.96,.96,.97],ground:"#ececee",blocks:["#e2e3e7","#d8dade"]},
     sunset:{sky:[.98,.72,.5],ground:"#8a5a44",blocks:["#6b4232","#7d4c38","#5c382a"]},
     forest:{sky:[.72,.88,.78],ground:"#4d7c4f",blocks:["#2f5d34","#3a6e40","#27512c"]},
-    space:{sky:[.05,.06,.14],ground:"#232742",blocks:["#2c3152","#363c66","#1d2138"]}
+    space:{sky:[.05,.06,.14],ground:"#232742",blocks:["#2c3152","#363c66","#1d2138"]},
+    beach:{sky:[.62,.85,.96],ground:"#f2ddae",blocks:["#38bdf8","#f7e7bd","#2ea8d8","#f2ddae"]},
+    snow:{sky:[.88,.92,.97],ground:"#f4f7fa",blocks:["#dbe6f0","#c9d8e8","#e8f0f7","#bcd0e4"]}
   };
   let pal=palettes[id]||palettes.city;
   /* light blocky city in white mode; the same city after dark in dark mode */
@@ -1674,7 +2168,8 @@ function teeGraphicTexture(scene,shirt){
 }
 function buildAvatar(scene,cfg,name){
   cfg=Object.assign({skin:"#eceef0",shirt:"#2563eb",pants:"#23272e",hat:"none",face:"smile",
-    hairColor:"#b45a1b",hairStyle:"spiky",jacket:"#191b1e",shoes:"#f8fafc"},cfg||{});
+    hairColor:"#b45a1b",hairStyle:"spiky",jacket:"#191b1e",shoes:"#f8fafc",
+    accessory:"none",shirtPattern:"none",pantsPattern:"none",shoesPattern:"none"},cfg||{});
   const root=new BABYLON.TransformNode("av",scene);
   const skinM=mat(scene,cfg.skin),shirtM=mat(scene,cfg.shirt);
   const pantsM=mat(scene,cfg.pants);
@@ -1727,6 +2222,30 @@ function buildAvatar(scene,cfg,name){
   const bolt1=box("bolt1",.16,.42,.03,.05,.66,.235,graphicM,torso);bolt1.rotation.z=.5;
   const bolt2=box("bolt2",.3,.13,.03,0,.48,.235,graphicM,torso);bolt2.rotation.z=-.25;
   const bolt3=box("bolt3",.15,.4,.03,-.05,.3,.235,graphicM,torso);bolt3.rotation.z=.5;
+  /* shirt pattern overlay (front of tee) */
+  if(cfg.shirtPattern&&cfg.shirtPattern!=="none"){
+    const patM=mat(scene,"#ffffff");
+    if(cfg.shirtPattern==="stripes")
+      [.18,.42,.66,.86].forEach(y=>box("shirtStripe",.9,.09,.02,0,y,.232,patM,torso));
+    else if(cfg.shirtPattern==="checker")
+      for(let ix=0;ix<4;ix++)for(let iy=0;iy<4;iy++)
+        if((ix+iy)%2===0)box("shirtCheck",.22,.22,.02,-.33+ix*.22,.14+iy*.22,.232,patM,torso);
+    else if(cfg.shirtPattern==="dots")
+      [[-.28,.72],[.05,.6],[.3,.78],[-.12,.34],[.22,.22],[-.32,.16]].forEach(([x,y])=>
+        ball("shirtDot",.13,x,y,.24,patM,torso,1,1,.35));
+  }
+  /* pants / shoes pattern stripes on legs */
+  if(cfg.pantsPattern==="stripes"||cfg.pantsPattern==="checker"){
+    const patM=mat(scene,"#ffffff");
+    [legL,legR].forEach(leg=>{
+      box("pantsStripe",.4,.07,.42,0,-.3,0,patM,leg);
+      box("pantsStripe2",.4,.07,.42,0,-.5,0,patM,leg);
+    });
+  }
+  if(cfg.shoesPattern==="stripes"||cfg.shoesPattern==="dots"){
+    const patM=mat(scene,"#111827");
+    [legL,legR].forEach(leg=>box("shoeStripe",.42,.06,.64,0,-.8,.1,patM,leg));
+  }
   if(cfg.jacket!=="none"){
     box("jacketBack",.96,.96,.12,0,.47,-.2,jacketM,torso);
     const panelL=box("jacketL",.3,.96,.1,-.36,.47,.21,jacketM,torso);
@@ -1843,6 +2362,66 @@ function buildAvatar(scene,cfg,name){
     });
   }
 
+  else if(cfg.hat==="wizard"||cfg.hat==="beanie"||cfg.hat==="party"||
+          cfg.hat==="flower"||cfg.hat==="helmet"){
+    hat=new BABYLON.TransformNode("hat",scene);hat.parent=headG;
+    if(cfg.hat==="wizard"){
+      const purple=mat(scene,"#5b21b6");
+      const brim=BABYLON.MeshBuilder.CreateCylinder("wizBrim",{diameter:1.15,height:.07,tessellation:24},scene);
+      brim.position.y=.78;brim.material=purple;brim.parent=hat;
+      const cone=BABYLON.MeshBuilder.CreateCylinder("wizCone",{diameterTop:.06,diameterBottom:.78,height:1.05,tessellation:20},scene);
+      cone.position.y=1.3;cone.rotation.z=.14;cone.material=purple;cone.parent=hat;
+      ball("wizStar",.14,.1,1.05,.3,mat(scene,"#ffd94d"),hat);
+    }else if(cfg.hat==="beanie"){
+      ball("beanieTop",.86,0,.72,0,mat(scene,"#0d9488"),hat,1,.62,1);
+      const band=BABYLON.MeshBuilder.CreateCylinder("beanieBand",{diameter:.84,height:.2,tessellation:20},scene);
+      band.position.y=.66;band.material=mat(scene,"#0f766e");band.parent=hat;
+      ball("beaniePom",.24,0,1.02,0,mat(scene,"#f8fafc"),hat);
+    }else if(cfg.hat==="party"){
+      const cone=BABYLON.MeshBuilder.CreateCylinder("partyCone",{diameterTop:.04,diameterBottom:.55,height:.85,tessellation:18},scene);
+      cone.position.set(.12,1.15,0);cone.rotation.z=-.22;cone.material=mat(scene,"#ec4899");cone.parent=hat;
+      ball("partyBall",.2,.22,1.58,0,mat(scene,"#ffd94d"),hat);
+    }else if(cfg.hat==="flower"){
+      const ring=BABYLON.MeshBuilder.CreateTorus("flowerRing",{diameter:.8,thickness:.07,tessellation:24},scene);
+      ring.position.y=.82;ring.rotation.x=Math.PI/2.15;ring.material=mat(scene,"#16a34a");ring.parent=hat;
+      for(let i=0;i<7;i++){
+        const a=i/7*Math.PI*2;
+        ball("flower"+i,.17,Math.cos(a)*.4,.86+Math.sin(a)*.06,Math.sin(a)*.4,
+          mat(scene,i%2?"#f9a8d4":"#ffffff"),hat);
+      }
+    }else if(cfg.hat==="helmet"){
+      const steel=mat(scene,"#9aa3ad");steel.specularColor=new BABYLON.Color3(.7,.7,.7);
+      ball("helmetTop",.88,0,.68,0,steel,hat,1,.78,1);
+      box("helmetStripe",.14,.34,.8,0,.92,0,mat(scene,"#dc2626"),hat);
+      box("helmetGuard",.1,.42,.05,0,.34,.36,steel,hat);
+    }
+  }
+  /* accessories (procedural fallback; GLB path has its own overlays) */
+  if(cfg.accessory==="backpack"){
+    box("backpack",.72,.9,.34,0,1.42,-.42,mat(scene,"#ea580c"),root);
+    box("backpackPocket",.5,.42,.1,0,1.28,-.62,mat(scene,"#c2410c"),root);
+    box("backpackFlap",.74,.24,.36,0,1.82,-.42,mat(scene,"#9a3412"),root);
+  }else if(cfg.accessory==="wings"){
+    [-1,1].forEach(side=>{
+      const w=ball("wing",1.15,.62*side,1.62,-.34,mat(scene,"#f9a8d4"),root,.95,1.25,.16);
+      w.rotation.z=.55*side;w.material.alpha=.85;
+      w.material.emissiveColor=BABYLON.Color3.FromHexString("#831843");
+    });
+  }else if(cfg.accessory==="scarf"){
+    const ring=BABYLON.MeshBuilder.CreateTorus("scarf",{diameter:.62,thickness:.2,tessellation:22},scene);
+    ring.position.y=1.92;ring.rotation.x=Math.PI/2;ring.material=mat(scene,"#dc2626");ring.parent=root;
+    box("scarfTail",.26,.62,.08,.16,1.5,.3,mat(scene,"#b91c1c"),root);
+  }else if(cfg.accessory==="shades"){
+    const dark=mat(scene,"#111827");
+    box("shadeL2",.28,.17,.05,-.18,.44,.36,dark,headG);
+    box("shadeR2",.28,.17,.05,.18,.44,.36,dark,headG);
+    box("shadeBridge2",.14,.05,.05,0,.48,.36,dark,headG);
+  }else if(cfg.accessory==="bow"){
+    ball("bowL",.3,.34,.82,.26,mat(scene,"#ec4899"),headG,1.25,.75,.6);
+    ball("bowR",.3,.62,.82,.26,mat(scene,"#ec4899"),headG,1.25,.75,.6);
+    ball("bowC",.16,.48,.82,.3,mat(scene,"#be185d"),headG);
+  }
+
   let plate=null;
   if(name){
     plate=BABYLON.MeshBuilder.CreatePlane("plate",{width:1.5,height:.34},scene);
@@ -1914,7 +2493,15 @@ function linRgb(hex){
   const l=c.toLinearSpace?c.toLinearSpace():c;
   return [l.r,l.g,l.b];
 }
+function patternShade(kind,x,y){
+  /* 1 = plain colour, other values lighten/darken into a pattern */
+  if(kind==="stripes")return Math.floor((y+4)*3.2)%2===0?1:.62;
+  if(kind==="checker")return (Math.floor((x+2)*2.4)+Math.floor((y+4)*2.4))%2===0?1:.55;
+  if(kind==="dots")return Math.sin(x*11)*Math.sin(y*11)>.45?1.55:1;
+  return 1;
+}
 function recolorCharacter(res,cfg){
+  cfg=Object.assign({shirtPattern:"none",pantsPattern:"none",shoesPattern:"none"},cfg||{});
   const shirt=linRgb(cfg.shirt),jacket=cfg.jacket==="none"?shirt:linRgb(cfg.jacket),
     pants=linRgb(cfg.pants),shoes=linRgb(cfg.shoes),skin=linRgb(cfg.skin);
   const keep={
@@ -1933,31 +2520,139 @@ function recolorCharacter(res,cfg){
       if(m.material.name.indexOf("SkinGrey")===0&&!keep.skin)
         m.material.albedoColor=BABYLON.Color3.FromHexString(cfg.skin).toLinearSpace();
     }
-    let cols=null;
+    let cols=null,pos=null;
     try{cols=m.getVerticesData(BABYLON.VertexBuffer.ColorKind);}catch(e){}
     if(!cols||!cols.length)return;
+    try{pos=m.getVerticesData(BABYLON.VertexBuffer.PositionKind);}catch(e){}
     const base=m.name.replace(/[^A-Za-z0-9]/g,"");
     const vcount=m.getTotalVertices();
     const stride=Math.max(3,Math.round(cols.length/Math.max(1,vcount)));
     const out=new Float32Array(vcount*4); /* Babylon colour buffers are RGBA */
     for(let v=0;v<vcount;v++){
       const i=v*stride;
-      const r=cols[i],g=cols[i+1],b=cols[i+2];let rep=null;
+      const r=cols[i],g=cols[i+1],b=cols[i+2];let rep=null,pat="none";
+      const px=pos?pos[v*3]:0,py=pos?pos[v*3+1]:0;
       if(base==="Model8"){ /* torso: blue shirt stripe + black jacket */
-        if(b>.4){if(!keep.shirt)rep=shirt;}
-        else if(!keep.jacket||cfg.jacket==="none")rep=jacket;
+        if(b>.4){pat=cfg.shirtPattern;if(!keep.shirt||pat!=="none")rep=shirt;}
+        else if(!keep.jacket||cfg.jacket==="none"){rep=jacket;
+          if(cfg.jacket==="none")pat=cfg.shirtPattern;}
       }else if(base==="Model6"||base==="Model7"){ /* arms: sleeve + forearm */
         if(r>.4){if(!keep.skin)rep=skin;}
-        else if(!keep.jacket||cfg.jacket==="none")rep=jacket;
+        else if(!keep.jacket||cfg.jacket==="none"){rep=jacket;
+          if(cfg.jacket==="none")pat=cfg.shirtPattern;}
       }else if(base==="Model4"||base==="Model5"){ /* legs: jeans + shoes */
-        if(r>.4){if(!keep.shoes)rep=shoes;}
-        else if(!keep.pants)rep=pants;
+        if(r>.4){pat=cfg.shoesPattern;if(!keep.shoes||pat!=="none")rep=shoes;}
+        else{pat=cfg.pantsPattern;if(!keep.pants||pat!=="none")rep=pants;}
       }
-      const c=rep||[r,g,b];
+      let c=rep||[r,g,b];
+      if(rep&&pat!=="none"){
+        const sh=patternShade(pat,px,py);
+        if(sh!==1)c=[Math.min(1,c[0]*sh),Math.min(1,c[1]*sh),Math.min(1,c[2]*sh)];
+      }
       out[v*4]=c[0];out[v*4+1]=c[1];out[v*4+2]=c[2];out[v*4+3]=1;
     }
     m.setVerticesData(BABYLON.VertexBuffer.ColorKind,out);
   });
+}
+/* Hats and accessories as overlays on the animated character.
+   Head node Model9: head box is about x/z +-0.6, y -0.12..1.08,
+   face looks towards -Z, hair spikes reach y ~2.27. Torso node
+   Model8: y 0..2, back towards +Z. Overlays parent to those nodes,
+   so they follow every animation clip. */
+function applyCharacterOverlays(res,scene,cfg){
+  cfg=Object.assign({hat:"none",accessory:"none",hairStyle:"spiky",face:"smile"},cfg||{});
+  const byName=n=>res.meshes.find(m=>m.name===n)||
+    (res.transformNodes||[]).find(m=>m.name===n);
+  const head=byName("Model9"),torso=byName("Model8");
+  const hairA=byName("Model2"),hairB=byName("Model3");
+  if(cfg.hairStyle==="none"){if(hairA)hairA.setEnabled(false);if(hairB)hairB.setEnabled(false);}
+  else if(cfg.hairStyle==="flat"){if(hairB)hairB.setEnabled(false);}
+  if(!head)return;
+  const M=hex=>mat(scene,hex);
+  const put=(mesh,parent,x,y,z)=>{mesh.position.set(x,y,z);mesh.parent=parent;
+    mesh.castShadow=true;return mesh;};
+  const box=(parent,w,h,d,x,y,z,m)=>{const b=put(
+    BABYLON.MeshBuilder.CreateBox("ov",{width:w,height:h,depth:d},scene),parent,x,y,z);
+    b.material=m;return b;};
+  const ball=(parent,d,x,y,z,m,sx,sy,sz)=>{const b=put(
+    BABYLON.MeshBuilder.CreateSphere("ov",{diameter:d,segments:18},scene),parent,x,y,z);
+    b.scaling.set(sx||1,sy||1,sz||1);b.material=m;return b;};
+  const cyl=(parent,dt,db,h,x,y,z,m)=>{const c=put(BABYLON.MeshBuilder.CreateCylinder(
+    "ov",{diameterTop:dt,diameterBottom:db,height:h,tessellation:22},scene),parent,x,y,z);
+    c.material=m;return c;};
+  const torus=(parent,d,t,x,y,z,m)=>{const r=put(BABYLON.MeshBuilder.CreateTorus(
+    "ov",{diameter:d,thickness:t,tessellation:28},scene),parent,x,y,z);
+    r.material=m;return r;};
+  /* hats that sit on the head replace the hair so they read clearly */
+  const hideHair=["cap","crown","wizard","beanie","party","flower","helmet"].includes(cfg.hat);
+  if(hideHair){if(hairA)hairA.setEnabled(false);if(hairB)hairB.setEnabled(false);}
+  if(cfg.hat==="cap"){
+    ball(head,1.55,0,1.02,0,M("#111827"),1,.58,1);
+    box(head,1.25,.09,.75,0,1.02,-.88,M("#111827"));
+  }else if(cfg.hat==="crown"){
+    const gold=M("#f5c542");gold.emissiveColor=BABYLON.Color3.FromHexString("#7a5a00");
+    cyl(head,1.3,1.4,.5,0,1.32,0,gold);
+    for(let i=0;i<5;i++){const a=i/5*Math.PI*2;
+      cyl(head,.02,.3,.5,Math.cos(a)*.52,1.78,Math.sin(a)*.52,gold);}
+  }else if(cfg.hat==="halo"){
+    const gold=M("#ffd94d");gold.emissiveColor=BABYLON.Color3.FromHexString("#8a6a00");
+    torus(head,1.15,.13,0,2.45,0,gold).rotation.x=Math.PI/2.2;
+  }else if(cfg.hat==="headphones"){
+    const dark=M("#232527");
+    torus(head,1.75,.17,0,.62,0,dark);
+    [-.78,.78].forEach(x=>{
+      const cup=cyl(head,.62,.62,.3,x,.55,0,dark);cup.rotation.z=Math.PI/2;
+    });
+  }else if(cfg.hat==="wizard"){
+    const purple=M("#5b21b6");
+    cyl(head,2.15,2.25,.1,0,1.12,0,purple);
+    cyl(head,.1,1.45,1.9,0,2.05,0,purple).rotation.z=.13;
+    ball(head,.26,.18,1.55,-.55,M("#ffd94d"));
+    ball(head,.2,-.4,1.3,-.5,M("#ffd94d"));
+  }else if(cfg.hat==="beanie"){
+    ball(head,1.6,0,1.05,0,M("#0d9488"),1,.66,1);
+    cyl(head,1.55,1.6,.34,0,.98,0,M("#0f766e"));
+    ball(head,.44,0,1.62,0,M("#f8fafc"));
+  }else if(cfg.hat==="party"){
+    cyl(head,.06,1.0,1.5,.18,1.85,0,M("#ec4899")).rotation.z=-.2;
+    ball(head,.38,.34,2.62,0,M("#ffd94d"));
+  }else if(cfg.hat==="flower"){
+    torus(head,1.45,.12,0,1.22,0,M("#16a34a")).rotation.x=Math.PI/2.12;
+    for(let i=0;i<8;i++){const a=i/8*Math.PI*2;
+      ball(head,.34,Math.cos(a)*.72,1.26+Math.sin(a)*.1,Math.sin(a)*.72,
+        M(i%2?"#f9a8d4":"#ffffff"));}
+  }else if(cfg.hat==="helmet"){
+    const steel=M("#9aa3ad");steel.specularColor=new BABYLON.Color3(.7,.7,.7);
+    ball(head,1.62,0,1.0,0,steel,1,.8,1);
+    box(head,.24,.55,1.45,0,1.5,0,M("#dc2626"));
+    box(head,.16,.7,.08,0,.55,-.64,steel);
+  }
+  /* accessories */
+  if(cfg.accessory==="shades"||cfg.face==="cool"){
+    const dark=M("#111827");
+    box(head,.52,.3,.07,-.31,.68,-.62,dark);
+    box(head,.52,.3,.07,.31,.68,-.62,dark);
+    box(head,.24,.08,.07,0,.74,-.62,dark);
+  }
+  if(cfg.accessory==="scarf"){
+    torus(head,1.25,.38,0,.02,0,M("#dc2626")).rotation.x=Math.PI/2;
+    box(head,.44,1.0,.13,.3,-.62,-.55,M("#b91c1c"));
+  }else if(cfg.accessory==="bow"){
+    ball(head,.55,.62,1.55,-.4,M("#ec4899"),1.25,.75,.6);
+    ball(head,.55,1.12,1.55,-.4,M("#ec4899"),1.25,.75,.6);
+    ball(head,.3,.87,1.55,-.44,M("#be185d"));
+  }
+  if(torso&&cfg.accessory==="backpack"){
+    box(torso,1.35,1.7,.62,0,1.05,.82,M("#ea580c"));
+    box(torso,.95,.8,.18,0,.8,1.18,M("#c2410c"));
+    box(torso,1.4,.42,.66,0,1.82,.82,M("#9a3412"));
+  }else if(torso&&cfg.accessory==="wings"){
+    [-1,1].forEach(side=>{
+      const w=ball(torso,2.1,1.05*side,1.45,.55,M("#f9a8d4"),.95,1.3,.15);
+      w.rotation.z=.55*side;w.material.alpha=.85;
+      w.material.emissiveColor=BABYLON.Color3.FromHexString("#831843");
+    });
+  }
 }
 let character2BlobUrl=null,character2DataLoading=false;
 function ensureCharacter2Data(cb){
@@ -1988,6 +2683,7 @@ function loadGLBCharacter(scene,root,cfg){
     wrap.parent=root;wrap.scaling.setAll(CHAR_SCALE);wrap.rotation.y=Math.PI; /* glTF front faces -Z */
     glbRoot.parent=wrap;
     try{recolorCharacter(res,cfg);}catch(e){}
+    try{applyCharacterOverlays(res,scene,cfg);}catch(e){}
     res.meshes.forEach(m=>{m.castShadow=true;m.receiveShadows=true;});
     root.userData.procMeshes.forEach(m=>m.setEnabled(false));
     const groups={};
@@ -2046,9 +2742,16 @@ function loadLegacyGLBCharacter(scene,root,cfg){
           if(cfg.jacket==="none"&&/^(Jacket_|Sleeve_|Torso_Lower)/.test(m.name))m.setEnabled(false);
           if(/^Jacket_Pocket_/.test(m.name))m.setEnabled(false);
         });
-        const hatNames=["cap","capBrim","crown","crownTip","halo","band","cupL","cupR"];
+        const hatNames=["cap","capBrim","crown","crownTip","halo","band","cupL","cupR",
+          "wizBrim","wizCone","wizStar","beanieTop","beanieBand","beaniePom",
+          "partyCone","partyBall","flowerRing","helmetTop","helmetStripe","helmetGuard",
+          "backpack","backpackPocket","backpackFlap","wing","scarf","scarfTail",
+          "shadeL2","shadeR2","shadeBridge2","bowL","bowR","bowC"];
         root.userData.procMeshes.forEach(m=>{
-          if(!(cfg.hat!=="none"&&hatNames.indexOf(m.name)>=0))m.setEnabled(false);
+          const keep=(cfg.hat!=="none"&&hatNames.indexOf(m.name)>=0)||
+            (cfg.accessory&&cfg.accessory!=="none"&&hatNames.indexOf(m.name)>=0)||
+            m.name.indexOf("flower")===0;
+          if(!keep)m.setEnabled(false);
         });
         const find=n=>(res.transformNodes||[]).find(x=>x.name===n)||res.meshes.find(x=>x.name===n);
         const parts={
@@ -2171,8 +2874,7 @@ function startPresence(){
       if(d.online&&Date.now()-d.ts<12*3600*1000)onlineFriends.add(user);else onlineFriends.delete(user);
     }catch(e){}
     if(curScreen==="home"||curScreen==="chat")renderScreen();
-    const ts=$("#threadStatus");
-    if(ts&&openThreadFriend)ts.textContent=onlineFriends.has(openThreadFriend.toLowerCase())?"Online":"Offline — messages send when you are both online";
+    refreshThreadStatus();
   },ok=>{
     if(ok){presenceMQTT.publish(topic,JSON.stringify({online:true,ts:Date.now()}),true);
       p.friends.forEach(f=>presenceMQTT.subscribe("nexaplay/presence/"+f.toLowerCase()));}
@@ -2190,6 +2892,37 @@ function showPlayBanner(text,ms){
   if(ms!==0)bannerTimer=setTimeout(()=>b.classList.add("hidden"),ms||3200);
 }
 function hidePlayBanner(){const b=$("#playBanner");if(b)b.classList.add("hidden");}
+/* ---------- pause menu ---------- */
+function setPaused(on){
+  if(!play)return;
+  const wrap=$("#pauseWrap");
+  if(on&&!play.paused){
+    play.paused=true;play.pausedAt=performance.now()/1000;
+    play.joy.x=0;play.joy.y=0;play.jumpHeld=false;
+    $("#pauseTitle").textContent=play.game.name;
+    $("#pauseSub").textContent="Coins "+play.coinsGot+
+      (play.room?" · Room "+play.room+" — the room keeps running for your friends while you are paused."
+        :" · Solo mode");
+    $("#pauseSound").textContent="Sound: "+(P().settings.sound?"On":"Off");
+    wrap.classList.remove("hidden");
+    sfx("click");
+  }else if(!on&&play.paused){
+    const shift=performance.now()/1000-(play.pausedAt||performance.now()/1000);
+    play.paused=false;
+    /* paused time does not count against the player */
+    play.startReal+=shift;
+    if(play.deadUntil)play.deadUntil+=shift;
+    if(play.killCooldownUntil)play.killCooldownUntil+=shift;
+    if(play.flyUntil)play.flyUntil+=shift;
+    if(play.gateToastUntil)play.gateToastUntil+=shift;
+    if(play.winBlockToastUntil)play.winBlockToastUntil+=shift;
+    (play.zones||[]).forEach(z=>{if(z.coolUntil)z.coolUntil+=shift;});
+    /* rising lava + script timers use elapsed = now - startReal, so the
+       startReal shift above freezes them while paused too */
+    wrap.classList.add("hidden");
+    sfx("click");
+  }
+}
 function startPlay(game,roomCode){
   if(!window.BABYLON){
     /* visible loading state while the heavy 3D engine downloads */
@@ -2201,7 +2934,7 @@ function startPlay(game,roomCode){
     window.__loadBabylon(()=>{
       if(window.BABYLON)startPlay(game,roomCode);
       else{$("#playLoading").classList.add("hidden");$("#playWrap").classList.add("hidden");
-        toast("Internet is needed the first time the 3D engine loads");}});
+        toast("The 3D engine could not load. Check your internet and tap Play again.","error");}});
     return;}
   $("#playLoading").classList.add("hidden");
   closeSheet();
@@ -2213,6 +2946,7 @@ function startPlay(game,roomCode){
   save();if(firstPlay)checkBadges();
   if(roomCode)recordKnownRoom(roomCode,game.id,false);
   hidePlayBanner();$("#playRestart").classList.add("hidden");
+  $("#pauseWrap").classList.add("hidden");
   $("#playWrap").classList.remove("hidden");
   $("#playTitle").textContent=game.name;
   $("#chatLog").innerHTML="";
@@ -2351,6 +3085,12 @@ function startPlay(game,roomCode){
       zones.push({d,tags,beh,mesh:m,coolUntil:0,firedUntil:0,inside:false,padAlpha:null});
   }
 
+  /* v5 hooks data: ordered gates + rising lava (games.js behaviour) */
+  const gateZones=zones.filter(z=>z.beh&&z.beh.gateIndex!=null);
+  const gatesTotal=gateZones.length?Math.max(...gateZones.map(z=>z.beh.gateIndex)):(rules.gates||0);
+  const lavaZone=zones.find(z=>z.beh&&z.beh.risingLava)||
+    (rules.risingLava?zones.find(z=>z.tags.has("lava")):null);
+  const lavaCfg=lavaZone?Object.assign({},(lavaZone.beh&&lavaZone.beh.risingLava)||rules.risingLava):null;
   const me=buildAvatar(scene,P().avatar,P().username);
   me.position.copyFrom(spawn);
   me.rotation.y=Math.PI; /* face into the world, back to the spawn camera */
@@ -2360,15 +3100,27 @@ function startPlay(game,roomCode){
     crouch:false,fly:false,swim:false,climb:null,clip:"Idle",onSeat:false,
     respawn:spawn.clone(),checkpointKey:null,visitedCheckpoints:new Set(),
     deadUntil:0,killCooldownUntil:0,won:false,flyUntil:0,boost:null,
-    timeLeft:rules.timeLimitSec||null,timerDone:false,rules,walkFactor,jumpVel,zones,doors,
+    timeLeft:rules.timeLimitSec||null,timerDone:false,timeUp:false,timerBonus:0,rules,walkFactor,jumpVel,zones,doors,
+    gatesDone:0,gatesTotal,gateToastUntil:0,winBlockToastUntil:0,scriptTimers:[],
+    lava:lavaZone?{cfg:lavaCfg,zone:lavaZone,mesh:lavaZone.mesh,
+      scaleY:(lavaZone.d.scale||[1,1,1])[1]||.3,timeOffset:0,top:lavaCfg.startY}:null,
+    lavaTop:lavaZone?lavaCfg.startY:null,
+    paused:false,pausedAt:0,
     now:performance.now()/1000,startReal:performance.now()/1000,dtReal:0};
   play=st;
   $("#playCoins").textContent="Coins 0 / "+coins.length;
   const hud=$("#playHud");
-  if(rules.timeLimitSec||rules.coinGoal){
+  const updateGoalHud=()=>{
+    const parts=[];
+    if(st.gatesTotal)parts.push("Gate "+st.gatesDone+"/"+st.gatesTotal);
+    if(rules.coinGoal)parts.push("Goal "+rules.coinGoal+" coins");
+    $("#playGoal").textContent=parts.join(" · ");
+  };
+  st.updateGoalHud=updateGoalHud;
+  if(rules.timeLimitSec||rules.coinGoal||st.gatesTotal){
     hud.classList.remove("hidden");
     $("#playTimer").textContent=rules.timeLimitSec?Math.ceil(st.timeLeft)+"s":"";
-    $("#playGoal").textContent=rules.coinGoal?("Goal "+rules.coinGoal+" coins"):"";
+    updateGoalHud();
   }else hud.classList.add("hidden");
   if(game.objective)showPlayBanner(game.objective,3600);
   $("#playRestart").onclick=()=>{const g=game,rc=roomCode;exitPlay();startPlay(g,rc);};
@@ -2382,8 +3134,42 @@ function startPlay(game,roomCode){
       Math.abs(me.position.z-p[2])<sc[2]/2+(pad==null?.35:pad)&&
       me.position.y<p[1]+sc[1]/2+.45&&me.position.y+1.6>p[1]-sc[1]/2-.35;
   };
+  /* rising lava: cfg.startY/endY are the lava SURFACE height; the mesh
+     sits half its thickness below that. Elapsed rides on startReal, so
+     pause (which shifts startReal) freezes the lava too. */
+  const playElapsed=()=>performance.now()/1000-st.startReal;
+  const lavaTopAt=elapsed=>{
+    if(!st.lava)return null;const c=st.lava.cfg,t=elapsed-st.lava.timeOffset;
+    if(t<=c.delaySec)return c.startY;
+    const k=clamp((t-c.delaySec)/Math.max(c.riseSec,.01),0,1);
+    return c.startY+(c.endY-c.startY)*k;
+  };
+  const applyLava=()=>{
+    if(!st.lava)return null;
+    const top=lavaTopAt(playElapsed());
+    st.lavaTop=top;st.lava.top=top;
+    if(st.lava.mesh)st.lava.mesh.position.y=top-st.lava.scaleY/2;
+    return top;
+  };
+  const resetLavaTo=safeTop=>{
+    if(!st.lava)return;const c=st.lava.cfg;
+    const eff=safeTop<=c.startY?0:
+      c.delaySec+clamp((safeTop-c.startY)/Math.max(c.endY-c.startY,.01),0,1)*c.riseSec;
+    st.lava.timeOffset=playElapsed()-eff;applyLava();
+  };
+  st.applyLava=applyLava;st.resetLavaTo=resetLavaTo;st.playElapsed=playElapsed;
+  applyLava();
   const respawnAtCheckpoint=msg=>{
-    me.position.copyFrom(st.respawn);st.velY=0;st.fly=false;st.flyUntil=0;
+    /* lava already past the checkpoint would re-kill instantly: drop it
+       back to a checkpoint-safe height (it keeps rising from there) */
+    if(st.lava){
+      const top=applyLava(),killOff=st.lava.cfg.killBelowOffset||0;
+      if(top!=null&&top+killOff>=st.respawn.y)
+        resetLavaTo(Math.max(st.lava.cfg.startY,st.respawn.y-1.5));
+    }
+    me.position.copyFrom(st.respawn);st.velY=0;st.fly=false;st.flyUntil=0;st.deadUntil=0;
+    if(st.lava&&st.lavaTop!=null&&me.position.y<st.lavaTop+(st.lava.cfg.killBelowOffset||0))
+      me.position.y=st.lavaTop+(st.lava.cfg.killBelowOffset||0)+.6;
     st.crouch=false;st.climb=null;st.boost=null;updatePlayButtons();
     if(msg)showPlayBanner(msg,2200);
   };
@@ -2392,18 +3178,68 @@ function startPlay(game,roomCode){
     if(st.now<st.killCooldownUntil||st.now<st.deadUntil)return;
     st.killCooldownUntil=st.now+2.2;st.deadUntil=st.now+.9;st.velY=0;st.fly=false;st.flyUntil=0;
     updatePlayButtons();playAvatarEmote(me,"Death");
-    showPlayBanner(msg||"Ouch! Respawning at checkpoint…",1600);beep(220,.25);
+    showPlayBanner(msg||"Ouch! Respawning at checkpoint…",1600);sfx("death");buzz(60);
   };
   st.killPlayer=killPlayer;
   const winGame=(text,coinRushGoal)=>{
-    if(st.won)return;st.won=true;st.timerDone=true;
+    if(st.won)return false;
+    if(st.timeUp){ /* expired timer: no win, no best time, no badge */
+      showPlayBanner("⏰ Time up — win does not count",0);
+      $("#playRestart").classList.remove("hidden");
+      return false;
+    }
+    st.won=true;st.timerDone=true;
     const elapsed=Math.round(st.now-st.startReal);
     recordWin(game,{coins:st.coinsGot,timeSec:elapsed,coinRushGoal:!!coinRushGoal});
     showPlayBanner(text||("🏆 You win! Time "+elapsed+"s · Coins "+st.coinsGot),0);
     $("#playRestart").classList.remove("hidden");
-    beep(784,.3);setTimeout(()=>beep(1046,.4),220);
+    sfx("win");buzz([40,60,40]);
+    return true;
   };
   st.winGame=winGame;
+  /* Studio script block action, shared by touch / on-join / timer events.
+     Returns true when it killed the player (caller stops this frame). */
+  const fireScriptBlock=(sb,d)=>{
+    if(!sb||!sb.action||sb.action==="none")return false;
+    if(sb.action==="coins"){
+      const v=clamp(parseInt(sb.value,10)||5,1,999);
+      P().coins+=v;save();renderTopbar();
+      bumpStat("coinsCollected",v);
+      showPlayBanner("+"+v+" coins!",2000);sfx("coin");
+    }else if(sb.action==="message"){
+      showPlayBanner(sb.text||(d&&d.name)||"Hello!",3000);beep(660,.15);
+    }else if(sb.action==="teleport"||sb.action==="teleportSpawn"){
+      me.position.copyFrom(spawn);st.velY=0;st.fly=false;updatePlayButtons();
+      showPlayBanner("Teleported to spawn",1800);beep(600,.2);
+    }else if(sb.action==="kill"){
+      killPlayer(sb.text||"Respawning at checkpoint…");return true;
+    }else if(sb.action==="win"){
+      winGame("🏆 "+(sb.text||"You win!"));
+    }
+    return false;
+  };
+  st.fireScriptBlock=fireScriptBlock;
+  const scriptSecs=sb=>clamp(parseFloat(sb.seconds)||5,.1,300);
+  /* published-world on-join (once, shortly after start) + timer blocks.
+     Wall-clock elapsed (now - startReal); pause shifts startReal, so
+     paused time does not fire timers. Repeat reschedules from the fire
+     moment, so a long stall never bursts. */
+  st.scriptTimers=(proj.objects||[])
+    .filter(d=>d.visible!==false&&d.scriptBlock&&d.scriptBlock.action&&
+      d.scriptBlock.action!=="none"&&(d.scriptBlock.event==="join"||d.scriptBlock.event==="timer"))
+    .map(d=>({d,sb:d.scriptBlock,source:d.scriptBlock.event,
+      once:d.scriptBlock.event==="join"||d.scriptBlock.repeat===false,
+      nextAt:d.scriptBlock.event==="join"?.7:scriptSecs(d.scriptBlock),fired:0}));
+  const processScriptTimers=()=>{
+    if(!st.scriptTimers.length)return false;
+    const elapsed=st.now-st.startReal;
+    for(const t of st.scriptTimers){
+      if(elapsed<t.nextAt)continue;
+      t.fired++;t.nextAt=t.once?Infinity:elapsed+scriptSecs(t.sb);
+      if(fireScriptBlock(t.sb,t.d))return true;
+    }
+    return false;
+  };
   const checkBehaviours=dt=>{
     /* doors open near player */
     for(const door of doors){
@@ -2413,10 +3249,30 @@ function startPlay(game,roomCode){
       door.mesh.rotation.y=door.baseRotY+door.open*1.85;
       if(door.solid)door.solid.disabled=door.open>.45;
     }
+    applyLava(); /* frozen while paused: render loop returns before here */
+    if(processScriptTimers())return;
     if(st.now<st.deadUntil)return;
+    if(st.lava&&!st.won&&!st.timeUp){
+      const lp=st.lava.zone.d.pos||[0,0,0],lsc=st.lava.zone.d.scale||[1,1,1];
+      if(Math.abs(me.position.x-lp[0])<lsc[0]/2+.3&&Math.abs(me.position.z-lp[2])<lsc[2]/2+.3&&
+         me.position.y<st.lavaTop+(st.lava.cfg.killBelowOffset||0)){
+        killPlayer("The lava caught you! Back to the checkpoint.");return;
+      }
+    }
     for(const zn of zones){
       const d=zn.d,tags=zn.tags,beh=zn.beh,p=d.pos||[0,0,0],sc=d.scale||[1,1,1];
       const top=p[1]+sc[1]/2;
+      /* racing gate: XZ proximity at ANY height, counted in order */
+      if(beh.gateIndex!=null&&
+         Math.abs(me.position.x-p[0])<sc[0]/2+.45&&Math.abs(me.position.z-p[2])<sc[2]/2+.45){
+        if(beh.gateIndex===st.gatesDone+1){
+          st.gatesDone++;updateGoalHud();
+          showPlayBanner("✔ Gate "+st.gatesDone+"/"+st.gatesTotal,1600);sfx("checkpoint");
+        }else if(beh.gateIndex>st.gatesDone+1&&st.now>=st.gateToastUntil){
+          st.gateToastUntil=st.now+2.5;
+          toast("Gate "+(st.gatesDone+1)+" first!");
+        }
+      }
       /* kill (incl. sky void below a height) */
       if(tags.has("kill")||beh.kill){
         const inXZ=Math.abs(me.position.x-p[0])<sc[0]/2+.3&&Math.abs(me.position.z-p[2])<sc[2]/2+.3;
@@ -2436,14 +3292,23 @@ function startPlay(game,roomCode){
               st.visitedCheckpoints.add(key);
               if(beh.checkpointIndex!==0)bumpStat("checkpoints");
             }
-            if(moved&&beh.checkpointIndex!==0){showPlayBanner("✔ "+(beh.label||"Checkpoint")+" saved",1800);beep(740,.18);}
+            if(moved&&beh.checkpointIndex!==0){showPlayBanner("✔ "+(beh.label||"Checkpoint")+" saved",1800);sfx("checkpoint");}
           }
         }
         continue;
       }
-      /* win pad */
+      /* win pad (racing: locked until every required gate is done) */
       if(tags.has("win")||beh.win){
-        if(zoneOverlap(zn,.4))winGame();
+        if(zoneOverlap(zn,.4)){
+          const req=beh.requiresGates||0;
+          if(req&&st.gatesDone<req){
+            if(st.now>=st.winBlockToastUntil){
+              st.winBlockToastUntil=st.now+2.5;
+              const left=req-st.gatesDone;
+              toast("Finish locked — "+left+" gate"+(left===1?"":"s")+" left");
+            }
+          }else winGame();
+        }
         continue;
       }
       /* trampoline */
@@ -2484,7 +3349,7 @@ function startPlay(game,roomCode){
          must step off the pad and back on before it can fire again.
          The pad dims while spent so the state is visible. */
       const sb=d.scriptBlock;
-      if(sb&&sb.action&&sb.action!=="none"){
+      if(sb&&sb.action&&sb.action!=="none"&&(!sb.event||sb.event==="touch")){
         const touching=zoneOverlap(zn,.4);
         if(!touching&&zn.inside){
           zn.inside=false;
@@ -2496,37 +3361,29 @@ function startPlay(game,roomCode){
         if(zn.mesh&&zn.mesh.material&&zn.padAlpha==null){
           zn.padAlpha=zn.mesh.material.alpha;
           zn.mesh.material.alpha=Math.min(zn.padAlpha,.3);}
-        if(sb.action==="coins"){
-          const v=clamp(parseInt(sb.value,10)||5,1,999);
-          P().coins+=v;st.coinsGot+=0;save();renderTopbar();
-          bumpStat("coinsCollected",v);
-          showPlayBanner("+"+v+" coins!",2000);beep(880,.2);
-        }else if(sb.action==="message"){
-          showPlayBanner(sb.text||d.name||"Hello!",3000);beep(660,.15);
-        }else if(sb.action==="teleport"||sb.action==="teleportSpawn"){
-          me.position.copyFrom(spawn);st.velY=0;st.fly=false;updatePlayButtons();
-          showPlayBanner("Teleported to spawn",1800);beep(600,.2);
-        }else if(sb.action==="kill"){
-          killPlayer(sb.text||"Respawning at checkpoint…");return;
-        }else if(sb.action==="win"){
-          winGame("🏆 "+(sb.text||"You win!"));
-        }
+        if(fireScriptBlock(sb,d))return;
         }
       }
     }
     /* timer + coin goal */
     if(st.timeLeft!=null&&!st.timerDone&&!st.won){
-      st.timeLeft-=st.dtReal;
+      /* wall-clock countdown (same clock as lava + script timers, so a
+         slow frame rate cannot stretch the limit; pause shifts
+         startReal, so paused time still does not count) */
+      st.timeLeft=rules.timeLimitSec-(st.now-st.startReal)+(st.timerBonus||0);
       const tEl=$("#playTimer");
       if(tEl)tEl.textContent=Math.max(0,Math.ceil(st.timeLeft))+"s";
-      if(rules.coinGoal&&st.coinsGot>=rules.coinGoal){
-        winGame("🏆 Goal reached! "+st.coinsGot+" coins with "+Math.ceil(st.timeLeft)+"s left",true);
-      }else if(st.timeLeft<=0){
-        st.timerDone=true;st.timeLeft=0;
+      if(st.timeLeft<=0){
+        /* expiry wins the frame: from here winGame is blocked, so no
+           win / best time / badge can be recorded after time up */
+        st.timerDone=true;st.timeUp=true;st.timeLeft=0;
         if(tEl)tEl.textContent="0s";
-        showPlayBanner("⏰ Time up! You got "+st.coinsGot+(rules.coinGoal?" / "+rules.coinGoal:"")+" coins. Play again?",0);
-        $("#playRestart").classList.remove("hidden");beep(330,.4);
-        updateBest(game.id,st.coinsGot,null,false);
+        /* short banner: Play again / Respawn / ✕ buttons are the options,
+           and a long banner would slide under the Play again button */
+        showPlayBanner("⏰ Time up! Play again, Respawn or ✕",0);
+        $("#playRestart").classList.remove("hidden");sfx("death");buzz(60);
+      }else if(rules.coinGoal&&st.coinsGot>=rules.coinGoal){
+        winGame("🏆 Goal reached! "+st.coinsGot+" coins with "+Math.ceil(st.timeLeft)+"s left",true);
       }
     }
     /* ring flight expiry */
@@ -2597,6 +3454,8 @@ function startPlay(game,roomCode){
 
   /* controls */
   const kd=e=>{st.keys[e.code]=true;if(e.code==="Space")e.preventDefault();
+    if((e.code==="Escape"||e.code==="KeyP")&&!e.repeat)setPaused(!st.paused);
+    if(st.paused)return;
     if(e.code==="KeyF"&&!e.repeat)toggleFly();
     if(e.code==="KeyC"&&!e.repeat)toggleCrouch();};
   const ku=e=>{st.keys[e.code]=false;};
@@ -2605,12 +3464,14 @@ function startPlay(game,roomCode){
   let drag=null;
   canvas.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};});
   canvas.addEventListener("pointermove",e=>{if(drag&&e.pointerId===drag.id){
-    st.yaw-=(e.clientX-drag.x)*.008;st.pitch=clamp(st.pitch+(e.clientY-drag.y)*.006,-.15,1.15);
+    const sens=(P().settings.camSens||1);
+    st.yaw-=(e.clientX-drag.x)*.008*sens;st.pitch=clamp(st.pitch+(e.clientY-drag.y)*.006*sens,-.15,1.15);
     drag.x=e.clientX;drag.y=e.clientY;}});
   canvas.addEventListener("pointerup",()=>drag=null);
   canvas.addEventListener("pointercancel",()=>drag=null);
 
   engine.runRenderLoop(()=>{
+    if(st.paused){scene.render();return;}
     const rawDt=engine.getDeltaTime()/1000;
     const dt=Math.min(rawDt,.05);st.t+=dt;
     st.dtReal=Math.min(rawDt,.5);st.now=performance.now()/1000;
@@ -2702,7 +3563,7 @@ function startPlay(game,roomCode){
       }
       st.grounded=false;
     }else{
-      if(upHeld&&st.grounded&&!st.crouch&&!dead){st.velY=jumpVel;st.grounded=false;beep(440,.09);}
+      if(upHeld&&st.grounded&&!st.crouch&&!dead){st.velY=jumpVel;st.grounded=false;sfx("jump");}
       st.velY-=21*dt;me.position.y+=st.velY*dt;
       if(me.position.y<=floor){me.position.y=floor;st.velY=0;st.grounded=true;}else st.grounded=false;
     }
@@ -2733,7 +3594,7 @@ function startPlay(game,roomCode){
         P().coins+=1;save();renderTopbar();bumpStat("coinsCollected");
         updateBest(game.id,st.coinsGot,null,false);
         $("#playCoins").textContent="Coins "+st.coinsGot+" / "+coins.length;
-        beep(990,.12); /* coin count is in the play HUD — no toast over the game */
+        sfx("coin");buzz(15); /* coin count is in the play HUD — no toast over the game */
       }
     }
     checkBehaviours(dt);
@@ -2776,7 +3637,9 @@ function chatLine(name,text){
   setTimeout(()=>{if(div.parentNode)div.remove();},9000);
 }
 function exitPlay(){
+  $("#pauseWrap").classList.add("hidden");
   if(!play){$("#playLoading").classList.add("hidden");$("#playWrap").classList.add("hidden");return;}
+  play.paused=false;
   updateBest(play.game.id,play.coinsGot,null,false);
   hidePlayBanner();$("#playRestart").classList.add("hidden");$("#playHud").classList.add("hidden");
   if(play.mqtt){play.mqtt.publish("nexaplay/room/"+play.room,JSON.stringify({kind:"bye",id:play.myId}));play.mqtt.disconnect();}
@@ -2794,12 +3657,17 @@ function updatePlayButtons(){
   const fb=$("#flyBtn"),cb=$("#crouchBtn"),sb=$("#sitBtn"),jb=$("#jumpBtn");
   if(!fb)return;
   fb.textContent=fly?"Land":"Fly";fb.classList.toggle("on",fly);
+  /* rules.allowFly:false hides the FREE Fly button; ring-granted flight
+     still works and keeps its Land button while airborne */
+  fb.classList.toggle("hidden",!!(play&&play.rules&&play.rules.allowFly===false&&!fly));
   cb.textContent=fly?"▼ Down":"Crouch";cb.classList.toggle("on",crouch&&!fly);
   sb.textContent=fly?"▲ Up":"Sit";
   jb.textContent=fly?"UP":"JUMP";
 }
 function toggleFly(){
   if(!play)return;
+  if(!play.fly&&play.rules&&play.rules.allowFly===false){
+    toast("Free flight is off in this game");return;}
   play.fly=!play.fly;play.climb=null;play.velY=0;play.flyUntil=0;
   if(play.fly){play.crouch=false;toast("Flying — hold UP / ▼ Down");}
   updatePlayButtons();beep(play.fly?760:520,.08);
@@ -2850,10 +3718,12 @@ function openStudio(w){
   $("#studioWrap").classList.remove("hidden");
   f.src="studio.html?t="+Date.now();
 }
-function closeStudio(project,publish){
+function closeStudio(project,publish,thumbnail){
   if(studioWorld){
     if(project&&Array.isArray(project.objects)){
       studioWorld.project=project;
+      if(project.thumbnail)studioWorld.thumb=project.thumbnail;
+      else if(thumbnail)studioWorld.thumb=thumbnail;
       if(project.projectName&&project.projectName.trim())studioWorld.name=project.projectName.trim().slice(0,40);
       if(project.game){
         if(project.game.description)studioWorld.desc=String(project.game.description).slice(0,200);
@@ -2876,8 +3746,8 @@ function closeStudio(project,publish){
 }
 window.addEventListener("message",e=>{
   const d=e.data||{};
-  if(d.type==="nexaplay-studio-close")closeStudio(d.project,false);
-  else if(d.type==="nexaplay-studio-publish")closeStudio(d.project,true);
+  if(d.type==="nexaplay-studio-close")closeStudio(d.project,false,d.thumbnail);
+  else if(d.type==="nexaplay-studio-publish")closeStudio(d.project,true,d.thumbnail);
 });
 
 
@@ -2913,24 +3783,32 @@ function loadFirebase(cb){
   add("firebase-app-compat.js",ok=>ok?loadAuth():cb(false));
 }
 /* ---------- cloud save (Firestore users/{uid}, graceful local fallback) ---------- */
-let cloudTimer=null,cloudApplying=false,cloudToastShown=false,cloudLoadedUid=null;
-let cloudState={status:"off",error:"",lastSaved:0,lastLoaded:0};
+let cloudTimer=null,cloudApplying=false,cloudToastShown=false,cloudLoadedUid=null,cloudLoadingUid=null;
+let cloudState={status:"off",error:"",lastSaved:0,lastLoaded:0,note:""};
 function cloudStatusText(){
   const p=P();
   if(!p||!p.googleUid)return "Sign in with Google to save to the cloud. Guest progress stays on this phone.";
   if(cloudState.status==="saved")return "Saved to cloud"+(cloudState.lastSaved?" · "+timeAgo(cloudState.lastSaved)+" ago":"")+".";
   if(cloudState.status==="saving")return "Saving to cloud…";
   if(cloudState.status==="loaded")return "Loaded from cloud. Changes save automatically.";
-  if(cloudState.status==="error")return "Cloud save not enabled yet, saved on this phone. ("+cloudState.error+")";
+  if(cloudState.status==="error"){
+    if(/permission|PERMISSION_DENIED/i.test(cloudState.error))
+      return "Cloud save is blocked by Firestore rules, so progress is saved on this phone only. The owner needs to allow users/{uid} in Firebase → Firestore → Rules.";
+    return "Cloud save could not reach the cloud, saved on this phone. ("+cloudState.error+")";
+  }
+  if(cloudState.note)return cloudState.note;
   return "Cloud save is on for your Google account.";
 }
 function cloudError(e,showToast){
   const code=(e&&e.code)||(e&&e.message)||"unknown error";
-  cloudState={status:"error",error:String(code),lastSaved:cloudState.lastSaved,lastLoaded:cloudState.lastLoaded};
+  cloudState={status:"error",error:String(code),lastSaved:cloudState.lastSaved,
+    lastLoaded:cloudState.lastLoaded,note:""};
   console.warn("[NexaPlay cloud save]",code,e);
   if(showToast&&!cloudToastShown){
     cloudToastShown=true;
-    toast("Cloud save not enabled yet, saved on this phone");
+    toast(/permission|PERMISSION_DENIED/i.test(String(code))
+      ?"Cloud save is blocked by Firestore rules — saved on this phone"
+      :"Cloud save could not reach the cloud — saved on this phone","error");
   }
   return false;
 }
@@ -2947,6 +3825,7 @@ function cloudPayload(p){
     ratings:p.ratings,playCounts:p.playCounts,recent:p.recent,
     communities:p.communities,inventory:p.inventory,notifications:p.notifications,
     badges:p.badges,stats:p.stats,best:p.best,knownRooms:p.knownRooms,
+    outfits:p.outfits,ownedEmotes:p.ownedEmotes,daily:p.daily,
     partyCode:p.partyCode||null,updatedAt:p.updatedAt||Date.now()
   };
 }
@@ -2955,45 +3834,60 @@ function scheduleCloudSave(){
   const p=(typeof S!=="undefined"&&S)?P():null;
   if(!p||!p.googleUid||cloudLoadedUid!==p.googleUid)return; /* never push before first load */
   clearTimeout(cloudTimer);
-  cloudTimer=setTimeout(()=>{cloudSave(false);},2500);
+  const prof=p;
+  cloudTimer=setTimeout(()=>{cloudSave(false,prof);},2500);
 }
-async function cloudSave(manual){
-  const p=P();
+async function cloudSave(manual,prof){
+  const p=prof||P();
   if(!p||!p.googleUid)return false;
   let db=null;
   try{db=cloudDb();}catch(e){return cloudError(e,true);}
   if(!db)return cloudError(new Error("firestore-unavailable"),true);
   cloudState.status="saving";
   try{
-    const payload=cloudPayload(p);
+    let payload=cloudPayload(p),note="";
+    /* Firestore documents cap at 1MB. Huge Studio worlds stay on the
+       phone instead of making the whole save fail. */
+    if(JSON.stringify(payload).length>850000){
+      payload=Object.assign({},payload);delete payload.worlds;
+      note="Saved to cloud. Your worlds are too large for cloud save, so worlds stay on this phone.";
+    }
     await Promise.race([
       db.collection("users").doc(p.googleUid).set(
         {profile:payload,username:p.username,updatedAt:payload.updatedAt},{merge:true}),
       new Promise((_,rej)=>setTimeout(()=>rej(Object.assign(
         new Error("cloud save timed out"),{code:"unavailable"})),12000))
     ]);
-    cloudState={status:"saved",error:"",lastSaved:Date.now(),lastLoaded:cloudState.lastLoaded};
+    cloudState={status:"saved",error:"",lastSaved:Date.now(),
+      lastLoaded:cloudState.lastLoaded,note};
+    cloudLoadedUid=p.googleUid;
     return true;
   }catch(e){return cloudError(e,true);}
 }
-async function cloudLoad(p){
+async function cloudLoad(p,baseTs){
   if(!p||!p.googleUid)return false;
   if(cloudLoadedUid===p.googleUid)return true;
-  cloudLoadedUid=p.googleUid;
+  if(cloudLoadingUid===p.googleUid)return false;
+  cloudLoadingUid=p.googleUid;
+  /* Compare against the profile as it was at sign-in. A tap during the
+     load bumps updatedAt; comparing against that would wrongly treat
+     stale local data as newer and overwrite the cloud copy. */
+  const localTs=(baseTs!=null?baseTs:(p.updatedAt||0));
   let db=null;
-  try{db=cloudDb();}catch(e){return cloudError(e,true);}
-  if(!db)return cloudError(new Error("firestore-unavailable"),true);
+  try{db=cloudDb();}catch(e){cloudLoadingUid=null;return cloudError(e,true);}
+  if(!db){cloudLoadingUid=null;return cloudError(new Error("firestore-unavailable"),true);}
   try{
     const snap=await Promise.race([
       db.collection("users").doc(p.googleUid).get(),
       new Promise((_,rej)=>setTimeout(()=>rej(Object.assign(
         new Error("cloud load timed out"),{code:"unavailable"})),12000))
     ]);
-    if(!snap.exists){return cloudSave(false);}
+    cloudLoadingUid=null;
+    if(!snap.exists){cloudLoadedUid=p.googleUid;return cloudSave(false,p);}
     const data=snap.data()||{};
     const cloud=data.profile||{};
     const cloudTs=cloud.updatedAt||data.updatedAt||0;
-    if(cloudTs>(p.updatedAt||0)){
+    if(cloudTs>localTs){
       cloudApplying=true;
       const keep={id:p.id,googleUid:p.googleUid,email:p.email,photoURL:p.photoURL,
         avatarThumb:p.avatarThumb,moments:p.moments,chats:p.chats,unread:p.unread,
@@ -3003,14 +3897,18 @@ async function cloudLoad(p){
       p.updatedAt=cloudTs;
       try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}
       cloudApplying=false;
-      cloudState={status:"loaded",error:"",lastSaved:cloudState.lastSaved,lastLoaded:Date.now()};
+      cloudLoadedUid=p.googleUid;
+      cloudState={status:"loaded",error:"",lastSaved:cloudState.lastSaved,
+        lastLoaded:Date.now(),note:""};
       renderAll();
       toast("Cloud save loaded");
       return true;
     }
-    cloudState={status:"saved",error:"",lastSaved:cloudState.lastSaved,lastLoaded:Date.now()};
-    return cloudSave(false);
-  }catch(e){cloudApplying=false;return cloudError(e,true);}
+    cloudLoadedUid=p.googleUid;
+    cloudState={status:"saved",error:"",lastSaved:cloudState.lastSaved,
+      lastLoaded:Date.now(),note:""};
+    return cloudSave(false,p);
+  }catch(e){cloudApplying=false;cloudLoadingUid=null;return cloudError(e,true);}
 }
 function initGoogleAuth(){
   loadFirebase(ok=>{
@@ -3063,6 +3961,7 @@ function handleGoogleUser(user){
   }else{
     p.email=user.email||p.email||"";p.photoURL=user.photoURL||p.photoURL||"";
   }
+  const baseTs=p.updatedAt||0;
   const alreadyActive=S.activeId===p.id&&!$("#app").classList.contains("hidden");
   S.activeId=p.id;
   try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}
@@ -3073,10 +3972,10 @@ function handleGoogleUser(user){
     closeAllPages();closeDrawer();enterApp();
     toast("Signed in as "+p.username);
   }else renderAll();
-  if(cloudLoadedUid!==user.uid)cloudLoad(p);
+  if(cloudLoadedUid!==user.uid)cloudLoad(p,baseTs);
 }
 function signOutGoogle(){
-  googleSigningOut=true;cloudState={status:"off",error:"",lastSaved:0,lastLoaded:0};cloudToastShown=false;cloudLoadedUid=null;
+  googleSigningOut=true;cloudState={status:"off",error:"",lastSaved:0,lastLoaded:0,note:""};cloudToastShown=false;cloudLoadedUid=null;cloudLoadingUid=null;clearTimeout(cloudTimer);
   const done=()=>{
     googleSigningOut=false;
     $("#app").classList.add("hidden");
@@ -3125,7 +4024,46 @@ function wire(){
     reader.readAsDataURL(file);
   });
   $("#exitPlay").onclick=exitPlay;
-  $("#respawnBtn").onclick=()=>{if(play&&play.respawnAtCheckpoint){play.respawnAtCheckpoint("Respawned at checkpoint");}};
+  $("#pauseBtn").onclick=()=>setPaused(true);
+  $("#pauseResume").onclick=()=>setPaused(false);
+  $("#pauseRespawn").onclick=()=>{setPaused(false);
+    if(play&&play.respawnAtCheckpoint)play.respawnAtCheckpoint("Respawned at checkpoint");};
+  $("#pauseSound").onclick=()=>{
+    const p=P();p.settings.sound=!p.settings.sound;save();
+    $("#pauseSound").textContent="Sound: "+(p.settings.sound?"On":"Off");
+    if(p.settings.sound)sfx("buy");
+  };
+  $("#pauseLeave").onclick=()=>{setPaused(false);exitPlay();};
+  /* moments fullscreen viewer */
+  $("#mvClose").onclick=closeMomentViewer;
+  $("#mvLike").onclick=()=>{
+    const m=P().moments.find(x=>x.id===mvId);if(!m)return;
+    likeMoment(m,false);refreshMomentViewer();renderMoments();
+  };
+  $("#mvShare").onclick=()=>{
+    const m=P().moments.find(x=>x.id===mvId);if(m)shareMoment(m);
+  };
+  $("#mvComments").onclick=()=>{
+    const id=mvId;closeMomentViewer();goto("moments");
+    setTimeout(()=>{const c=$("#comments-"+id);
+      if(c){c.classList.remove("hidden");c.scrollIntoView({behavior:"smooth"});}},80);
+  };
+  $("#mvPlay").onclick=()=>{
+    const m=P().moments.find(x=>x.id===mvId);
+    const g=m&&m.worldId?findGame(m.worldId):null;
+    if(g){closeMomentViewer();startPlay(g,null);}
+  };
+  let mvTap=0;
+  $("#mvStage").addEventListener("click",()=>{
+    const now=Date.now();
+    if(now-mvTap<350){
+      mvTap=0;
+      const m=P().moments.find(x=>x.id===mvId);if(!m)return;
+      heartBurst($("#mvStage"));likeMoment(m,true);
+      refreshMomentViewer();renderMoments();
+    }else mvTap=now;
+  });
+  $("#respawnBtn").onclick=()=>{if(play&&play.respawnAtCheckpoint){sfx("click");play.respawnAtCheckpoint("Respawned at checkpoint");}};
   $("#captureBtn").onclick=()=>{
     if(!play)return;
     play.scene.render();
@@ -3139,7 +4077,7 @@ function wire(){
     chatLine(P().username,v);$("#chatInput").value="";
     if(play.mqtt&&play.mqtt.alive)play.mqtt.publish("nexaplay/room/"+play.room,
       JSON.stringify({kind:"chat",id:play.myId,name:P().username,text:v}));
-    else if(play.room)toast("You are offline — the message did not reach your friend");
+    else if(play.room)toast("You are offline — the message did not reach your friend","error");
   };
   $("#chatSend").onclick=sendChat;
   $("#chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")sendChat();e.stopPropagation();});
@@ -3188,6 +4126,9 @@ function boot(){
   window.__nexaplay={get state(){return S;},goto,startPlay,exitPlay,TEST_WORLD,signInWithGoogle,
     openPage,closePage,profile:P,exportCode,importCode,switchTo,playAvatarEmote,setAvatarClip,
     allGames,findGame,openSheet,pageProfile,pageSearch,checkBadges,bumpStat,
-    cloudSave,cloudLoad,get cloudState(){return cloudState;},save};
+    cloudSave,cloudLoad,get cloudState(){return cloudState;},save,
+    claimDaily,dailyState,sfx,setPaused,openMomentViewer,closeMomentViewer,
+    makeProfileCard,EMOTES,ITEMS,buyEmote,resendUnsent,
+    get dmMQTT(){return dmMQTT;}};
 }
 boot();
